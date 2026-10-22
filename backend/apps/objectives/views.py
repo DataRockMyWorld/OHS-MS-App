@@ -1,6 +1,5 @@
 from django.utils import timezone
 from rest_framework import generics, status
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -12,9 +11,15 @@ from .serializers import (
 )
 from .services import ObjectiveService
 
+from apps.accounts.capabilities import Capability
+from apps.core.permissions import requires
+
+# Read: registers.view. Create, edit, transition and delete: HSE Manager.
+RegisterPermission = requires(read=Capability.REGISTERS_VIEW, write=Capability.OHS_MANAGE)
+
 
 class ObjectiveListView(generics.ListCreateAPIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [RegisterPermission]
     pagination_class = None  # Return plain array — client handles filtering
 
     def get_serializer_class(self):
@@ -48,7 +53,7 @@ class ObjectiveListView(generics.ListCreateAPIView):
 
 
 class ObjectiveDetailView(generics.RetrieveUpdateDestroyAPIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [RegisterPermission]
     serializer_class = ObjectiveDetailSerializer
 
     def get_queryset(self):
@@ -63,7 +68,7 @@ class ObjectiveDetailView(generics.RetrieveUpdateDestroyAPIView):
 
 
 class ComputeMetricView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [RegisterPermission]
 
     def post(self, request, pk):
         try:
@@ -96,7 +101,7 @@ class ComputeMetricView(APIView):
 
 
 class MeasurementListCreateView(generics.ListCreateAPIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [RegisterPermission]
     serializer_class = KPIMeasurementSerializer
 
     def get_queryset(self):
@@ -125,7 +130,7 @@ class MeasurementListCreateView(generics.ListCreateAPIView):
 
 
 class ObjectiveStatsView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [RegisterPermission]
 
     def get(self, request):
         org_id = request.user.organization_id
@@ -151,7 +156,8 @@ class ObjectiveStatsView(APIView):
 
 
 class LeagueTableView(APIView):
-    permission_classes = [IsAuthenticated]
+    # The company league is visible to every member (GPS: staff see the league).
+    permission_classes = [requires(read=None)]
 
     def get(self, request):
         org_id = request.user.organization_id

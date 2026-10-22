@@ -1,6 +1,5 @@
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -13,9 +12,15 @@ from .serializers import (
 )
 from .constants import AssessmentStatus
 
+from apps.accounts.capabilities import Capability
+from apps.core.permissions import requires
+
+# Read: registers.view. Create, edit, transition and delete: HSE Manager.
+RegisterPermission = requires(read=Capability.REGISTERS_VIEW, write=Capability.OHS_MANAGE)
+
 
 class HazardAssessmentListView(generics.ListCreateAPIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [RegisterPermission]
     pagination_class = None
 
     def get_serializer_class(self):
@@ -67,7 +72,7 @@ class HazardAssessmentListView(generics.ListCreateAPIView):
 
 
 class HazardAssessmentDetailView(generics.RetrieveUpdateDestroyAPIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [RegisterPermission]
 
     def get_queryset(self):
         return HazardAssessment.objects.filter(
@@ -97,7 +102,7 @@ class HazardAssessmentDetailView(generics.RetrieveUpdateDestroyAPIView):
 
 class AssessmentStatusView(APIView):
     """Transition assessment status (draft → active → under_review → archived)."""
-    permission_classes = [IsAuthenticated]
+    permission_classes = [RegisterPermission]
 
     VALID_TRANSITIONS = {
         AssessmentStatus.DRAFT: [AssessmentStatus.ACTIVE],
@@ -128,7 +133,7 @@ class AssessmentStatusView(APIView):
 
 
 class HazardListCreateView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [RegisterPermission]
 
     def _get_assessment(self, request, assessment_pk):
         return get_object_or_404(
@@ -145,14 +150,14 @@ class HazardListCreateView(APIView):
 
     def post(self, request, assessment_pk):
         assessment = self._get_assessment(request, assessment_pk)
-        serializer = HazardSerializer(data=request.data)
+        serializer = HazardSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
         hazard = serializer.save(assessment=assessment)
         return Response(HazardSerializer(hazard).data, status=status.HTTP_201_CREATED)
 
 
 class HazardDetailView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [RegisterPermission]
 
     def _get_hazard(self, request, assessment_pk, hazard_pk):
         return get_object_or_404(
@@ -165,7 +170,7 @@ class HazardDetailView(APIView):
 
     def patch(self, request, assessment_pk, hazard_pk):
         hazard = self._get_hazard(request, assessment_pk, hazard_pk)
-        serializer = HazardSerializer(hazard, data=request.data, partial=True)
+        serializer = HazardSerializer(hazard, data=request.data, partial=True, context={'request': request})
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(HazardSerializer(hazard).data)

@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 import apiClient from '@/lib/axios';
+import type { AccessProfile, Capability } from '@/lib/permissions';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -16,7 +17,11 @@ export interface AuthUser {
   full_name: string;
   first_name: string;
   last_name: string;
+  /** Legacy role, kept in step by the backend; use `capabilities` for checks. */
   role: string;
+  access_profile: AccessProfile | '';
+  capabilities: Capability[];
+  job_role: { id: string; name: string; code: string; effective_from: string } | null;
   job_title: string;
   organization_id: string | null;
   organization_name: string | null;

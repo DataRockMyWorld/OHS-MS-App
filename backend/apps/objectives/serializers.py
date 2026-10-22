@@ -1,10 +1,11 @@
 from rest_framework import serializers
+from apps.core.serializers import TenantScopedSerializerMixin
 
 from .models import Objective, KPIMeasurement
 from .services import ObjectiveService
 
 
-class KPIMeasurementSerializer(serializers.ModelSerializer):
+class KPIMeasurementSerializer(TenantScopedSerializerMixin, serializers.ModelSerializer):
     recorded_by_name = serializers.SerializerMethodField()
     # objective is write-only — set from URL kwarg in view
     objective = serializers.PrimaryKeyRelatedField(

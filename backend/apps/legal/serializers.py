@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from apps.core.serializers import TenantScopedSerializerMixin
 from .models import LegalRequirement, LegalComplianceReview
 
 
@@ -39,7 +40,7 @@ class LegalRequirementListSerializer(serializers.ModelSerializer):
         ]
 
 
-class LegalRequirementDetailSerializer(serializers.ModelSerializer):
+class LegalRequirementDetailSerializer(TenantScopedSerializerMixin, serializers.ModelSerializer):
     requirement_type_display = serializers.CharField(source='get_requirement_type_display', read_only=True)
     jurisdiction_display = serializers.CharField(source='get_jurisdiction_display', read_only=True)
     compliance_status_display = serializers.CharField(source='get_compliance_status_display', read_only=True)
@@ -76,7 +77,7 @@ class LegalRequirementDetailSerializer(serializers.ModelSerializer):
         return {'id': str(u.id), 'full_name': u.get_full_name(), 'email': u.email}
 
 
-class LegalRequirementWriteSerializer(serializers.ModelSerializer):
+class LegalRequirementWriteSerializer(TenantScopedSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = LegalRequirement
         fields = [

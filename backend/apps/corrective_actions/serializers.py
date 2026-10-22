@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from apps.core.serializers import TenantScopedSerializerMixin
 from django.contrib.auth import get_user_model
 
 from .models import CorrectiveAction, CorrectiveActionStatusHistory, EffectivenessReview
@@ -172,7 +173,7 @@ class CADetailSerializer(serializers.ModelSerializer):
         return obj.is_overdue
 
 
-class CACreateSerializer(serializers.ModelSerializer):
+class CACreateSerializer(TenantScopedSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = CorrectiveAction
         fields = [
@@ -212,7 +213,7 @@ class CACreateSerializer(serializers.ModelSerializer):
         return value
 
 
-class CAUpdateSerializer(serializers.ModelSerializer):
+class CAUpdateSerializer(TenantScopedSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = CorrectiveAction
         fields = [

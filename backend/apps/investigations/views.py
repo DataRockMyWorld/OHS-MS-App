@@ -1,6 +1,6 @@
 import logging
 from django.contrib.auth import get_user_model
-from django.db.models import Count
+from django.db.models import Count, Q
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -21,6 +21,8 @@ from .serializers import (
     RootCauseCreateSerializer,
     InvestigationStatsSerializer,
 )
+from apps.accounts.capabilities import Capability
+from apps.core.permissions import HasCapability
 from .permissions import InvestigationPermission, IsHSEManagerOrAbove, IsOrgAdminOrAbove
 from .filters import InvestigationFilter
 from .services import (
@@ -61,9 +63,12 @@ class InvestigationViewSet(viewsets.ModelViewSet):
             .annotate(_root_cause_count=Count('root_causes', distinct=True))
         )
 
-        # Employees see only investigations linked to their own incidents
-        if user.role == 'employee':
-            base_qs = base_qs.filter(incident__reported_by=user)
+        # Without records.view_all, members see investigations of incidents they
+        # reported, and those they lead or are on the team of.
+        if not user.has_capability(Capability.RECORDS_VIEW_ALL):
+            base_qs = base_qs.filter(
+                Q(incident__reported_by=user) | Q(lead_investigator=user) | Q(team_members=user)
+            ).distinct()
 
         return base_qs
 
@@ -239,7 +244,11 @@ class InvestigationViewSet(viewsets.ModelViewSet):
 
     # ── Stats ───────────────────────────────────────────────────────────────────
 
-    @action(detail=False, methods=['get'], url_path='stats')
+    @action(
+        detail=False, methods=['get'], url_path='stats',
+        # Organization-wide counts: not for members who only see their own records.
+        permission_classes=[HasCapability.of(Capability.RECORDS_VIEW_ALL)],
+    )
     def stats(self, request):
         """Return aggregate investigation statistics for the current organization."""
         data = InvestigationService.get_organization_stats(request.user.organization_id)

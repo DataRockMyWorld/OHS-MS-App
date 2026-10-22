@@ -16,7 +16,7 @@ from .models import Incident, IncidentAttachment, IncidentStatusHistory
 from .constants import (
     IncidentStatus,
     VALID_STATUS_TRANSITIONS,
-    TRANSITION_PERMITTED_ROLES,
+    TRANSITION_REQUIRED_CAPABILITY,
     ALLOWED_ATTACHMENT_MIME_TYPES,
     MAX_ATTACHMENT_SIZE_BYTES,
 )
@@ -110,11 +110,10 @@ class IncidentService:
 
         # 2. Validate role is permitted to trigger this target status
         if not bypass_role_check:
-            permitted_roles = TRANSITION_PERMITTED_ROLES.get(new_status, [])
-            if changed_by.role not in permitted_roles:
+            required = TRANSITION_REQUIRED_CAPABILITY.get(new_status)
+            if required and not changed_by.has_capability(required):
                 raise TransitionPermissionError(
-                    f"Role '{changed_by.role}' is not permitted to transition "
-                    f"an incident to '{new_status}'."
+                    f"Moving an incident to '{new_status}' requires the '{required}' permission."
                 )
 
         old_status = incident.status

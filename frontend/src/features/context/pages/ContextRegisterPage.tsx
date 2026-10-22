@@ -252,7 +252,7 @@ type Tab = 'issues' | 'parties' | 'ro';
 export default function ContextRegisterPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const canManage = can.manageContext(user?.role ?? '');
+  const canManage = can.manageContext(user);
   const [activeTab, setActiveTab] = useState<Tab>('issues');
 
   const { data: issues = [], isLoading: issuesLoading } = useContextIssues();

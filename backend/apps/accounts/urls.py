@@ -8,6 +8,7 @@ from .views import (
     UserDetailView,
     UserDeactivateView,
     DepartmentListView,
+    JobRoleListView,
     NotificationListView,
     NotificationUnreadCountView,
     NotificationMarkReadView,
@@ -30,6 +31,9 @@ urlpatterns = [
 
     # Departments
     path('departments/', DepartmentListView.as_view(), name='departments-list'),
+
+    # Job roles
+    path('job-roles/', JobRoleListView.as_view(), name='job-roles'),
 
     # Notifications
     path('notifications/', NotificationListView.as_view(), name='notifications-list'),

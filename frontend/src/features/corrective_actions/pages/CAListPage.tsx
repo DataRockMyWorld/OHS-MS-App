@@ -12,7 +12,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import { SkeletonTableRow } from '@/components/ui/Skeleton';
 import { formatDate } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
-import { can } from '@/lib/permissions';
+import { can, hasCapability } from '@/lib/permissions';
 import { useCorrectiveActions, useCAStats } from '../hooks/useCorrectiveActions';
 import CAStatusBadge from '../components/CAStatusBadge';
 import CAPriorityBadge from '../components/CAPriorityBadge';
@@ -82,7 +82,7 @@ export default function CAListPage() {
   };
 
   const { data, isLoading } = useCorrectiveActions(filters);
-  const { data: stats } = useCAStats();
+  const { data: stats } = useCAStats(hasCapability(user, 'records.view_all'));
 
   const actions = data?.results ?? [];
   const totalCount = data?.count ?? 0;
@@ -110,21 +110,25 @@ export default function CAListPage() {
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-200 text-slate-700">
                 {totalCount} total
               </span>
-              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${(stats?.open_count ?? 0) > 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500'}`}>
-                {stats?.open_count ?? '—'} open
-              </span>
-              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${(stats?.pending_review_count ?? 0) > 0 ? 'bg-violet-100 text-violet-800' : 'bg-slate-100 text-slate-500'}`}>
-                {stats?.pending_review_count ?? '—'} awaiting review
-              </span>
-              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${(stats?.overdue_count ?? 0) > 0 ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-500'}`}>
-                {stats?.overdue_count ?? '—'} overdue
-              </span>
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
-                {stats?.closed_count ?? '—'} closed
-              </span>
+              {stats && (
+                <>
+                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${(stats?.open_count ?? 0) > 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500'}`}>
+                    {stats?.open_count ?? '—'} open
+                  </span>
+                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${(stats?.pending_review_count ?? 0) > 0 ? 'bg-violet-100 text-violet-800' : 'bg-slate-100 text-slate-500'}`}>
+                    {stats?.pending_review_count ?? '—'} awaiting review
+                  </span>
+                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${(stats?.overdue_count ?? 0) > 0 ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-500'}`}>
+                    {stats?.overdue_count ?? '—'} overdue
+                  </span>
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
+                    {stats?.closed_count ?? '—'} closed
+                  </span>
+                </>
+              )}
             </div>
           </div>
-          {can.manageCAs(user?.role ?? '') && (
+          {can.manageCAs(user) && (
             <Link to="/corrective-actions/new">
               <Button size="md" iconLeft={<PlusIcon className="w-4 h-4" />}>
                 Raise Action
@@ -187,7 +191,7 @@ export default function CAListPage() {
                   : 'Raise a corrective action from an investigation or directly here.'
               }
               action={
-                !hasFilters && can.manageCAs(user?.role ?? '') ? (
+                !hasFilters && can.manageCAs(user) ? (
                   <Link to="/corrective-actions/new">
                     <Button size="sm" iconLeft={<PlusIcon className="w-3.5 h-3.5" />}>
                       Raise first action

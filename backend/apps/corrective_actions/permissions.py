@@ -1,75 +1,42 @@
 from rest_framework.permissions import BasePermission, SAFE_METHODS
 
+from apps.accounts.capabilities import Capability
+from apps.core.permissions import HasCapability
+
 
 class CAPermission(BasePermission):
     """
-    Role-based permission for corrective action endpoints.
+    Capability-based permission for corrective action endpoints.
 
-    Read: all authenticated org members + auditors
-    Write/create: employee (own) + supervisor + hse_manager + org_admin
-    Destroy: org_admin + super_admin only
+    Read: any member. Members without records.view_all see only actions
+    assigned to them or raised by them (narrowed in get_queryset).
+    Create: actions.raise.
+    Edit / progress: ohs.manage, or the assignee or creator.
+    Delete: org.administer (enforced in CorrectiveActionViewSet.destroy).
     """
 
     def has_permission(self, request, view):
-        if not request.user or not request.user.is_authenticated:
+        user = request.user
+        if not user or not user.is_authenticated:
             return False
-
-        role = request.user.role
-
-        if role == 'super_admin':
-            return True
-
-        if role == 'auditor':
-            return request.method in SAFE_METHODS
-
-        return bool(request.user.organization_id)
+        if not (user.organization_id or user.role == 'super_admin'):
+            return False
+        if view.action == 'create':
+            return user.has_capability(Capability.ACTIONS_RAISE)
+        return True
 
     def has_object_permission(self, request, view, obj):
         user = request.user
-        role = user.role
-
-        if role == 'super_admin':
+        if user.role == 'super_admin':
             return True
-
         if obj.organization_id != user.organization_id:
             return False
-
-        if role == 'auditor':
-            return request.method in SAFE_METHODS
-
-        if role == 'org_admin':
+        if request.method in SAFE_METHODS:
             return True
-
-        if role == 'hse_manager':
-            return view.action != 'destroy'
-
-        if role in ('supervisor', 'employee'):
-            if request.method in SAFE_METHODS:
-                return True
-            # Can edit CAs assigned to them or created by them
-            return (
-                str(obj.assigned_to_id) == str(user.id) or
-                str(obj.created_by_id) == str(user.id)
-            )
-
-        return False
+        if user.has_capability(Capability.OHS_MANAGE):
+            return True
+        return user.id in (obj.assigned_to_id, obj.created_by_id)
 
 
-class IsHSEManagerOrAbove(BasePermission):
-    ALLOWED_ROLES = {'hse_manager', 'org_admin', 'super_admin'}
-
-    def has_permission(self, request, view):
-        return (
-            request.user.is_authenticated
-            and request.user.role in self.ALLOWED_ROLES
-        )
-
-
-class IsOrgAdminOrAbove(BasePermission):
-    ALLOWED_ROLES = {'org_admin', 'super_admin'}
-
-    def has_permission(self, request, view):
-        return (
-            request.user.is_authenticated
-            and request.user.role in self.ALLOWED_ROLES
-        )
+IsHSEManagerOrAbove = HasCapability.of(Capability.OHS_MANAGE)
+IsOrgAdminOrAbove = HasCapability.of(Capability.ORG_ADMINISTER)

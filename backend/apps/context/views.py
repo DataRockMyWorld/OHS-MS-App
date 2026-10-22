@@ -14,12 +14,18 @@ from .serializers import (
     RiskOrOpportunityWriteSerializer,
 )
 from .services import ContextService
+from apps.accounts.capabilities import Capability
+from apps.core.permissions import requires
+
+# Read: registers.view. Create, edit and close: HSE Manager.
+RegisterPermission = requires(read=Capability.REGISTERS_VIEW, write=Capability.OHS_MANAGE)
 
 
 # ─── Management System Scope (Clause 4.3) ────────────────────────────────────
 
 class ManagementSystemScopeView(APIView):
     """GET returns the org's scope (null if not yet defined). PUT upserts it."""
+    permission_classes = [RegisterPermission]
 
     def get(self, request):
         try:
@@ -43,6 +49,7 @@ class ManagementSystemScopeView(APIView):
 # ─── Interested Parties ───────────────────────────────────────────────────────
 
 class InterestedPartyListView(generics.ListCreateAPIView):
+    permission_classes = [RegisterPermission]
     serializer_class = InterestedPartySerializer
     pagination_class = None
 
@@ -54,6 +61,7 @@ class InterestedPartyListView(generics.ListCreateAPIView):
 
 
 class InterestedPartyDetailView(generics.RetrieveUpdateDestroyAPIView):
+    permission_classes = [RegisterPermission]
     serializer_class = InterestedPartySerializer
     http_method_names = ['get', 'patch', 'delete']
 
@@ -70,6 +78,7 @@ class InterestedPartyDetailView(generics.RetrieveUpdateDestroyAPIView):
 # ─── Context Issues ───────────────────────────────────────────────────────────
 
 class ContextIssueListView(generics.ListCreateAPIView):
+    permission_classes = [RegisterPermission]
     pagination_class = None
 
     def get_queryset(self):
@@ -91,7 +100,7 @@ class ContextIssueListView(generics.ListCreateAPIView):
         return ContextIssueListSerializer
 
     def create(self, request, *args, **kwargs):
-        serializer = ContextIssueWriteSerializer(data=request.data)
+        serializer = ContextIssueWriteSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
         issue = serializer.save(
             organization=request.user.organization,
@@ -101,6 +110,7 @@ class ContextIssueListView(generics.ListCreateAPIView):
 
 
 class ContextIssueDetailView(generics.RetrieveUpdateDestroyAPIView):
+    permission_classes = [RegisterPermission]
     http_method_names = ['get', 'patch', 'delete']
 
     def get_queryset(self):
@@ -119,13 +129,14 @@ class ContextIssueDetailView(generics.RetrieveUpdateDestroyAPIView):
 
     def partial_update(self, request, *args, **kwargs):
         instance = self.get_object()
-        serializer = ContextIssueWriteSerializer(instance, data=request.data, partial=True)
+        serializer = ContextIssueWriteSerializer(instance, data=request.data, partial=True, context={'request': request})
         serializer.is_valid(raise_exception=True)
         issue = serializer.save()
         return Response(ContextIssueDetailSerializer(issue).data)
 
 
 class ContextIssueStatsView(APIView):
+    permission_classes = [RegisterPermission]
     def get(self, request):
         stats = ContextService.get_issue_stats(request.user.organization_id)
         return Response(stats)
@@ -134,6 +145,7 @@ class ContextIssueStatsView(APIView):
 # ─── Risks & Opportunities ────────────────────────────────────────────────────
 
 class RiskOpportunityListView(generics.ListCreateAPIView):
+    permission_classes = [RegisterPermission]
     pagination_class = None
 
     def get_queryset(self):
@@ -152,13 +164,14 @@ class RiskOpportunityListView(generics.ListCreateAPIView):
         return RiskOrOpportunityListSerializer
 
     def create(self, request, *args, **kwargs):
-        serializer = RiskOrOpportunityWriteSerializer(data=request.data)
+        serializer = RiskOrOpportunityWriteSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
         ro = serializer.save(organization=request.user.organization)
         return Response(RiskOrOpportunityDetailSerializer(ro).data, status=status.HTTP_201_CREATED)
 
 
 class RiskOpportunityDetailView(generics.RetrieveUpdateDestroyAPIView):
+    permission_classes = [RegisterPermission]
     http_method_names = ['get', 'patch', 'delete']
 
     def get_queryset(self):
@@ -177,13 +190,14 @@ class RiskOpportunityDetailView(generics.RetrieveUpdateDestroyAPIView):
 
     def partial_update(self, request, *args, **kwargs):
         instance = self.get_object()
-        serializer = RiskOrOpportunityWriteSerializer(instance, data=request.data, partial=True)
+        serializer = RiskOrOpportunityWriteSerializer(instance, data=request.data, partial=True, context={'request': request})
         serializer.is_valid(raise_exception=True)
         ro = serializer.save()
         return Response(RiskOrOpportunityDetailSerializer(ro).data)
 
 
 class RiskOpportunityStatsView(APIView):
+    permission_classes = [RegisterPermission]
     def get(self, request):
         stats = ContextService.get_ro_stats(request.user.organization_id)
         return Response(stats)

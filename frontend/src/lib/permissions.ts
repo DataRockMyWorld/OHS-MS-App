@@ -1,13 +1,76 @@
-// Role rank — higher number = more authority
-export const ROLE_RANK: Record<string, number> = {
-  employee:    1,
-  auditor:     2,
-  supervisor:  3,
-  hse_manager: 4,
-  org_admin:   5,
-  super_admin: 6,
+/**
+ * Application permissions — mirror of backend/apps/accounts/capabilities.py.
+ *
+ * The backend sends each member's effective capabilities (profile defaults +
+ * explicit grants, implications expanded) on /auth/me/. The UI only hides what
+ * the backend would refuse; the backend is the enforcement point.
+ */
+
+export const CAPABILITIES = {
+  report: 'incidents.report',
+  recordsViewAll: 'records.view_all',
+  investigationsContribute: 'investigations.contribute',
+  actionsRaise: 'actions.raise',
+  registersView: 'registers.view',
+  dashboardView: 'dashboard.view',
+  reportsView: 'reports.view',
+  teamView: 'team.view',
+  ohsManage: 'ohs.manage',
+  orgAdminister: 'org.administer',
+} as const;
+
+export type Capability = (typeof CAPABILITIES)[keyof typeof CAPABILITIES];
+
+export const CAPABILITY_LABELS: Record<Capability, string> = {
+  'incidents.report': 'Report incidents',
+  'records.view_all': 'View all incidents, investigations and actions',
+  'investigations.contribute': 'Open and work on investigations',
+  'actions.raise': 'Raise corrective actions',
+  'registers.view': 'View planning registers, HIRA, legal and audits',
+  'dashboard.view': 'View organization dashboards',
+  'reports.view': 'View reports',
+  'team.view': 'View the team directory',
+  'ohs.manage': 'Manage OHS (HSE Manager)',
+  'org.administer': 'Administer members and access',
 };
 
+export type AccessProfile = 'hse_manager' | 'staff' | 'management_observer';
+
+export const ACCESS_PROFILE_LABELS: Record<AccessProfile, string> = {
+  hse_manager: 'HSE Manager',
+  staff: 'Staff',
+  management_observer: 'Management Observer',
+};
+
+/** Defaults per profile, before implications — mirrors PROFILE_CAPABILITIES. */
+export const PROFILE_CAPABILITIES: Record<AccessProfile, Capability[]> = {
+  hse_manager: ['ohs.manage'],
+  staff: ['incidents.report'],
+  management_observer: ['incidents.report', 'dashboard.view', 'reports.view'],
+};
+
+/** ohs.manage implies everything except org.administer — mirrors IMPLIED. */
+export const OHS_MANAGE_IMPLIES: Capability[] = [
+  'incidents.report', 'records.view_all', 'investigations.contribute', 'actions.raise',
+  'registers.view', 'dashboard.view', 'reports.view', 'team.view',
+];
+
+export function profileCapabilities(profile: AccessProfile | '' | undefined): Set<Capability> {
+  const base = profile ? PROFILE_CAPABILITIES[profile] : [];
+  const caps = new Set<Capability>(base);
+  if (caps.has('ohs.manage')) OHS_MANAGE_IMPLIES.forEach((c) => caps.add(c));
+  return caps;
+}
+
+interface HasCapabilities {
+  capabilities?: string[];
+}
+
+export function hasCapability(user: HasCapabilities | null | undefined, capability: Capability): boolean {
+  return Boolean(user?.capabilities?.includes(capability));
+}
+
+/** Legacy role labels, still shown where only `role` is available (e.g. user stubs). */
 export const ROLE_LABELS: Record<string, string> = {
   employee:    'Employee',
   auditor:     'Auditor',
@@ -17,25 +80,22 @@ export const ROLE_LABELS: Record<string, string> = {
   super_admin: 'Super Admin',
 };
 
-export function hasMinRole(role: string | undefined | null, minRole: string): boolean {
-  if (!role) return false;
-  return (ROLE_RANK[role] ?? 0) >= (ROLE_RANK[minRole] ?? 0);
-}
-
 // Named capability checks — use these in components
 export const can = {
-  /** supervisor+ can manage incidents (edit, transition, assign, open investigations) */
-  manageIncidents:     (role: string) => hasMinRole(role, 'supervisor'),
-  /** supervisor+ can create/manage investigations */
-  manageInvestigations:(role: string) => hasMinRole(role, 'supervisor'),
-  /** supervisor+ can create/manage corrective actions */
-  manageCAs:           (role: string) => hasMinRole(role, 'supervisor'),
-  /** supervisor+ can view the context register */
-  viewContext:         (role: string) => hasMinRole(role, 'supervisor'),
-  /** hse_manager+ can create/edit context issues, R&Os, parties and the scope */
-  manageContext:       (role: string) => hasMinRole(role, 'hse_manager'),
-  /** supervisor+ can log KPI measurements */
-  logMeasurements:     (role: string) => hasMinRole(role, 'supervisor'),
-  /** hse_manager+ can create/edit objectives */
-  manageObjectives:    (role: string) => hasMinRole(role, 'hse_manager'),
+  /** Triage, assign and transition incidents */
+  manageIncidents:      (u?: HasCapabilities | null) => hasCapability(u, 'ohs.manage'),
+  /** Open investigations and work on those you lead */
+  manageInvestigations: (u?: HasCapabilities | null) => hasCapability(u, 'investigations.contribute'),
+  /** Raise corrective actions */
+  manageCAs:            (u?: HasCapabilities | null) => hasCapability(u, 'actions.raise'),
+  /** View the context register */
+  viewContext:          (u?: HasCapabilities | null) => hasCapability(u, 'registers.view'),
+  /** Create/edit context issues, R&Os, parties and the scope */
+  manageContext:        (u?: HasCapabilities | null) => hasCapability(u, 'ohs.manage'),
+  /** Log KPI measurements */
+  logMeasurements:      (u?: HasCapabilities | null) => hasCapability(u, 'ohs.manage'),
+  /** Create/edit objectives */
+  manageObjectives:     (u?: HasCapabilities | null) => hasCapability(u, 'ohs.manage'),
+  /** Invite and edit members, grant access */
+  administerMembers:    (u?: HasCapabilities | null) => hasCapability(u, 'org.administer'),
 };

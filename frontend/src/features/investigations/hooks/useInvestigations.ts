@@ -31,8 +31,10 @@ export function useInvestigation(id: string) {
   });
 }
 
-export function useInvestigationStats() {
+/** Organization-wide counts; the API refuses them without records.view_all. */
+export function useInvestigationStats(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: investigationKeys.stats(),
     queryFn: () => investigationsApi.getStats(),
     staleTime: 1000 * 60 * 5,

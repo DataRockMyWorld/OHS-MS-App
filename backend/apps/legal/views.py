@@ -1,7 +1,6 @@
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import generics, status
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -13,9 +12,15 @@ from .serializers import (
     LegalComplianceReviewSerializer,
 )
 
+from apps.accounts.capabilities import Capability
+from apps.core.permissions import requires
+
+# Read: registers.view. Create, edit, transition and delete: HSE Manager.
+RegisterPermission = requires(read=Capability.REGISTERS_VIEW, write=Capability.OHS_MANAGE)
+
 
 class LegalRequirementListCreateView(generics.ListCreateAPIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [RegisterPermission]
     pagination_class = None
 
     def get_serializer_class(self):
@@ -61,7 +66,7 @@ class LegalRequirementListCreateView(generics.ListCreateAPIView):
 
 
 class LegalRequirementDetailView(generics.RetrieveUpdateDestroyAPIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [RegisterPermission]
 
     def get_queryset(self):
         return LegalRequirement.objects.filter(
@@ -91,7 +96,7 @@ class LegalRequirementDetailView(generics.RetrieveUpdateDestroyAPIView):
 
 class LegalComplianceReviewCreateView(APIView):
     """Record a compliance review for a legal requirement."""
-    permission_classes = [IsAuthenticated]
+    permission_classes = [RegisterPermission]
 
     def post(self, request, pk):
         requirement = get_object_or_404(
@@ -100,7 +105,7 @@ class LegalComplianceReviewCreateView(APIView):
             organization_id=request.user.organization_id,
             is_deleted=False,
         )
-        serializer = LegalComplianceReviewSerializer(data=request.data)
+        serializer = LegalComplianceReviewSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
         review = serializer.save(
             requirement=requirement,

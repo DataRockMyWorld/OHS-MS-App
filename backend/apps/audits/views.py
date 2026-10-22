@@ -1,7 +1,6 @@
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import generics, status
-from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -16,9 +15,15 @@ from .constants import AuditStatus, FindingStatus
 from apps.corrective_actions.models import CorrectiveAction
 from apps.corrective_actions.constants import CAStatus, CASource
 
+from apps.accounts.capabilities import Capability
+from apps.core.permissions import requires
+
+# Read: registers.view. Create, edit, transition and delete: HSE Manager.
+RegisterPermission = requires(read=Capability.REGISTERS_VIEW, write=Capability.OHS_MANAGE)
+
 
 class AuditListCreateView(generics.ListCreateAPIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [RegisterPermission]
     pagination_class = None
 
     def get_serializer_class(self):
@@ -60,7 +65,7 @@ class AuditListCreateView(generics.ListCreateAPIView):
 
 
 class AuditDetailView(generics.RetrieveUpdateDestroyAPIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [RegisterPermission]
 
     def get_queryset(self):
         return Audit.objects.filter(
@@ -92,7 +97,7 @@ class AuditDetailView(generics.RetrieveUpdateDestroyAPIView):
 
 class AuditCompleteView(APIView):
     """Mark an audit as completed (in_progress → completed)."""
-    permission_classes = [IsAuthenticated]
+    permission_classes = [RegisterPermission]
 
     def post(self, request, pk):
         audit = get_object_or_404(
@@ -123,7 +128,7 @@ class AuditCompleteView(APIView):
 
 
 class AuditFindingListCreateView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [RegisterPermission]
 
     def _get_audit(self, request, audit_pk):
         return get_object_or_404(
@@ -140,14 +145,14 @@ class AuditFindingListCreateView(APIView):
 
     def post(self, request, audit_pk):
         audit = self._get_audit(request, audit_pk)
-        serializer = AuditFindingSerializer(data=request.data)
+        serializer = AuditFindingSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
         finding = serializer.save(audit=audit)
         return Response(AuditFindingSerializer(finding).data, status=status.HTTP_201_CREATED)
 
 
 class AuditFindingDetailView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [RegisterPermission]
 
     def _get_finding(self, request, audit_pk, finding_pk):
         return get_object_or_404(
@@ -160,7 +165,7 @@ class AuditFindingDetailView(APIView):
 
     def patch(self, request, audit_pk, finding_pk):
         finding = self._get_finding(request, audit_pk, finding_pk)
-        serializer = AuditFindingSerializer(finding, data=request.data, partial=True)
+        serializer = AuditFindingSerializer(finding, data=request.data, partial=True, context={'request': request})
         serializer.is_valid(raise_exception=True)
         serializer.save()
         finding.refresh_from_db()
@@ -174,7 +179,7 @@ class AuditFindingDetailView(APIView):
 
 class RaiseCAfromFindingView(APIView):
     """Raise a Corrective Action from an audit finding and link them."""
-    permission_classes = [IsAuthenticated]
+    permission_classes = [RegisterPermission]
 
     def post(self, request, audit_pk, finding_pk):
         finding = get_object_or_404(

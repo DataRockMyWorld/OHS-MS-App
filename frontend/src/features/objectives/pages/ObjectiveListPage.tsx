@@ -126,7 +126,7 @@ export default function ObjectiveListPage() {
               </span>
             </div>
           </div>
-          {can.manageObjectives(user?.role ?? '') && (
+          {can.manageObjectives(user) && (
             <Link to="/objectives/new">
               <Button size="md" iconLeft={<PlusIcon className="w-4 h-4" />}>
                 New Objective
@@ -211,7 +211,7 @@ export default function ObjectiveListPage() {
               title={`No ${activeTab} objectives yet`}
               description="Create your first objective to start tracking safety performance."
               action={
-                can.manageObjectives(user?.role ?? '') ? (
+                can.manageObjectives(user) ? (
                   <Link to="/objectives/new">
                     <Button size="sm" iconLeft={<PlusIcon className="w-3.5 h-3.5" />}>
                       New Objective

@@ -1,7 +1,7 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import AppShell from '@/components/layout/AppShell';
 import RequireAuth from '@/components/auth/RequireAuth';
-import RequireRole from '@/components/auth/RequireRole';
+import RequireCapability from '@/components/auth/RequireCapability';
 import LoginPage from '@/features/auth/pages/LoginPage';
 import TeamPage from '@/features/accounts/pages/TeamPage';
 import ProfilePage from '@/features/accounts/pages/ProfilePage';
@@ -19,7 +19,7 @@ import InvestigationDetailPage from '@/features/investigations/pages/Investigati
 import CAListPage from '@/features/corrective_actions/pages/CAListPage';
 import OpenCAPage from '@/features/corrective_actions/pages/OpenCAPage';
 import CADetailPage from '@/features/corrective_actions/pages/CADetailPage';
-import DashboardPage from '@/features/dashboard/pages/DashboardPage';
+import HomePage from '@/features/dashboard/pages/HomePage';
 import ObjectiveListPage from '@/features/objectives/pages/ObjectiveListPage';
 import ObjectiveDetailPage from '@/features/objectives/pages/ObjectiveDetailPage';
 import CreateObjectivePage from '@/features/objectives/pages/CreateObjectivePage';
@@ -65,7 +65,7 @@ export const router = createBrowserRouter([
       },
       {
         path: 'dashboard',
-        element: <DashboardPage />,
+        element: <HomePage />,
       },
       {
         path: 'incidents',
@@ -73,7 +73,7 @@ export const router = createBrowserRouter([
       },
       {
         path: 'incidents/new',
-        element: <ReportIncidentPage />,
+        element: <RequireCapability capability="incidents.report"><ReportIncidentPage /></RequireCapability>,
       },
       {
         path: 'incidents/:id',
@@ -85,7 +85,7 @@ export const router = createBrowserRouter([
       },
       {
         path: 'investigations/new',
-        element: <RequireRole minRole="supervisor"><OpenInvestigationPage /></RequireRole>,
+        element: <RequireCapability capability="investigations.contribute"><OpenInvestigationPage /></RequireCapability>,
       },
       {
         path: 'investigations/:id',
@@ -97,7 +97,7 @@ export const router = createBrowserRouter([
       },
       {
         path: 'corrective-actions/new',
-        element: <RequireRole minRole="supervisor"><OpenCAPage /></RequireRole>,
+        element: <RequireCapability capability="actions.raise"><OpenCAPage /></RequireCapability>,
       },
       {
         path: 'corrective-actions/:id',
@@ -105,39 +105,39 @@ export const router = createBrowserRouter([
       },
       {
         path: 'context',
-        element: <RequireRole minRole="supervisor"><ContextRegisterPage /></RequireRole>,
+        element: <RequireCapability capability="registers.view"><ContextRegisterPage /></RequireCapability>,
       },
       {
         path: 'context/issues/new',
-        element: <RequireRole minRole="hse_manager"><CreateIssuePage /></RequireRole>,
+        element: <RequireCapability capability="ohs.manage"><CreateIssuePage /></RequireCapability>,
       },
       {
         path: 'context/issues/:id',
-        element: <RequireRole minRole="supervisor"><IssueDetailPage /></RequireRole>,
+        element: <RequireCapability capability="registers.view"><IssueDetailPage /></RequireCapability>,
       },
       {
         path: 'context/interested-parties/new',
-        element: <RequireRole minRole="hse_manager"><CreateInterestedPartyPage /></RequireRole>,
+        element: <RequireCapability capability="ohs.manage"><CreateInterestedPartyPage /></RequireCapability>,
       },
       {
         path: 'context/interested-parties/:id',
-        element: <RequireRole minRole="supervisor"><InterestedPartyDetailPage /></RequireRole>,
+        element: <RequireCapability capability="registers.view"><InterestedPartyDetailPage /></RequireCapability>,
       },
       {
         path: 'context/risks-and-opportunities/new',
-        element: <RequireRole minRole="hse_manager"><CreateRiskOpportunityPage /></RequireRole>,
+        element: <RequireCapability capability="ohs.manage"><CreateRiskOpportunityPage /></RequireCapability>,
       },
       {
         path: 'context/risks-and-opportunities/:id',
-        element: <RequireRole minRole="supervisor"><RiskOpportunityDetailPage /></RequireRole>,
+        element: <RequireCapability capability="registers.view"><RiskOpportunityDetailPage /></RequireCapability>,
       },
       {
         path: 'objectives',
-        element: <ObjectiveListPage />,
+        element: <RequireCapability capability="registers.view"><ObjectiveListPage /></RequireCapability>,
       },
       {
         path: 'objectives/new',
-        element: <RequireRole minRole="hse_manager"><CreateObjectivePage /></RequireRole>,
+        element: <RequireCapability capability="ohs.manage"><CreateObjectivePage /></RequireCapability>,
       },
       {
         path: 'objectives/league-table',
@@ -145,7 +145,7 @@ export const router = createBrowserRouter([
       },
       {
         path: 'objectives/:id',
-        element: <ObjectiveDetailPage />,
+        element: <RequireCapability capability="registers.view"><ObjectiveDetailPage /></RequireCapability>,
       },
       {
         path: 'standard',
@@ -157,7 +157,7 @@ export const router = createBrowserRouter([
       },
       {
         path: 'team',
-        element: <RequireRole minRole="supervisor"><TeamPage /></RequireRole>,
+        element: <RequireCapability capability="team.view"><TeamPage /></RequireCapability>,
       },
       {
         path: 'profile',
@@ -165,43 +165,43 @@ export const router = createBrowserRouter([
       },
       {
         path: 'reports',
-        element: <RequireRole minRole="supervisor"><ReportsPage /></RequireRole>,
+        element: <RequireCapability capability="reports.view"><ReportsPage /></RequireCapability>,
       },
       {
         path: 'risk-assessments',
-        element: <RequireRole minRole="supervisor"><RiskAssessmentListPage /></RequireRole>,
+        element: <RequireCapability capability="registers.view"><RiskAssessmentListPage /></RequireCapability>,
       },
       {
         path: 'risk-assessments/new',
-        element: <RequireRole minRole="hse_manager"><CreateRiskAssessmentPage /></RequireRole>,
+        element: <RequireCapability capability="ohs.manage"><CreateRiskAssessmentPage /></RequireCapability>,
       },
       {
         path: 'risk-assessments/:id',
-        element: <RequireRole minRole="supervisor"><RiskAssessmentDetailPage /></RequireRole>,
+        element: <RequireCapability capability="registers.view"><RiskAssessmentDetailPage /></RequireCapability>,
       },
       {
         path: 'audits',
-        element: <RequireRole minRole="supervisor"><AuditListPage /></RequireRole>,
+        element: <RequireCapability capability="registers.view"><AuditListPage /></RequireCapability>,
       },
       {
         path: 'audits/new',
-        element: <RequireRole minRole="hse_manager"><CreateAuditPage /></RequireRole>,
+        element: <RequireCapability capability="ohs.manage"><CreateAuditPage /></RequireCapability>,
       },
       {
         path: 'audits/:id',
-        element: <RequireRole minRole="supervisor"><AuditDetailPage /></RequireRole>,
+        element: <RequireCapability capability="registers.view"><AuditDetailPage /></RequireCapability>,
       },
       {
         path: 'legal',
-        element: <RequireRole minRole="supervisor"><LegalRegisterPage /></RequireRole>,
+        element: <RequireCapability capability="registers.view"><LegalRegisterPage /></RequireCapability>,
       },
       {
         path: 'legal/new',
-        element: <RequireRole minRole="hse_manager"><CreateLegalRequirementPage /></RequireRole>,
+        element: <RequireCapability capability="ohs.manage"><CreateLegalRequirementPage /></RequireCapability>,
       },
       {
         path: 'legal/:id',
-        element: <RequireRole minRole="supervisor"><LegalRequirementDetailPage /></RequireRole>,
+        element: <RequireCapability capability="registers.view"><LegalRequirementDetailPage /></RequireCapability>,
       },
     ],
   },

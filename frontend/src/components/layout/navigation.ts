@@ -1,10 +1,10 @@
-import { hasMinRole } from '@/lib/permissions';
+import { hasCapability, type Capability } from '@/lib/permissions';
 
 export interface NavItem {
   label: string;
   href: string;
-  /** Mirrors the <RequireRole> guard on the route in router.tsx. */
-  minRole?: string;
+  /** Mirrors the <RequireCapability> guard on the route in router.tsx. */
+  capability?: Capability;
 }
 
 /**
@@ -18,13 +18,13 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Incidents', href: '/incidents' },
   { label: 'Investigations', href: '/investigations' },
   { label: 'Actions', href: '/corrective-actions' },
-  { label: 'Planning', href: '/context', minRole: 'supervisor' },
-  { label: 'Objectives', href: '/objectives' },
-  { label: 'HIRA', href: '/risk-assessments', minRole: 'supervisor' },
-  { label: 'Legal & other requirements', href: '/legal', minRole: 'supervisor' },
-  { label: 'Audits', href: '/audits', minRole: 'supervisor' },
-  { label: 'Reports', href: '/reports', minRole: 'supervisor' },
-  { label: 'Team', href: '/team', minRole: 'supervisor' },
+  { label: 'Planning', href: '/context', capability: 'registers.view' },
+  { label: 'Objectives', href: '/objectives', capability: 'registers.view' },
+  { label: 'HIRA', href: '/risk-assessments', capability: 'registers.view' },
+  { label: 'Legal & other requirements', href: '/legal', capability: 'registers.view' },
+  { label: 'Audits', href: '/audits', capability: 'registers.view' },
+  { label: 'Reports', href: '/reports', capability: 'reports.view' },
+  { label: 'Team', href: '/team', capability: 'team.view' },
 ];
 
 export const REFERENCE_ITEMS: NavItem[] = [
@@ -34,7 +34,7 @@ export const REFERENCE_ITEMS: NavItem[] = [
 /** Bottom tab bar on phones. "More" (the full menu) is appended by the shell. */
 export const MOBILE_TABS: NavItem[] = [
   { label: 'Home', href: '/dashboard' },
-  { label: 'Report', href: '/incidents/new' },
+  { label: 'Report', href: '/incidents/new', capability: 'incidents.report' },
   { label: 'Actions', href: '/corrective-actions' },
 ];
 
@@ -43,8 +43,8 @@ const OTHER_TITLES: Record<string, string> = {
   '/incidents/new': 'Report incident',
 };
 
-export function visibleItems(items: NavItem[], role: string | undefined): NavItem[] {
-  return items.filter((item) => !item.minRole || hasMinRole(role, item.minRole));
+export function visibleItems(items: NavItem[], user: { capabilities?: string[] } | null | undefined): NavItem[] {
+  return items.filter((item) => !item.capability || hasCapability(user, item.capability));
 }
 
 /** The nav item a path belongs to: the longest href that prefixes it. */

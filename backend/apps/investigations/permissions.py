@@ -1,92 +1,47 @@
 from rest_framework.permissions import BasePermission, SAFE_METHODS
 
+from apps.accounts.capabilities import Capability
+from apps.core.permissions import HasCapability
+
 
 class InvestigationPermission(BasePermission):
     """
-    Role-based permission for all investigation endpoints.
+    Capability-based permission for investigation endpoints.
 
-    Read:
-      - super_admin, org_admin, hse_manager, supervisor: all org investigations
-      - employee: only investigations linked to their own incidents
-      - auditor: read-only
-
-    Write / create:
-      - super_admin, org_admin, hse_manager: all
-      - supervisor: create + edit own led investigations
-      - employee, auditor: never write
-
-    Destroy (soft-delete):
-      - org_admin, super_admin only
+    Read: any member. Members without records.view_all see only investigations
+    of incidents they reported (narrowed in get_queryset).
+    Create: investigations.contribute.
+    Edit: ohs.manage, or investigations.contribute for the lead investigator
+    and team members.
+    Delete: org.administer (enforced in InvestigationViewSet.destroy).
     """
 
     def has_permission(self, request, view):
-        if not request.user or not request.user.is_authenticated:
-            return False
-
-        role = request.user.role
-
-        if role == 'super_admin':
-            return True
-
-        if role == 'auditor':
-            return request.method in SAFE_METHODS
-
-        if role == 'employee':
-            return request.method in SAFE_METHODS
-
-        return bool(request.user.organization_id)
-
-    def has_object_permission(self, request, view, obj):
         user = request.user
-        role = user.role
-
-        if role == 'super_admin':
-            return True
-
-        if obj.organization_id != user.organization_id:
+        if not user or not user.is_authenticated:
             return False
-
-        if role in ('auditor', 'employee'):
-            return request.method in SAFE_METHODS
-
-        if role == 'org_admin':
+        if not (user.organization_id or user.role == 'super_admin'):
+            return False
+        if request.method in SAFE_METHODS:
             return True
-
-        if role == 'hse_manager':
-            return view.action != 'destroy'
-
-        if role == 'supervisor':
-            if request.method in SAFE_METHODS:
-                return True
-            # Supervisors can edit investigations they lead OR are a team member of
-            if str(obj.lead_investigator_id) == str(user.id):
-                return True
-            return obj.team_members.filter(id=user.id).exists()
-
-        return False
-
-
-class IsHSEManagerOrAbove(BasePermission):
-    ALLOWED_ROLES = {'hse_manager', 'org_admin', 'super_admin'}
-
-    def has_permission(self, request, view):
-        return (
-            request.user.is_authenticated
-            and request.user.role in self.ALLOWED_ROLES
-        )
+        return user.has_capability(Capability.INVESTIGATIONS_CONTRIBUTE)
 
     def has_object_permission(self, request, view, obj):
         user = request.user
         if user.role == 'super_admin':
             return True
-        return obj.organization_id == user.organization_id
+        if obj.organization_id != user.organization_id:
+            return False
+        if request.method in SAFE_METHODS:
+            return True
+        if user.has_capability(Capability.OHS_MANAGE):
+            return True
+        if not user.has_capability(Capability.INVESTIGATIONS_CONTRIBUTE):
+            return False
+        if obj.lead_investigator_id == user.id:
+            return True
+        return obj.team_members.filter(id=user.id).exists()
 
 
-class IsOrgAdminOrAbove(BasePermission):
-    ALLOWED_ROLES = {'org_admin', 'super_admin'}
-
-    def has_permission(self, request, view):
-        return (
-            request.user.is_authenticated
-            and request.user.role in self.ALLOWED_ROLES
-        )
+IsHSEManagerOrAbove = HasCapability.of(Capability.OHS_MANAGE)
+IsOrgAdminOrAbove = HasCapability.of(Capability.ORG_ADMINISTER)

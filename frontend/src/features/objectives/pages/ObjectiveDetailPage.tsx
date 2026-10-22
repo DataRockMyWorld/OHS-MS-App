@@ -355,7 +355,7 @@ export default function ObjectiveDetailPage() {
                   Was this objective effective? Document the review outcome and evidence.
                 </p>
               </div>
-              {!editingReview && can.manageObjectives(user?.role ?? '') && (
+              {!editingReview && can.manageObjectives(user) && (
                 <button
                   onClick={() => {
                     setReviewForm({
@@ -498,7 +498,7 @@ export default function ObjectiveDetailPage() {
           </div>
 
           {/* Log Measurement — supervisor+ only */}
-          {can.logMeasurements(user?.role ?? '') && <div className="bg-white rounded-2xl border border-stone-100 shadow-sm px-6 py-6">
+          {can.logMeasurements(user) && <div className="bg-white rounded-2xl border border-stone-100 shadow-sm px-6 py-6">
             <h2 className="text-sm font-semibold text-slate-900 mb-4">Log Measurement</h2>
 
             {objective.linked_metric !== 'manual' && !computeResult && (

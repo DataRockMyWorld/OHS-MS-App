@@ -61,27 +61,15 @@ VALID_STATUS_TRANSITIONS: dict[str, list[str]] = {
     ],
 }
 
-# Roles permitted to trigger each target status transition
-# Import happens at runtime to avoid circular imports — use string role values
-TRANSITION_PERMITTED_ROLES: dict[str, list[str]] = {
-    IncidentStatus.REPORTED: [
-        'employee', 'supervisor', 'hse_manager', 'org_admin', 'super_admin',
-    ],
-    IncidentStatus.UNDER_REVIEW: [
-        'hse_manager', 'org_admin', 'super_admin',
-    ],
-    IncidentStatus.INVESTIGATION_ONGOING: [
-        'hse_manager', 'org_admin', 'super_admin',
-    ],
-    IncidentStatus.ACTIONS_IMPLEMENTED: [
-        'hse_manager', 'org_admin', 'super_admin',
-    ],
-    IncidentStatus.CLOSED: [
-        'hse_manager', 'org_admin', 'super_admin',
-    ],
-    IncidentStatus.REOPENED: [
-        'hse_manager', 'org_admin', 'super_admin',
-    ],
+# Capability required to move an incident INTO each status (see
+# apps/accounts/capabilities.py; string values avoid an import cycle).
+TRANSITION_REQUIRED_CAPABILITY: dict[str, str] = {
+    IncidentStatus.REPORTED: 'incidents.report',
+    IncidentStatus.UNDER_REVIEW: 'ohs.manage',
+    IncidentStatus.INVESTIGATION_ONGOING: 'ohs.manage',
+    IncidentStatus.ACTIONS_IMPLEMENTED: 'ohs.manage',
+    IncidentStatus.CLOSED: 'ohs.manage',
+    IncidentStatus.REOPENED: 'ohs.manage',
 }
 
 ALLOWED_ATTACHMENT_MIME_TYPES = {

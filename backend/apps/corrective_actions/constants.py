@@ -46,10 +46,11 @@ VALID_STATUS_TRANSITIONS: dict[str, list[str]] = {
     CAStatus.REOPENED:    [CAStatus.IN_PROGRESS],
 }
 
-# Roles permitted to trigger each target status
-TRANSITION_PERMITTED_ROLES: dict[str, list[str]] = {
-    CAStatus.IN_PROGRESS: ['employee', 'supervisor', 'hse_manager', 'org_admin', 'super_admin'],
-    CAStatus.IMPLEMENTED: ['employee', 'supervisor', 'hse_manager', 'org_admin', 'super_admin'],
-    CAStatus.CLOSED:      ['hse_manager', 'org_admin', 'super_admin'],
-    CAStatus.REOPENED:    ['hse_manager', 'org_admin', 'super_admin'],
+# Capability required to move a CA INTO each status. None: the assignee or
+# creator may (object permission), as may anyone with ohs.manage.
+TRANSITION_REQUIRED_CAPABILITY: dict[str, str | None] = {
+    CAStatus.IN_PROGRESS: None,
+    CAStatus.IMPLEMENTED: None,
+    CAStatus.CLOSED: 'ohs.manage',
+    CAStatus.REOPENED: 'ohs.manage',
 }

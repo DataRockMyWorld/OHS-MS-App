@@ -20,7 +20,7 @@ from .constants import (
     CAStatus,
     EffectivenessRating,
     VALID_STATUS_TRANSITIONS,
-    TRANSITION_PERMITTED_ROLES,
+    TRANSITION_REQUIRED_CAPABILITY,
 )
 
 logger = logging.getLogger(__name__)
@@ -98,11 +98,10 @@ class CorrectiveActionService:
             )
 
         if not bypass_role_check:
-            permitted_roles = TRANSITION_PERMITTED_ROLES.get(new_status, [])
-            if permitted_roles and changed_by.role not in permitted_roles:
+            required = TRANSITION_REQUIRED_CAPABILITY.get(new_status)
+            if required and not changed_by.has_capability(required):
                 raise TransitionPermissionError(
-                    f"Role '{changed_by.role}' is not permitted to transition "
-                    f"a corrective action to '{new_status}'."
+                    f"Moving a corrective action to '{new_status}' requires the '{required}' permission."
                 )
 
         # Closing requires at least one effectiveness review

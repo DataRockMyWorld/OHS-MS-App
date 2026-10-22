@@ -1,3 +1,5 @@
+import type { AccessProfile, Capability } from '@/lib/permissions';
+
 export type UserRole =
   | 'super_admin'
   | 'org_admin'
@@ -15,6 +17,28 @@ export const USER_ROLE_LABELS: Record<UserRole, string> = {
   auditor: 'Auditor',
 };
 
+export interface JobRole {
+  id: string;
+  name: string;
+  code: string;
+  is_active: boolean;
+}
+
+export interface CurrentJobRole {
+  id: string;
+  name: string;
+  code: string;
+  effective_from: string;
+}
+
+/** Access fields accepted by invite and update (see backend AccessFieldsMixin). */
+export interface AccessPayload {
+  access_profile?: AccessProfile;
+  extra_capabilities?: Capability[];
+  job_role?: string | null;
+  job_role_effective_from?: string;
+}
+
 export interface Department {
   id: string;
   name: string;
@@ -26,7 +50,11 @@ export interface TeamMember {
   first_name: string;
   last_name: string;
   full_name: string;
+  /** Legacy role, derived by the backend from the access settings. */
   role: UserRole;
+  access_profile: AccessProfile | '';
+  extra_capabilities: Capability[];
+  job_role: CurrentJobRole | null;
   job_title: string;
   phone: string;
   department: string | null;       // UUID
@@ -35,20 +63,18 @@ export interface TeamMember {
   date_joined: string;
 }
 
-export interface InviteMemberPayload {
+export interface InviteMemberPayload extends AccessPayload {
   email: string;
   first_name: string;
   last_name: string;
-  role: UserRole;
   job_title?: string;
   phone?: string;
   department?: string | null;
 }
 
-export interface UpdateMemberPayload {
+export interface UpdateMemberPayload extends AccessPayload {
   first_name?: string;
   last_name?: string;
-  role?: UserRole;
   job_title?: string;
   phone?: string;
   department?: string | null;

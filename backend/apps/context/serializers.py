@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from apps.core.serializers import TenantScopedSerializerMixin
 from .models import ManagementSystemScope, InterestedParty, ContextIssue, RiskOrOpportunity
 from .services import ContextService
 
@@ -44,7 +45,7 @@ class InterestedPartySerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'created_at', 'updated_at']
 
 
-class ContextIssueListSerializer(serializers.ModelSerializer):
+class ContextIssueListSerializer(TenantScopedSerializerMixin, serializers.ModelSerializer):
     interested_party_name = serializers.SerializerMethodField()
     identified_by_name = serializers.SerializerMethodField()
 
@@ -88,7 +89,7 @@ class ContextIssueDetailSerializer(ContextIssueListSerializer):
         return obj.risks_and_opportunities.count()
 
 
-class ContextIssueWriteSerializer(serializers.ModelSerializer):
+class ContextIssueWriteSerializer(TenantScopedSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = ContextIssue
         fields = [
@@ -110,7 +111,7 @@ class ContextIssueWriteSerializer(serializers.ModelSerializer):
         return attrs
 
 
-class RiskOrOpportunityListSerializer(serializers.ModelSerializer):
+class RiskOrOpportunityListSerializer(TenantScopedSerializerMixin, serializers.ModelSerializer):
     owner_name = serializers.SerializerMethodField()
     source_issue_title = serializers.SerializerMethodField()
     linked_objectives_count = serializers.SerializerMethodField()
@@ -157,7 +158,7 @@ class RiskOrOpportunityDetailSerializer(RiskOrOpportunityListSerializer):
         read_only_fields = RiskOrOpportunityListSerializer.Meta.read_only_fields + ['updated_at']
 
 
-class RiskOrOpportunityWriteSerializer(serializers.ModelSerializer):
+class RiskOrOpportunityWriteSerializer(TenantScopedSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = RiskOrOpportunity
         fields = [

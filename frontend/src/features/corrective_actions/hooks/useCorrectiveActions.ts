@@ -31,8 +31,10 @@ export function useCorrectiveAction(id: string) {
   });
 }
 
-export function useCAStats() {
+/** Organization-wide counts; the API refuses them without records.view_all. */
+export function useCAStats(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: caKeys.stats(),
     queryFn: () => correctiveActionsApi.getStats(),
     staleTime: 1000 * 60 * 5,

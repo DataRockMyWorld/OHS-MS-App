@@ -16,7 +16,7 @@ from .models import Investigation, RootCause, InvestigationTeamMember, Investiga
 from .constants import (
     InvestigationStatus,
     VALID_STATUS_TRANSITIONS,
-    TRANSITION_PERMITTED_ROLES,
+    TRANSITION_REQUIRED_CAPABILITY,
 )
 
 logger = logging.getLogger(__name__)
@@ -105,11 +105,10 @@ class InvestigationService:
 
         # 2. Validate role is permitted to trigger this target status
         if not bypass_role_check:
-            permitted_roles = TRANSITION_PERMITTED_ROLES.get(new_status, [])
-            if changed_by.role not in permitted_roles:
+            required = TRANSITION_REQUIRED_CAPABILITY.get(new_status)
+            if required and not changed_by.has_capability(required):
                 raise TransitionPermissionError(
-                    f"Role '{changed_by.role}' is not permitted to transition "
-                    f"an investigation to '{new_status}'."
+                    f"Moving an investigation to '{new_status}' requires the '{required}' permission."
                 )
 
         old_status = investigation.status

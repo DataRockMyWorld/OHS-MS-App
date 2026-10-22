@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from apps.core.serializers import TenantScopedSerializerMixin
 from .models import Audit, AuditFinding
 from .constants import AuditStatus
 
@@ -46,7 +47,7 @@ class AuditListSerializer(serializers.ModelSerializer):
         return obj.findings.filter(status='open').count()
 
 
-class AuditDetailSerializer(serializers.ModelSerializer):
+class AuditDetailSerializer(TenantScopedSerializerMixin, serializers.ModelSerializer):
     audit_type_display = serializers.CharField(source='get_audit_type_display', read_only=True)
     status_display = serializers.CharField(source='get_status_display', read_only=True)
     lead_auditor_detail = serializers.SerializerMethodField()
@@ -74,7 +75,7 @@ class AuditDetailSerializer(serializers.ModelSerializer):
         return {'id': str(u.id), 'full_name': u.get_full_name(), 'email': u.email}
 
 
-class AuditCreateSerializer(serializers.ModelSerializer):
+class AuditCreateSerializer(TenantScopedSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = Audit
         fields = [

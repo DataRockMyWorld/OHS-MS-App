@@ -23,6 +23,8 @@ from .serializers import (
     AssignIncidentSerializer,
     IncidentStatsSerializer,
 )
+from apps.accounts.capabilities import Capability
+from apps.core.permissions import HasCapability
 from .permissions import IncidentPermission, IsHSEManagerOrAbove, IsOrgAdminOrAbove
 from .filters import IncidentFilter
 from .services import (
@@ -66,8 +68,8 @@ class IncidentViewSet(viewsets.ModelViewSet):
             .annotate(_attachment_count=Count('attachments'))
         )
 
-        # Employees see only their own incidents
-        if user.role == 'employee':
+        # Without records.view_all, members see only incidents they reported
+        if not user.has_capability(Capability.RECORDS_VIEW_ALL):
             base_qs = base_qs.filter(reported_by=user)
 
         return base_qs
@@ -210,7 +212,11 @@ class IncidentViewSet(viewsets.ModelViewSet):
         )
         return Response(serializer.data)
 
-    @action(detail=False, methods=['get'], url_path='stats')
+    @action(
+        detail=False, methods=['get'], url_path='stats',
+        # Organization-wide counts: not for members who only see their own records.
+        permission_classes=[HasCapability.of(Capability.RECORDS_VIEW_ALL)],
+    )
     def stats(self, request):
         """Return aggregate incident statistics for the current organization."""
         data = IncidentService.get_organization_stats(request.user.organization_id)
@@ -262,7 +268,7 @@ class IncidentViewSet(viewsets.ModelViewSet):
 
         can_delete = (
             str(attachment.uploaded_by_id) == str(request.user.id)
-            or request.user.role in ('hse_manager', 'org_admin', 'super_admin')
+            or request.user.has_capability(Capability.OHS_MANAGE)
         )
         if not can_delete:
             return Response(

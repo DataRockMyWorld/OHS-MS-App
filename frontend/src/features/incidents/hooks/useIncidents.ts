@@ -31,8 +31,10 @@ export function useIncident(id: string) {
   });
 }
 
-export function useIncidentStats() {
+/** Organization-wide counts; the API refuses them without records.view_all. */
+export function useIncidentStats(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: incidentKeys.stats(),
     queryFn: () => incidentsApi.getStats(),
     staleTime: 1000 * 60 * 5, // 5 minutes

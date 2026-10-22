@@ -5,7 +5,8 @@ import { cn } from '@/lib/utils';
 import Sidebar, { SidebarContent } from './Sidebar';
 import NotificationBell from './NotificationBell';
 import BrandMark from './BrandMark';
-import { MOBILE_TABS, pageTitle } from './navigation';
+import { MOBILE_TABS, pageTitle, visibleItems } from './navigation';
+import { useAuth } from '@/contexts/AuthContext';
 
 /**
  * GPS application shell.
@@ -58,6 +59,7 @@ export default function AppShell() {
 }
 
 function MobileTabBar({ onMore, menuOpen }: { onMore: () => void; menuOpen: boolean }) {
+  const { user } = useAuth();
   const tabClass = (active: boolean) =>
     cn(
       'flex min-h-[44px] min-w-[56px] items-center justify-center px-2 text-[11px]',
@@ -70,7 +72,7 @@ function MobileTabBar({ onMore, menuOpen }: { onMore: () => void; menuOpen: bool
       className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-divider bg-paper pb-safe lg:hidden"
     >
       <div className="flex w-full justify-around pb-3 pt-2.5">
-        {MOBILE_TABS.map((tab) => (
+        {visibleItems(MOBILE_TABS, user).map((tab) => (
           <NavLink
             key={tab.href}
             to={tab.href}

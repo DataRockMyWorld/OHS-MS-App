@@ -426,7 +426,7 @@ function AssignIncidentModal({
 export default function IncidentDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
-  const canManage = can.manageIncidents(user?.role ?? '');
+  const canManage = can.manageIncidents(user);
   const [transitionModal, setTransitionModal] = useState<{
     open: boolean;
     targetStatus: IncidentStatus | null;

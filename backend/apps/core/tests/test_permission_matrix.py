@@ -1,0 +1,198 @@
+"""
+Permission matrix: access profile (and legacy role) × endpoint × read/write/delete.
+
+Each register module must be enforced on the backend, not only hidden in the
+frontend. GPS rules: HSE Manager manages OHS; Staff report and see their own
+records and assigned actions; Management Observers report and see dashboards
+and reports; anything else must be explicitly granted.
+"""
+from datetime import date, timedelta
+
+from django.test import TestCase
+
+from apps.accounts.capabilities import Capability
+from apps.audits.models import Audit
+from apps.context.models import ContextIssue, InterestedParty, RiskOrOpportunity
+from apps.core.testing import client_for, incident_payload, make_member, make_org, make_user, result_ids
+from apps.corrective_actions.services import CorrectiveActionService
+from apps.legal.models import LegalRequirement
+from apps.objectives.models import Objective
+from apps.risk_assessments.models import HazardAssessment
+
+TODAY = date.today()
+
+
+class PermissionMatrixTests(TestCase):
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.org = make_org('matrix')
+        cls.hse = make_member(cls.org, 'hse_manager', 'hana-hse')
+        cls.staff = make_member(cls.org, 'staff', 'sam-staff')
+        cls.observer = make_member(cls.org, 'management_observer', 'olu-observer')
+        cls.viewer = make_member(cls.org, 'staff', 'vic-viewer', extra=[Capability.REGISTERS_VIEW])
+        cls.supervisor = make_user(cls.org, 'supervisor', 'sue-legacy')  # legacy role, mapped by signal
+
+    # ── Registers ────────────────────────────────────────────────────────────
+
+    def register_cases(self):
+        """(label, list URL, create payload, factory for an existing object → detail URL)."""
+        org, hse = self.org, self.hse
+        return [
+            ('context issue', '/api/v1/context/issues/',
+             {'title': 'Issue', 'description': 'd', 'category': 'internal', 'classification': 'risk',
+              'identified_date': TODAY.isoformat()},
+             lambda: f"/api/v1/context/issues/{ContextIssue.objects.create(organization=org, title='x', description='d', category='internal', classification='risk', identified_date=TODAY).id}/"),
+            ('interested party', '/api/v1/context/interested-parties/',
+             {'name': 'Party', 'needs_and_expectations': 'n'},
+             lambda: f"/api/v1/context/interested-parties/{InterestedParty.objects.create(organization=org, name='x', needs_and_expectations='n').id}/"),
+            ('risk/opportunity', '/api/v1/context/risks-and-opportunities/',
+             {'type': 'risk', 'title': 'Risk', 'description': 'd', 'severity_level': 'low'},
+             lambda: f"/api/v1/context/risks-and-opportunities/{RiskOrOpportunity.objects.create(organization=org, type='risk', title='x', description='d', severity_level='low').id}/"),
+            ('legal requirement', '/api/v1/legal/', {'title': 'Act'},
+             lambda: f"/api/v1/legal/{LegalRequirement.objects.create(organization=org, title='x', created_by=hse).id}/"),
+            ('HIRA', '/api/v1/risk-assessments/',
+             {'title': 'HIRA', 'assessment_date': TODAY.isoformat(), 'assessed_by': str(hse.id)},
+             lambda: f"/api/v1/risk-assessments/{HazardAssessment.objects.create(organization=org, title='x', assessment_date=TODAY, assessed_by=hse, created_by=hse).id}/"),
+            ('audit', '/api/v1/audits/', {'title': 'Audit', 'planned_date': TODAY.isoformat()},
+             lambda: f"/api/v1/audits/{Audit.objects.create(organization=org, title='x', planned_date=TODAY, created_by=hse).id}/"),
+            ('objective', '/api/v1/objectives/',
+             {'title': 'Objective', 'unit': 'count', 'baseline_value': '10', 'target_value': '5',
+              'start_date': TODAY.isoformat(), 'target_date': (TODAY + timedelta(days=90)).isoformat()},
+             lambda: f"/api/v1/objectives/{Objective.objects.create(organization=org, title='x', unit='count', baseline_value=10, target_value=5, start_date=TODAY, target_date=TODAY + timedelta(days=90)).id}/"),
+        ]
+
+    def test_registers_hidden_from_staff_and_observers(self):
+        for label, list_url, _payload, make in self.register_cases():
+            detail = make()
+            for user in (self.staff, self.observer):
+                client = client_for(user)
+                with self.subTest(label, user=user.username):
+                    self.assertEqual(client.get(list_url).status_code, 403)
+                    self.assertEqual(client.get(detail).status_code, 403)
+                    self.assertEqual(client.patch(detail, {'title': 'Changed'}, format='json').status_code, 403)
+                    self.assertEqual(client.delete(detail).status_code, 403)
+
+    def test_registers_read_only_with_registers_view(self):
+        for label, list_url, payload, make in self.register_cases():
+            detail = make()
+            for user in (self.viewer, self.supervisor):
+                client = client_for(user)
+                with self.subTest(label, user=user.username):
+                    self.assertEqual(client.get(list_url).status_code, 200)
+                    self.assertEqual(client.get(detail).status_code, 200)
+                    self.assertEqual(client.post(list_url, payload, format='json').status_code, 403)
+                    self.assertEqual(client.patch(detail, {'title': 'Changed'}, format='json').status_code, 403)
+                    self.assertEqual(client.delete(detail).status_code, 403)
+
+    def test_hse_manager_manages_registers(self):
+        client = client_for(self.hse)
+        for label, list_url, payload, make in self.register_cases():
+            detail = make()
+            with self.subTest(label):
+                created = client.post(list_url, payload, format='json')
+                self.assertEqual(created.status_code, 201, created.content)
+                self.assertEqual(client.patch(detail, {'title': 'Changed'}, format='json').status_code, 200)
+                self.assertEqual(client.delete(detail).status_code, 204)
+
+    def test_register_sub_resources_follow_the_register(self):
+        hira = HazardAssessment.objects.create(organization=self.org, title='x', assessment_date=TODAY, assessed_by=self.hse, created_by=self.hse)
+        audit = Audit.objects.create(organization=self.org, title='x', planned_date=TODAY, created_by=self.hse)
+        legal = LegalRequirement.objects.create(organization=self.org, title='x', created_by=self.hse)
+        writes = [
+            (f'/api/v1/risk-assessments/{hira.id}/hazards/', {'hazard_description': 'h'}),
+            (f'/api/v1/risk-assessments/{hira.id}/status/', {'status': 'active'}),
+            (f'/api/v1/audits/{audit.id}/findings/', {'title': 'f', 'description': 'd'}),
+            (f'/api/v1/audits/{audit.id}/complete/', {}),
+            (f'/api/v1/legal/{legal.id}/reviews/', {'review_date': TODAY.isoformat(), 'compliance_status': 'compliant'}),
+            ('/api/v1/context/scope/', {'scope_statement': 's'}),
+        ]
+        for url, payload in writes:
+            with self.subTest(url):
+                method = client_for(self.viewer).put if url.endswith('scope/') else client_for(self.viewer).post
+                self.assertEqual(method(url, payload, format='json').status_code, 403)
+
+    # ── Dashboards, reports, team ───────────────────────────────────────────
+
+    def test_dashboard_and_reports(self):
+        expectations = {
+            self.hse: 200, self.observer: 200, self.supervisor: 200, self.staff: 403,
+        }
+        for user, code in expectations.items():
+            client = client_for(user)
+            with self.subTest(user=user.username):
+                self.assertEqual(client.get('/api/v1/dashboard/').status_code, code)
+                self.assertEqual(client.get('/api/v1/reports/metrics/').status_code, code)
+
+    def test_team_directory_needs_team_view(self):
+        self.assertEqual(client_for(self.staff).get('/api/v1/team/').status_code, 403)
+        self.assertEqual(client_for(self.observer).get(f'/api/v1/team/{self.hse.id}/').status_code, 403)
+        self.assertEqual(client_for(self.hse).get('/api/v1/team/').status_code, 200)
+        # The lightweight picker (names only, for assignment) stays available to members.
+        self.assertEqual(client_for(self.staff).get('/api/v1/users/').status_code, 200)
+
+    def test_only_org_administer_edits_members(self):
+        response = client_for(self.hse).patch(
+            f'/api/v1/team/{self.staff.id}/', {'access_profile': 'hse_manager'}, format='json',
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_league_table_open_to_members(self):
+        self.assertEqual(client_for(self.staff).get('/api/v1/objectives/league-table/').status_code, 200)
+
+    # ── Records ─────────────────────────────────────────────────────────────
+
+    def test_reporting_needs_incidents_report(self):
+        for user in (self.staff, self.observer, self.hse):
+            with self.subTest(user=user.username):
+                response = client_for(user).post('/api/v1/incidents/', incident_payload(), format='json')
+                self.assertEqual(response.status_code, 201, response.content)
+
+    def test_staff_see_only_their_own_incidents(self):
+        own = client_for(self.staff).post('/api/v1/incidents/', incident_payload(), format='json').json()['id']
+        other = client_for(self.observer).post('/api/v1/incidents/', incident_payload(), format='json').json()['id']
+        self.assertEqual(result_ids(client_for(self.staff).get('/api/v1/incidents/')), {own})
+        self.assertEqual(client_for(self.staff).get(f'/api/v1/incidents/{other}/').status_code, 404)
+        self.assertTrue({own, other} <= result_ids(client_for(self.hse).get('/api/v1/incidents/')))
+
+    def test_raising_actions_needs_actions_raise(self):
+        self.assertEqual(
+            client_for(self.staff).post('/api/v1/corrective-actions/', {'title': 'x'}, format='json').status_code, 403,
+        )
+        self.assertEqual(
+            client_for(self.supervisor).post('/api/v1/corrective-actions/', {'title': 'x'}, format='json').status_code, 201,
+        )
+
+    def test_staff_see_only_assigned_actions(self):
+        mine = CorrectiveActionService.create_ca(data={'title': 'mine', 'assigned_to': self.staff}, created_by=self.hse)
+        theirs = CorrectiveActionService.create_ca(data={'title': 'theirs', 'assigned_to': self.observer}, created_by=self.hse)
+        ids = result_ids(client_for(self.staff).get('/api/v1/corrective-actions/'))
+        self.assertIn(str(mine.id), ids)
+        self.assertNotIn(str(theirs.id), ids)
+        self.assertEqual(client_for(self.staff).get(f'/api/v1/corrective-actions/{theirs.id}/').status_code, 404)
+
+    def test_opening_investigations_needs_contribute(self):
+        payload = {'title': 'Inv', 'lead_investigator': str(self.hse.id)}
+        self.assertEqual(client_for(self.staff).post('/api/v1/investigations/', payload, format='json').status_code, 403)
+        self.assertEqual(client_for(self.observer).post('/api/v1/investigations/', payload, format='json').status_code, 403)
+        self.assertEqual(client_for(self.supervisor).post('/api/v1/investigations/', payload, format='json').status_code, 201)
+
+    def test_review_transitions_need_ohs_manage(self):
+        incident = client_for(self.staff).post('/api/v1/incidents/', incident_payload(), format='json').json()['id']
+        client_for(self.staff).post(f'/api/v1/incidents/{incident}/submit/')
+        for user in (self.supervisor, self.observer):
+            response = client_for(user).post(
+                f'/api/v1/incidents/{incident}/transition/', {'new_status': 'under_review'}, format='json',
+            )
+            self.assertEqual(response.status_code, 403)
+        response = client_for(self.hse).post(
+            f'/api/v1/incidents/{incident}/transition/', {'new_status': 'under_review'}, format='json',
+        )
+        self.assertEqual(response.status_code, 200, response.content)
+
+    def test_org_wide_record_stats_need_records_view_all(self):
+        for url in ('/api/v1/incidents/stats/', '/api/v1/investigations/stats/', '/api/v1/corrective-actions/stats/'):
+            with self.subTest(url):
+                self.assertEqual(client_for(self.staff).get(url).status_code, 403)
+                self.assertEqual(client_for(self.observer).get(url).status_code, 403)
+                self.assertEqual(client_for(self.supervisor).get(url).status_code, 200)

@@ -1,9 +1,10 @@
 from rest_framework import serializers
+from apps.core.serializers import TenantScopedSerializerMixin
 from apps.accounts.serializers import UserMinimalSerializer
 from .models import HazardAssessment, Hazard
 
 
-class HazardSerializer(serializers.ModelSerializer):
+class HazardSerializer(TenantScopedSerializerMixin, serializers.ModelSerializer):
     responsible_person_detail = UserMinimalSerializer(source='responsible_person', read_only=True)
     hazard_category_display = serializers.CharField(source='get_hazard_category_display', read_only=True)
     risk_level_before_display = serializers.CharField(source='get_risk_level_before_display', read_only=True)
@@ -57,7 +58,7 @@ class HazardAssessmentListSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class HazardAssessmentDetailSerializer(serializers.ModelSerializer):
+class HazardAssessmentDetailSerializer(TenantScopedSerializerMixin, serializers.ModelSerializer):
     assessed_by_detail = UserMinimalSerializer(source='assessed_by', read_only=True)
     reviewed_by_detail = UserMinimalSerializer(source='reviewed_by', read_only=True)
     department_name = serializers.CharField(source='department.name', read_only=True, default=None)
@@ -82,7 +83,7 @@ class HazardAssessmentDetailSerializer(serializers.ModelSerializer):
         ]
 
 
-class HazardAssessmentCreateSerializer(serializers.ModelSerializer):
+class HazardAssessmentCreateSerializer(TenantScopedSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = HazardAssessment
         fields = [

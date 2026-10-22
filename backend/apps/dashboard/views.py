@@ -11,7 +11,8 @@ from django.db.models import Count, Q
 
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
+from apps.accounts.capabilities import Capability
+from apps.core.permissions import HasCapability
 
 from apps.incidents.models import Incident
 from apps.incidents.constants import IncidentStatus, IncidentType
@@ -28,7 +29,7 @@ def _incident_type_label(type_value: str) -> str:
 
 
 class DashboardView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [HasCapability.of(Capability.DASHBOARD_VIEW)]
 
     def get(self, request):
         org_id = request.user.organization_id

@@ -9,7 +9,8 @@ from django.db.models import Count, Q
 
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
+from apps.accounts.capabilities import Capability
+from apps.core.permissions import HasCapability
 
 from apps.incidents.models import Incident
 from apps.incidents.constants import IncidentType, IncidentSeverity
@@ -44,7 +45,7 @@ class SafetyMetricsView(APIView):
     Returns aggregate safety KPIs for the selected period.
     hours_worked is optional — used to compute LTIFR/TRIFR.
     """
-    permission_classes = [IsAuthenticated]
+    permission_classes = [HasCapability.of(Capability.REPORTS_VIEW)]
 
     def get(self, request):
         org_id = request.user.organization_id

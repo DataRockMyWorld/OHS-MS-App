@@ -1,7 +1,7 @@
 import { Link, NavLink } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
-import { ROLE_LABELS } from '@/lib/permissions';
+import { ACCESS_PROFILE_LABELS, ROLE_LABELS } from '@/lib/permissions';
 import BrandMark from './BrandMark';
 import { NAV_ITEMS, REFERENCE_ITEMS, visibleItems, type NavItem } from './navigation';
 
@@ -31,7 +31,9 @@ function SidebarLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => v
  */
 export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const { user, logout } = useAuth();
-  const role = user?.role;
+  const accessLabel = user?.access_profile
+    ? ACCESS_PROFILE_LABELS[user.access_profile]
+    : user?.role && ROLE_LABELS[user.role];
 
   return (
     <div className="flex h-full flex-col gap-1 px-3.5 py-5">
@@ -40,7 +42,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       </div>
 
       <nav aria-label="Modules" className="flex flex-col gap-1">
-        {visibleItems(NAV_ITEMS, role).map((item) => (
+        {visibleItems(NAV_ITEMS, user).map((item) => (
           <SidebarLink key={item.href} item={item} onNavigate={onNavigate} />
         ))}
       </nav>
@@ -55,7 +57,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <Link to="/profile" onClick={onNavigate} className="block hover:underline underline-offset-2">
           <b className="font-semibold">{user?.full_name ?? 'Signed in'}</b>
           <br />
-          {(role && ROLE_LABELS[role]) ?? role}
+          {user?.job_role ? `${user.job_role.name} · ${accessLabel}` : accessLabel}
         </Link>
         <button
           type="button"

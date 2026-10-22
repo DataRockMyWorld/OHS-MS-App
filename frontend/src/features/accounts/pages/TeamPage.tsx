@@ -9,38 +9,44 @@ import {
 } from '@heroicons/react/24/outline';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
-import { hasMinRole } from '@/lib/permissions';
+import {
+  ACCESS_PROFILE_LABELS,
+  CAPABILITY_LABELS,
+  can,
+  profileCapabilities,
+  type AccessProfile,
+  type Capability,
+} from '@/lib/permissions';
 import {
   useTeamMembers,
   useDepartments,
+  useJobRoles,
   useInviteMember,
   useUpdateMember,
   useToggleMemberActive,
 } from '../hooks/useTeam';
 import type {
   TeamMember,
-  UserRole,
   InviteMemberPayload,
   UpdateMemberPayload,
   InviteResponse,
 } from '../types/user.types';
 import { USER_ROLE_LABELS } from '../types/user.types';
 
-// ── Role badge ────────────────────────────────────────────────────────────────
-const ROLE_COLORS: Record<UserRole, string> = {
-  super_admin:  'bg-purple-100 text-purple-700',
-  org_admin:    'bg-indigo-100 text-indigo-700',
-  hse_manager:  'bg-teal-100 text-teal-700',
-  supervisor:   'bg-blue-100 text-blue-700',
-  employee:     'bg-slate-100 text-slate-600',
-  auditor:      'bg-amber-100 text-amber-700',
-};
-
-function RoleBadge({ role }: { role: UserRole }) {
+// ── Access summary ────────────────────────────────────────────────────────────
+function AccessSummary({ member }: { member: TeamMember }) {
+  const profile = member.access_profile
+    ? ACCESS_PROFILE_LABELS[member.access_profile]
+    : USER_ROLE_LABELS[member.role] ?? member.role;
   return (
-    <span className={cn('text-xs font-medium px-2 py-0.5 rounded-full', ROLE_COLORS[role] ?? 'bg-slate-100 text-slate-600')}>
-      {USER_ROLE_LABELS[role] ?? role}
-    </span>
+    <div>
+      <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-accent-100 text-accent-800">{profile}</span>
+      {member.extra_capabilities.length > 0 && (
+        <p className="mt-1 text-xs text-slate-500" title={member.extra_capabilities.map((c) => CAPABILITY_LABELS[c] ?? c).join('\n')}>
+          + {member.extra_capabilities.length} extra permission{member.extra_capabilities.length !== 1 ? 's' : ''}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -61,7 +67,10 @@ interface MemberFormValues {
   email: string;
   first_name: string;
   last_name: string;
-  role: UserRole;
+  access_profile: AccessProfile;
+  extra_capabilities: Capability[];
+  job_role: string;
+  job_role_effective_from: string;
   job_title: string;
   phone: string;
   department: string;
@@ -75,21 +84,42 @@ interface MemberModalProps {
 
 function MemberModal({ mode, member, onClose }: MemberModalProps) {
   const { data: departments = [] } = useDepartments();
+  const { data: jobRoles = [] } = useJobRoles();
   const invite = useInviteMember();
   const update = useUpdateMember(member?.id ?? '');
   const [createdMember, setCreatedMember] = useState<InviteResponse | null>(null);
 
-  const { register, handleSubmit, control, formState: { errors } } = useForm<MemberFormValues>({
+  const { register, handleSubmit, control, watch, formState: { errors } } = useForm<MemberFormValues>({
     defaultValues: {
       email: '',
       first_name: member?.first_name ?? '',
       last_name: member?.last_name ?? '',
-      role: member?.role ?? 'employee',
+      access_profile: member?.access_profile || 'staff',
+      extra_capabilities: member?.extra_capabilities ?? [],
+      job_role: member?.job_role?.id ?? '',
+      job_role_effective_from: '',
       job_title: member?.job_title ?? '',
       phone: member?.phone ?? '',
       department: member?.department ?? '',
     },
   });
+
+  const profile = watch('access_profile');
+  const jobRole = watch('job_role');
+  const covered = profileCapabilities(profile);
+  const extraOptions = (Object.keys(CAPABILITY_LABELS) as Capability[]).filter((c) => !covered.has(c));
+
+  function accessFields(values: MemberFormValues) {
+    const jobRoleChanged = values.job_role !== (member?.job_role?.id ?? '');
+    return {
+      access_profile: values.access_profile,
+      extra_capabilities: values.extra_capabilities.filter((c) => !profileCapabilities(values.access_profile).has(c)),
+      ...(jobRoleChanged && {
+        job_role: values.job_role || null,
+        ...(values.job_role_effective_from && { job_role_effective_from: values.job_role_effective_from }),
+      }),
+    };
+  }
 
   function onSubmit(values: MemberFormValues) {
     if (mode === 'invite') {
@@ -97,7 +127,7 @@ function MemberModal({ mode, member, onClose }: MemberModalProps) {
         email: values.email,
         first_name: values.first_name,
         last_name: values.last_name,
-        role: values.role,
+        ...accessFields(values),
         job_title: values.job_title,
         phone: values.phone,
         department: values.department || null,
@@ -109,7 +139,7 @@ function MemberModal({ mode, member, onClose }: MemberModalProps) {
       const payload: UpdateMemberPayload = {
         first_name: values.first_name,
         last_name: values.last_name,
-        role: values.role,
+        ...accessFields(values),
         job_title: values.job_title,
         phone: values.phone,
         department: values.department || null,
@@ -179,21 +209,85 @@ function MemberModal({ mode, member, onClose }: MemberModalProps) {
       </div>
 
       <div>
-        <label className="block text-xs font-medium text-slate-600 mb-1">Role *</label>
+        <label className="block text-xs font-medium text-slate-600 mb-1">Access profile *</label>
         <Controller
-          name="role"
+          name="access_profile"
           control={control}
           render={({ field }) => (
             <select
               {...field}
               className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
             >
-              {Object.entries(USER_ROLE_LABELS).map(([value, label]) => (
+              {Object.entries(ACCESS_PROFILE_LABELS).map(([value, label]) => (
                 <option key={value} value={value}>{label}</option>
               ))}
             </select>
           )}
         />
+        <p className="text-xs text-slate-500 mt-1">
+          What the member can do in the app. Separate from their job role.
+        </p>
+      </div>
+
+      {extraOptions.length > 0 && (
+        <fieldset>
+          <legend className="block text-xs font-medium text-slate-600 mb-1">Extra permissions</legend>
+          <Controller
+            name="extra_capabilities"
+            control={control}
+            render={({ field }) => (
+              <div className="space-y-1">
+                {extraOptions.map((cap) => (
+                  <label key={cap} className="flex items-start gap-2 text-sm text-slate-700">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5"
+                      checked={field.value.includes(cap)}
+                      onChange={(e) =>
+                        field.onChange(
+                          e.target.checked ? [...field.value, cap] : field.value.filter((c) => c !== cap),
+                        )
+                      }
+                    />
+                    {CAPABILITY_LABELS[cap]}
+                  </label>
+                ))}
+              </div>
+            )}
+          />
+        </fieldset>
+      )}
+
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="block text-xs font-medium text-slate-600 mb-1">Job role</label>
+          <Controller
+            name="job_role"
+            control={control}
+            render={({ field }) => (
+              <select
+                {...field}
+                className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+              >
+                <option value="">— None —</option>
+                {jobRoles.filter((r) => r.is_active || r.id === field.value).map((r) => (
+                  <option key={r.id} value={r.id}>{r.name}</option>
+                ))}
+              </select>
+            )}
+          />
+        </div>
+        {jobRole !== (member?.job_role?.id ?? '') && (
+          <div>
+            <label className="block text-xs font-medium text-slate-600 mb-1">Job role from</label>
+            <input
+              {...register('job_role_effective_from')}
+              type="date"
+              className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
+            />
+            <p className="text-xs text-slate-500 mt-1">Blank means today.</p>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-2 gap-3">
@@ -233,7 +327,7 @@ function MemberModal({ mode, member, onClose }: MemberModalProps) {
       </div>
 
       {(invite.isError || update.isError) && (
-        <p className="text-xs text-red-500">Something went wrong. Please try again.</p>
+        <p className="text-xs text-red-500">{errorMessage(invite.error ?? update.error)}</p>
       )}
 
       <div className="flex gap-3 pt-2">
@@ -256,11 +350,21 @@ function MemberModal({ mode, member, onClose }: MemberModalProps) {
   );
 }
 
+function errorMessage(error: unknown): string {
+  const data = (error as { response?: { data?: Record<string, unknown> } } | null)?.response?.data;
+  if (data && typeof data === 'object') {
+    const first = Object.values(data)[0];
+    if (Array.isArray(first) && typeof first[0] === 'string') return first[0];
+    if (typeof first === 'string') return first;
+  }
+  return 'Something went wrong. Please try again.';
+}
+
 // ── Dialog wrapper ────────────────────────────────────────────────────────────
 function Modal({ children, onClose }: { children: React.ReactNode; onClose: () => void }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md relative">
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md relative max-h-[90vh] overflow-y-auto">
         <button
           onClick={onClose}
           className="absolute top-4 right-4 text-slate-400 hover:text-slate-600"
@@ -277,7 +381,7 @@ function Modal({ children, onClose }: { children: React.ReactNode; onClose: () =
 // ── Main page ─────────────────────────────────────────────────────────────────
 export default function TeamPage() {
   const { user } = useAuth();
-  const isAdmin = hasMinRole(user?.role, 'org_admin');
+  const isAdmin = can.administerMembers(user);
 
   const { data: members = [], isLoading } = useTeamMembers();
   const toggleActive = useToggleMemberActive();
@@ -323,7 +427,7 @@ export default function TeamPage() {
             <thead>
               <tr className="border-b border-slate-100 bg-slate-50/60">
                 <th className="text-left px-5 py-3 font-medium text-slate-500 text-xs">Member</th>
-                <th className="text-left px-5 py-3 font-medium text-slate-500 text-xs">Role</th>
+                <th className="text-left px-5 py-3 font-medium text-slate-500 text-xs">Access</th>
                 <th className="text-left px-5 py-3 font-medium text-slate-500 text-xs">Department</th>
                 <th className="text-left px-5 py-3 font-medium text-slate-500 text-xs">Status</th>
                 {isAdmin && <th className="px-5 py-3" />}
@@ -338,12 +442,16 @@ export default function TeamPage() {
                       <div>
                         <p className="font-medium text-slate-800">{m.full_name}</p>
                         <p className="text-xs text-slate-400">{m.email}</p>
-                        {m.job_title && <p className="text-xs text-slate-400">{m.job_title}</p>}
+                        {(m.job_role || m.job_title) && (
+                          <p className="text-xs text-slate-400">
+                            {[m.job_role?.name, m.job_title].filter(Boolean).join(' · ')}
+                          </p>
+                        )}
                       </div>
                     </div>
                   </td>
                   <td className="px-5 py-3">
-                    <RoleBadge role={m.role} />
+                    <AccessSummary member={m} />
                   </td>
                   <td className="px-5 py-3 text-slate-500">
                     {m.department_name ?? <span className="text-slate-300">—</span>}

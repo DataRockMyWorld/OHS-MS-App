@@ -2,6 +2,7 @@ import apiClient from '@/lib/axios';
 import type {
   TeamMember,
   Department,
+  JobRole,
   InviteMemberPayload,
   UpdateMemberPayload,
   InviteResponse,
@@ -22,6 +23,9 @@ export const teamApi = {
 
   toggleActive: (id: string) =>
     apiClient.post<TeamMember>(`/team/${id}/deactivate/`).then((r) => r.data),
+
+  listJobRoles: () =>
+    apiClient.get<JobRole[]>('/job-roles/').then((r) => r.data),
 
   listDepartments: () =>
     apiClient.get<Department[]>('/departments/').then((r) => r.data),

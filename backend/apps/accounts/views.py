@@ -7,11 +7,16 @@ from rest_framework.generics import ListAPIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework import status
-from rest_framework.exceptions import PermissionDenied
+from django.db import transaction
+from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.core.models import Department
-from .models import User, Notification
+from apps.core.permissions import HasCapability
+from .capabilities import Capability, LEGACY_ROLE_ACCESS
+from .models import JobRole, User, Notification
+from .services import AccessService, AccessServiceError
 from .serializers import (
+    JobRoleSerializer,
     UserMeSerializer,
     UserMinimalSerializer,
     UserDetailSerializer,
@@ -36,7 +41,7 @@ class MeView(APIView):
         user = request.user
         allowed_fields = {'first_name', 'last_name', 'job_title', 'phone', 'department'}
         data = {k: v for k, v in request.data.items() if k in allowed_fields}
-        serializer = UserUpdateSerializer(user, data=data, partial=True)
+        serializer = UserUpdateSerializer(user, data=data, partial=True, context={'request': request})
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(UserMeSerializer(user, context={'request': request}).data)
@@ -83,9 +88,41 @@ class OrgUsersView(ListAPIView):
         ).order_by('first_name', 'last_name')
 
 
+ACCESS_KEYS = ('access_profile', 'extra_capabilities', 'job_role', 'job_role_effective_from')
+
+
+def apply_access_changes(member: User, data: dict, changed_by: User, *, legacy_role: str | None = None):
+    """
+    Apply access-profile, grant and job-role changes from validated team data.
+    A legacy ``role`` (older clients) is mapped onto the equivalent profile and grants.
+    """
+    if 'access_profile' in data or 'extra_capabilities' in data:
+        profile = data.get('access_profile', member.access_profile)
+        extras = data.get('extra_capabilities', AccessService.extra_capabilities(member))
+        if (
+            member.pk == changed_by.pk
+            and changed_by.has_capability(Capability.ORG_ADMINISTER)
+            and Capability.ORG_ADMINISTER not in extras
+            and member.role != 'super_admin'
+        ):
+            raise ValidationError({'extra_capabilities': ['You cannot remove your own administration permission.']})
+        AccessService.set_access(user=member, profile=profile, extra_capabilities=extras, changed_by=changed_by)
+    elif legacy_role is not None:
+        profile, grants = LEGACY_ROLE_ACCESS[legacy_role]
+        AccessService.set_access(user=member, profile=profile, extra_capabilities=grants, changed_by=changed_by)
+        if member.role != legacy_role:
+            member.role = legacy_role
+            member.save(update_fields=['role'])
+    if 'job_role' in data:
+        AccessService.assign_job_role(
+            user=member, job_role=data['job_role'],
+            effective_from=data.get('job_role_effective_from'), assigned_by=changed_by,
+        )
+
+
 class TeamMembersView(ListAPIView):
     """Full user list for the team management page (active + inactive)."""
-    permission_classes = [IsAuthenticated]
+    permission_classes = [HasCapability.of(Capability.TEAM_VIEW)]
     serializer_class = UserDetailSerializer
     pagination_class = None
 
@@ -130,6 +167,7 @@ class UserInviteView(APIView):
         alphabet = string.ascii_letters + string.digits + '!@#$'
         temp_password = ''.join(secrets.choice(alphabet) for _ in range(12))
 
+        access = {k: data[k] for k in ACCESS_KEYS if k in data}
         new_user = User.objects.create_user(
             username=data['email'],
             email=data['email'],
@@ -142,6 +180,11 @@ class UserInviteView(APIView):
             organization_id=org_id,
             department=dept,
         )
+        try:
+            apply_access_changes(new_user, access, request.user)
+        except AccessServiceError as exc:
+            raise ValidationError({'detail': str(exc)})
+        new_user.refresh_capabilities()
 
         return Response(
             {**UserDetailSerializer(new_user).data, 'temp_password': temp_password},
@@ -150,8 +193,8 @@ class UserInviteView(APIView):
 
 
 class UserDetailView(APIView):
-    """Retrieve or update a single team member. ORG_ADMIN+ required for updates."""
-    permission_classes = [IsAuthenticated]
+    """Retrieve (team.view) or update (org.administer) a single team member."""
+    permission_classes = [HasCapability.of(Capability.TEAM_VIEW)]
 
     def _get_user(self, request, pk):
         return get_object_or_404(
@@ -172,7 +215,15 @@ class UserDetailView(APIView):
             member, data=request.data, partial=True, context={'request': request},
         )
         serializer.is_valid(raise_exception=True)
-        serializer.save()
+        access = {k: serializer.validated_data.pop(k) for k in ACCESS_KEYS if k in serializer.validated_data}
+        legacy_role = serializer.validated_data.pop('role', None)
+        with transaction.atomic():
+            serializer.save()
+            try:
+                apply_access_changes(member, access, request.user, legacy_role=legacy_role)
+            except AccessServiceError as exc:
+                raise ValidationError({'detail': str(exc)})
+        member.refresh_from_db()
         return Response(UserDetailSerializer(member).data)
 
 
@@ -211,6 +262,30 @@ class DepartmentListView(ListAPIView):
             organization_id=self.request.user.organization_id,
             is_active=True,
         ).order_by('name')
+
+
+# ── Job roles ─────────────────────────────────────────────────────────────────
+
+class JobRoleListView(ListAPIView):
+    """List the organization's job roles; org.administer may add one."""
+    permission_classes = [IsAuthenticated]
+    serializer_class = JobRoleSerializer
+    pagination_class = None
+
+    def get_queryset(self):
+        return JobRole.objects.filter(organization_id=self.request.user.organization_id)
+
+    def post(self, request):
+        if not request.user.has_capability(Capability.ORG_ADMINISTER):
+            raise PermissionDenied('Only organization admins can add job roles.')
+        serializer = JobRoleSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        if JobRole.objects.filter(
+            organization_id=request.user.organization_id, code=serializer.validated_data['code'],
+        ).exists():
+            return Response({'code': ['A job role with this code already exists.']}, status=status.HTTP_400_BAD_REQUEST)
+        job_role = serializer.save(organization_id=request.user.organization_id)
+        return Response(JobRoleSerializer(job_role).data, status=status.HTTP_201_CREATED)
 
 
 # ── Notifications ─────────────────────────────────────────────────────────────

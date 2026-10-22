@@ -58,8 +58,13 @@ class IncidentVisibilityTests(TestCase):
         )
         self.assertEqual(response.status_code, 403)
 
-    def test_auditor_reads_but_cannot_create(self):
+    def test_legacy_auditor_reads_all_and_can_report(self):
+        # M2: auditors map to Management Observer + records.view_all; GPS
+        # observers may submit reports. They still cannot edit others' records.
         incident = self.report(self.employee)
         client = client_for(self.auditor)
         self.assertIn(incident, result_ids(client.get('/api/v1/incidents/')))
-        self.assertEqual(client.post('/api/v1/incidents/', incident_payload(), format='json').status_code, 403)
+        self.assertEqual(client.post('/api/v1/incidents/', incident_payload(), format='json').status_code, 201)
+        self.assertEqual(
+            client.patch(f'/api/v1/incidents/{incident}/', {'title': 'Changed'}, format='json').status_code, 403,
+        )

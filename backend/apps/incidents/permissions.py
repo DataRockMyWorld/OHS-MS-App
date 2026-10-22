@@ -1,5 +1,8 @@
 from rest_framework.permissions import BasePermission, SAFE_METHODS
 
+from apps.accounts.capabilities import Capability
+from apps.core.permissions import HasCapability
+
 
 class IsOrganizationMember(BasePermission):
     """
@@ -16,103 +19,41 @@ class IsOrganizationMember(BasePermission):
 
 class IncidentPermission(BasePermission):
     """
-    Role-based permission for all incident endpoints.
+    Capability-based permission for incident endpoints.
 
-    List / create / read:
-      - super_admin: always
-      - org_admin, hse_manager, supervisor: all org incidents
-      - employee: only their own incidents (enforced via get_queryset)
-      - auditor: read-only, all org incidents
-
-    Write / destroy:
-      - super_admin: always
-      - org_admin: all
-      - hse_manager: all except hard delete
-      - supervisor: only own incidents while DRAFT or REPORTED
-      - employee: only own incidents while DRAFT
-      - auditor: never
+    Read: any member. Members without records.view_all see only incidents they
+    reported (narrowed in IncidentViewSet.get_queryset).
+    Create: incidents.report.
+    Edit / attachments: ohs.manage, or the reporter while the incident is a draft.
+    Delete: org.administer (enforced in IncidentViewSet.destroy).
     """
 
     def has_permission(self, request, view):
-        if not request.user or not request.user.is_authenticated:
-            return False
-
-        role = request.user.role
-
-        if role == 'super_admin':
-            return True
-
-        if role == 'auditor':
-            return request.method in SAFE_METHODS
-
-        # All non-auditor authenticated org members may attempt access;
-        # object-level checks refine further.
-        return bool(request.user.organization_id)
-
-    def has_object_permission(self, request, view, obj):
         user = request.user
-        role = user.role
-
-        if role == 'super_admin':
-            return True
-
-        # Must be same org
-        if obj.organization_id != user.organization_id:
+        if not user or not user.is_authenticated:
             return False
-
-        if role == 'auditor':
-            return request.method in SAFE_METHODS
-
-        if role == 'org_admin':
+        if not (user.organization_id or user.role == 'super_admin'):
+            return False
+        if request.method in SAFE_METHODS:
             return True
-
-        if role == 'hse_manager':
-            # HSE Managers can do everything except hard-delete (soft-delete is fine)
-            return view.action != 'destroy'
-
-        if role == 'supervisor':
-            if request.method in SAFE_METHODS:
-                return True
-            # Can edit own incidents in draft/reported
-            return (
-                obj.reported_by_id == user.id
-                and obj.status in ('draft', 'reported')
-            )
-
-        if role == 'employee':
-            if request.method in SAFE_METHODS:
-                return obj.reported_by_id == user.id
-            # Employees can only edit their own drafts
-            return obj.reported_by_id == user.id and obj.status == 'draft'
-
-        return False
-
-
-class IsHSEManagerOrAbove(BasePermission):
-    """For transition, assign, and stats endpoints that require HSE Manager+."""
-
-    ALLOWED_ROLES = {'hse_manager', 'org_admin', 'super_admin'}
-
-    def has_permission(self, request, view):
-        return (
-            request.user.is_authenticated
-            and request.user.role in self.ALLOWED_ROLES
-        )
+        if view.action == 'create':
+            return user.has_capability(Capability.REPORT)
+        return True  # object-level checks decide
 
     def has_object_permission(self, request, view, obj):
         user = request.user
         if user.role == 'super_admin':
             return True
-        return obj.organization_id == user.organization_id
+        if obj.organization_id != user.organization_id:
+            return False
+        if request.method in SAFE_METHODS:
+            return True
+        if user.has_capability(Capability.OHS_MANAGE):
+            return True
+        return obj.reported_by_id == user.id and obj.status == 'draft'
 
 
-class IsOrgAdminOrAbove(BasePermission):
-    """For soft-delete and other destructive actions."""
-
-    ALLOWED_ROLES = {'org_admin', 'super_admin'}
-
-    def has_permission(self, request, view):
-        return (
-            request.user.is_authenticated
-            and request.user.role in self.ALLOWED_ROLES
-        )
+# For transition, assign, review and stats endpoints.
+IsHSEManagerOrAbove = HasCapability.of(Capability.OHS_MANAGE)
+# For deletion.
+IsOrgAdminOrAbove = HasCapability.of(Capability.ORG_ADMINISTER)

@@ -18,6 +18,14 @@ export function useDepartments() {
   });
 }
 
+export function useJobRoles() {
+  return useQuery({
+    queryKey: ['job-roles'],
+    queryFn: teamApi.listJobRoles,
+    staleTime: 10 * 60_000,
+  });
+}
+
 export function useInviteMember() {
   const qc = useQueryClient();
   return useMutation({

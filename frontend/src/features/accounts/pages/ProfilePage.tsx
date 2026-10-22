@@ -6,6 +6,7 @@ import { useDepartments } from '../hooks/useTeam';
 import { profileApi } from '../api/profileApi';
 import { USER_ROLE_LABELS } from '../types/user.types';
 import type { UserRole } from '../types/user.types';
+import { ACCESS_PROFILE_LABELS } from '@/lib/permissions';
 
 interface ProfileFormValues {
   first_name: string;
@@ -119,8 +120,15 @@ export default function ProfilePage() {
           <p className="text-lg font-semibold text-slate-800">{user?.full_name}</p>
           <p className="text-sm text-slate-500">{user?.email}</p>
           <span className="inline-block mt-1 text-xs font-medium bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full">
-            {USER_ROLE_LABELS[user?.role as UserRole] ?? user?.role}
+            {user?.access_profile
+              ? ACCESS_PROFILE_LABELS[user.access_profile]
+              : USER_ROLE_LABELS[user?.role as UserRole] ?? user?.role}
           </span>
+          {user?.job_role && (
+            <span className="ml-2 inline-block mt-1 text-xs text-slate-500">
+              {user.job_role.name} since {user.job_role.effective_from}
+            </span>
+          )}
           {user?.organization_name && (
             <span className="ml-2 inline-block mt-1 text-xs text-slate-400">{user.organization_name}</span>
           )}

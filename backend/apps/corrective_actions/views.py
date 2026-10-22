@@ -1,6 +1,6 @@
 import logging
 from django.contrib.auth import get_user_model
-from django.db.models import Count
+from django.db.models import Count, Q
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -20,6 +20,8 @@ from .serializers import (
     EffectivenessReviewCreateSerializer,
     CAStatsSerializer,
 )
+from apps.accounts.capabilities import Capability
+from apps.core.permissions import HasCapability
 from .permissions import CAPermission, IsHSEManagerOrAbove, IsOrgAdminOrAbove
 from .filters import CAFilter
 from .services import (
@@ -49,7 +51,7 @@ class CorrectiveActionViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         user = self.request.user
 
-        return (
+        qs = (
             CorrectiveAction.objects
             .filter(organization=user.organization, is_deleted=False)
             .select_related(
@@ -63,6 +65,11 @@ class CorrectiveActionViewSet(viewsets.ModelViewSet):
                 _effectiveness_review_count=Count('effectiveness_reviews', distinct=True),
             )
         )
+        # Without records.view_all (GPS staff), members see only actions
+        # assigned to them or raised by them.
+        if not user.has_capability(Capability.RECORDS_VIEW_ALL):
+            qs = qs.filter(Q(assigned_to=user) | Q(created_by=user))
+        return qs
 
     def get_serializer_class(self):
         if self.action == 'list':
@@ -197,7 +204,11 @@ class CorrectiveActionViewSet(viewsets.ModelViewSet):
 
     # ── Stats ───────────────────────────────────────────────────────────────────
 
-    @action(detail=False, methods=['get'], url_path='stats')
+    @action(
+        detail=False, methods=['get'], url_path='stats',
+        # Organization-wide counts: not for members who only see their own records.
+        permission_classes=[HasCapability.of(Capability.RECORDS_VIEW_ALL)],
+    )
     def stats(self, request):
         """Return aggregate corrective action statistics for the current organization."""
         data = CorrectiveActionService.get_organization_stats(request.user.organization_id)

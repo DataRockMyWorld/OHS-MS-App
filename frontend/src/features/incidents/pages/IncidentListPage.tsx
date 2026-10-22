@@ -21,6 +21,8 @@ import type {
   IncidentType,
 } from '../types/incident.types';
 import { INCIDENT_TYPE_LABELS } from '../types/incident.types';
+import { useAuth } from '@/contexts/AuthContext';
+import { hasCapability } from '@/lib/permissions';
 
 // ─── Filter options ───────────────────────────────────────────────────────────
 
@@ -92,7 +94,8 @@ export default function IncidentListPage() {
   };
 
   const { data, isLoading } = useIncidents(filters);
-  const { data: stats } = useIncidentStats();
+  const { user } = useAuth();
+  const { data: stats } = useIncidentStats(hasCapability(user, 'records.view_all'));
 
   const incidents = data?.results ?? [];
   const totalCount = data?.count ?? 0;
@@ -121,18 +124,22 @@ export default function IncidentListPage() {
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-200 text-slate-700">
                 {totalCount} total
               </span>
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                {stats?.this_month ?? '—'} this month
-              </span>
-              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${(stats?.open_count ?? 0) > 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500'}`}>
-                {stats?.open_count ?? '—'} open
-              </span>
-              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${(stats?.critical_count ?? 0) > 0 ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-500'}`}>
-                {stats?.critical_count ?? '—'} critical
-              </span>
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
-                {stats?.closed_count ?? '—'} closed
-              </span>
+              {stats && (
+                <>
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                    {stats?.this_month ?? '—'} this month
+                  </span>
+                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${(stats?.open_count ?? 0) > 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500'}`}>
+                    {stats?.open_count ?? '—'} open
+                  </span>
+                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${(stats?.critical_count ?? 0) > 0 ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-500'}`}>
+                    {stats?.critical_count ?? '—'} critical
+                  </span>
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
+                    {stats?.closed_count ?? '—'} closed
+                  </span>
+                </>
+              )}
             </div>
           </div>
           <Link to="/incidents/new">

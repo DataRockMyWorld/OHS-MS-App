@@ -1,8 +1,9 @@
 from rest_framework import serializers
+from apps.core.serializers import TenantScopedSerializerMixin
 from django.contrib.auth import get_user_model
 
 from .models import Investigation, RootCause, InvestigationTeamMember, InvestigationStatusHistory
-from .constants import InvestigationStatus, VALID_STATUS_TRANSITIONS, TRANSITION_PERMITTED_ROLES
+from .constants import InvestigationStatus, VALID_STATUS_TRANSITIONS, TRANSITION_REQUIRED_CAPABILITY
 
 User = get_user_model()
 
@@ -116,10 +117,11 @@ class InvestigationListSerializer(serializers.ModelSerializer):
 
     def get_allowed_transitions(self, obj):
         user = self.context.get('request').user if self.context.get('request') else None
-        role = getattr(user, 'role', None) or 'employee'
+        if user is None:
+            return []
         return [
             t for t in VALID_STATUS_TRANSITIONS.get(obj.status, [])
-            if role in TRANSITION_PERMITTED_ROLES.get(t, [])
+            if user.has_capability(TRANSITION_REQUIRED_CAPABILITY[t])
         ]
 
     def get_root_cause_count(self, obj):
@@ -175,10 +177,11 @@ class InvestigationDetailSerializer(serializers.ModelSerializer):
 
     def get_allowed_transitions(self, obj):
         user = self.context.get('request').user if self.context.get('request') else None
-        role = getattr(user, 'role', None) or 'employee'
+        if user is None:
+            return []
         return [
             t for t in VALID_STATUS_TRANSITIONS.get(obj.status, [])
-            if role in TRANSITION_PERMITTED_ROLES.get(t, [])
+            if user.has_capability(TRANSITION_REQUIRED_CAPABILITY[t])
         ]
 
     def get_is_overdue(self, obj):
@@ -188,7 +191,7 @@ class InvestigationDetailSerializer(serializers.ModelSerializer):
         return False
 
 
-class InvestigationCreateSerializer(serializers.ModelSerializer):
+class InvestigationCreateSerializer(TenantScopedSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = Investigation
         fields = [
@@ -220,7 +223,7 @@ class InvestigationCreateSerializer(serializers.ModelSerializer):
         return value
 
 
-class InvestigationUpdateSerializer(serializers.ModelSerializer):
+class InvestigationUpdateSerializer(TenantScopedSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = Investigation
         fields = [

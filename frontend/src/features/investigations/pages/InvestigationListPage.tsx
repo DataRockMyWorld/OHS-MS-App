@@ -12,7 +12,7 @@ import EmptyState from '@/components/ui/EmptyState';
 import { SkeletonTableRow } from '@/components/ui/Skeleton';
 import { formatDate } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
-import { can } from '@/lib/permissions';
+import { can, hasCapability } from '@/lib/permissions';
 import { useInvestigations, useInvestigationStats } from '../hooks/useInvestigations';
 import InvestigationStatusBadge from '../components/InvestigationStatusBadge';
 import type {
@@ -80,7 +80,7 @@ export default function InvestigationListPage() {
   };
 
   const { data, isLoading } = useInvestigations(filters);
-  const { data: stats } = useInvestigationStats();
+  const { data: stats } = useInvestigationStats(hasCapability(user, 'records.view_all'));
 
   const investigations = data?.results ?? [];
   const totalCount = data?.count ?? 0;
@@ -108,21 +108,25 @@ export default function InvestigationListPage() {
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-200 text-slate-700">
                 {totalCount} total
               </span>
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                {stats?.this_month ?? '—'} this month
-              </span>
-              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${(stats?.open_count ?? 0) > 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500'}`}>
-                {stats?.open_count ?? '—'} open
-              </span>
-              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${(stats?.overdue_count ?? 0) > 0 ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-500'}`}>
-                {stats?.overdue_count ?? '—'} overdue
-              </span>
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
-                {stats?.closed_count ?? '—'} closed
-              </span>
+              {stats && (
+                <>
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
+                    {stats?.this_month ?? '—'} this month
+                  </span>
+                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${(stats?.open_count ?? 0) > 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500'}`}>
+                    {stats?.open_count ?? '—'} open
+                  </span>
+                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${(stats?.overdue_count ?? 0) > 0 ? 'bg-red-100 text-red-800' : 'bg-slate-100 text-slate-500'}`}>
+                    {stats?.overdue_count ?? '—'} overdue
+                  </span>
+                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800">
+                    {stats?.closed_count ?? '—'} closed
+                  </span>
+                </>
+              )}
             </div>
           </div>
-          {can.manageInvestigations(user?.role ?? '') && (
+          {can.manageInvestigations(user) && (
             <Link to="/investigations/new">
               <Button size="md" iconLeft={<PlusIcon className="w-4 h-4" />}>
                 New Investigation
@@ -198,7 +202,7 @@ export default function InvestigationListPage() {
                   : 'Open an investigation from an incident to get started.'
               }
               action={
-                !hasFilters && can.manageInvestigations(user?.role ?? '') ? (
+                !hasFilters && can.manageInvestigations(user) ? (
                   <Link to="/investigations/new">
                     <Button size="sm" iconLeft={<PlusIcon className="w-3.5 h-3.5" />}>
                       New Investigation

@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from apps.core.serializers import TenantScopedSerializerMixin
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 
@@ -123,7 +124,7 @@ class IncidentListSerializer(serializers.ModelSerializer):
         return VALID_STATUS_TRANSITIONS.get(obj.status, [])
 
 
-class IncidentDetailSerializer(serializers.ModelSerializer):
+class IncidentDetailSerializer(TenantScopedSerializerMixin, serializers.ModelSerializer):
     """Full serializer for detail views — includes nested attachments and history."""
     reported_by = UserMinimalSerializer(read_only=True)
     assigned_to = UserMinimalSerializer(read_only=True)
@@ -194,7 +195,7 @@ class OrganizationScopedLocationMixin:
         return value
 
 
-class IncidentCreateSerializer(OrganizationScopedLocationMixin, serializers.ModelSerializer):
+class IncidentCreateSerializer(OrganizationScopedLocationMixin, TenantScopedSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = Incident
         fields = [
@@ -214,7 +215,7 @@ class IncidentCreateSerializer(OrganizationScopedLocationMixin, serializers.Mode
         return value
 
 
-class IncidentUpdateSerializer(OrganizationScopedLocationMixin, serializers.ModelSerializer):
+class IncidentUpdateSerializer(OrganizationScopedLocationMixin, TenantScopedSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = Incident
         fields = [

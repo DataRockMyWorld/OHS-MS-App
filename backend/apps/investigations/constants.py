@@ -51,21 +51,11 @@ VALID_STATUS_TRANSITIONS: dict[str, list[str]] = {
     ],
 }
 
-# Roles permitted to trigger each target status transition
-TRANSITION_PERMITTED_ROLES: dict[str, list[str]] = {
-    InvestigationStatus.IN_PROGRESS: [
-        'supervisor', 'hse_manager', 'org_admin', 'super_admin',
-    ],
-    InvestigationStatus.FINDINGS_RECORDED: [
-        'supervisor', 'hse_manager', 'org_admin', 'super_admin',
-    ],
-    InvestigationStatus.RECOMMENDATIONS_ISSUED: [
-        'hse_manager', 'org_admin', 'super_admin',
-    ],
-    InvestigationStatus.CLOSED: [
-        'hse_manager', 'org_admin', 'super_admin',
-    ],
-    InvestigationStatus.INITIATED: [
-        'hse_manager', 'org_admin', 'super_admin',  # Reopen
-    ],
+# Capability required to move an investigation INTO each status.
+TRANSITION_REQUIRED_CAPABILITY: dict[str, str] = {
+    InvestigationStatus.IN_PROGRESS: 'investigations.contribute',
+    InvestigationStatus.FINDINGS_RECORDED: 'investigations.contribute',
+    InvestigationStatus.RECOMMENDATIONS_ISSUED: 'ohs.manage',
+    InvestigationStatus.CLOSED: 'ohs.manage',
+    InvestigationStatus.INITIATED: 'ohs.manage',  # Reopen
 }

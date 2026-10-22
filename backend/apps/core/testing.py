@@ -26,6 +26,14 @@ def make_user(org: Organization | None, role: str, handle: str) -> User:
     )
 
 
+def make_member(org: Organization, profile: str, handle: str, extra=()) -> User:
+    """A member with an explicit access profile and extra capability grants."""
+    from apps.accounts.services import AccessService
+    user = make_user(org, 'employee', handle)
+    AccessService.set_access(user=user, profile=profile, extra_capabilities=extra, changed_by=None)
+    return user
+
+
 def make_site(org: Organization, name: str = 'Main site') -> Site:
     return Site.objects.create(organization=org, name=name)
 
