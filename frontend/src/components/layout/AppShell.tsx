@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { XMarkIcon } from '@heroicons/react/24/outline';
 import { cn } from '@/lib/utils';
@@ -6,6 +6,7 @@ import Sidebar, { SidebarContent } from './Sidebar';
 import NotificationBell from './NotificationBell';
 import BrandMark from './BrandMark';
 import { MOBILE_TABS, pageTitle, visibleItems } from './navigation';
+import OutboxIndicator from '@/features/observations/components/OutboxIndicator';
 import { useAuth } from '@/contexts/AuthContext';
 
 /**
@@ -26,6 +27,19 @@ export default function AppShell() {
     document.title = `${title} · GPS OHS`;
   }, [title]);
 
+  // Fetch the pages used most in the field in the background, so they still
+  // open if the connection drops later.
+  useEffect(() => {
+    const prefetch = () => {
+      void import('@/features/dashboard/pages/HomePage');
+      void import('@/features/corrective_actions/pages/CAListPage');
+      void import('@/features/corrective_actions/pages/CADetailPage');
+      void import('@/features/observations/pages/LeaguePage');
+    };
+    const idle = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 2000));
+    idle(prefetch);
+  }, []);
+
   return (
     <div className="flex min-h-screen bg-canvas">
       <Sidebar />
@@ -34,6 +48,7 @@ export default function AppShell() {
         {/* Desktop header */}
         <header className="hidden items-center gap-3.5 border-b border-divider bg-gps-header px-8 py-[18px] lg:flex">
           <p className="flex-1 font-heading text-[30px] font-medium leading-[1.1] text-ink">{title}</p>
+          <OutboxIndicator />
           <NotificationBell />
         </header>
 
@@ -43,12 +58,15 @@ export default function AppShell() {
           <p className="min-w-0 flex-1 truncate py-3 font-heading text-[22px] font-medium leading-tight text-ink">
             {title}
           </p>
+          <OutboxIndicator />
           <NotificationBell />
         </header>
 
         {/* Phones use the prototype's white screen; desktop sits on the warm ground. */}
         <main className="min-w-0 flex-1 bg-paper pb-20 lg:bg-transparent lg:pb-0">
-          <Outlet />
+          <Suspense fallback={<p className="px-4 py-8 text-sm text-neutral-600 lg:px-8">Loading…</p>}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
 
@@ -76,7 +94,7 @@ function MobileTabBar({ onMore, menuOpen }: { onMore: () => void; menuOpen: bool
           <NavLink
             key={tab.href}
             to={tab.href}
-            end={tab.href === '/incidents/new'}
+            end={tab.href === '/potential-incidents/new'}
             className={({ isActive }) => tabClass(isActive && !menuOpen)}
           >
             {tab.label}

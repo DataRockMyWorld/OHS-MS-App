@@ -23,6 +23,7 @@ export type CASource =
   | 'risk_assessment'
   | 'legal_evaluation'
   | 'objective'
+  | 'issue'
   | 'management_review'
   | 'other';
 
@@ -62,6 +63,7 @@ export const CA_SOURCE_LABELS: Record<CASource, string> = {
   risk_assessment:   'HIRA',
   legal_evaluation:  'Legal Compliance Evaluation',
   objective:         'Objective Programme',
+  issue:             'Issue (from potential incidents)',
   management_review: 'Management Review',
   other:             'Other',
 };
@@ -74,6 +76,7 @@ export const CA_SOURCE_LINK_FIELDS: Partial<Record<CASource, keyof SourceLinks>>
   risk_assessment:  'source_risk_assessment',
   legal_evaluation: 'source_legal_review',
   objective:        'source_objective',
+  issue:            'source_issue',
 };
 
 export interface SourceLinks {
@@ -83,6 +86,7 @@ export interface SourceLinks {
   source_risk_assessment?: string | null;
   source_legal_review?: string | null;
   source_objective?: string | null;
+  source_issue?: string | null;
 }
 
 export const RESPONSIBILITY_LABELS: Record<Responsibility, string> = {

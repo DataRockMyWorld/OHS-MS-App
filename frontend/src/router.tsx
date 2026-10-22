@@ -1,43 +1,54 @@
+import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import AppShell from '@/components/layout/AppShell';
 import RequireAuth from '@/components/auth/RequireAuth';
 import RequireCapability from '@/components/auth/RequireCapability';
 import LoginPage from '@/features/auth/pages/LoginPage';
-import TeamPage from '@/features/accounts/pages/TeamPage';
-import ProfilePage from '@/features/accounts/pages/ProfilePage';
-import ReportsPage from '@/features/reports/pages/ReportsPage';
-import RiskAssessmentListPage from '@/features/risk_assessments/pages/RiskAssessmentListPage';
-import CreateRiskAssessmentPage from '@/features/risk_assessments/pages/CreateRiskAssessmentPage';
-import RiskAssessmentDetailPage from '@/features/risk_assessments/pages/RiskAssessmentDetailPage';
-import IncidentListPage from '@/features/incidents/pages/IncidentListPage';
-import ReportIncidentPage from '@/features/incidents/pages/ReportIncidentPage';
-import IncidentDetailPage from '@/features/incidents/pages/IncidentDetailPage';
-import StandardPage from '@/features/standard/pages/StandardPage';
-import InvestigationListPage from '@/features/investigations/pages/InvestigationListPage';
-import OpenInvestigationPage from '@/features/investigations/pages/OpenInvestigationPage';
-import InvestigationDetailPage from '@/features/investigations/pages/InvestigationDetailPage';
-import CAListPage from '@/features/corrective_actions/pages/CAListPage';
-import OpenCAPage from '@/features/corrective_actions/pages/OpenCAPage';
-import CADetailPage from '@/features/corrective_actions/pages/CADetailPage';
-import HomePage from '@/features/dashboard/pages/HomePage';
-import ObjectiveListPage from '@/features/objectives/pages/ObjectiveListPage';
-import ObjectiveDetailPage from '@/features/objectives/pages/ObjectiveDetailPage';
-import CreateObjectivePage from '@/features/objectives/pages/CreateObjectivePage';
-import LeagueTablePage from '@/features/objectives/pages/LeagueTablePage';
-import ContextRegisterPage from '@/features/context/pages/ContextRegisterPage';
-import CreateIssuePage from '@/features/context/pages/CreateIssuePage';
-import IssueDetailPage from '@/features/context/pages/IssueDetailPage';
-import CreateInterestedPartyPage from '@/features/context/pages/CreateInterestedPartyPage';
-import InterestedPartyDetailPage from '@/features/context/pages/InterestedPartyDetailPage';
-import CreateRiskOpportunityPage from '@/features/context/pages/CreateRiskOpportunityPage';
-import RiskOpportunityDetailPage from '@/features/context/pages/RiskOpportunityDetailPage';
-import AuditListPage from '@/features/audits/pages/AuditListPage';
-import CreateAuditPage from '@/features/audits/pages/CreateAuditPage';
-import AuditDetailPage from '@/features/audits/pages/AuditDetailPage';
-import AnonymousReportPage from '@/pages/AnonymousReportPage';
-import LegalRegisterPage from '@/features/legal/pages/LegalRegisterPage';
-import CreateLegalRequirementPage from '@/features/legal/pages/CreateLegalRequirementPage';
-import LegalRequirementDetailPage from '@/features/legal/pages/LegalRequirementDetailPage';
+import RouteError from '@/components/layout/RouteError';
+// Reporting a PI must keep working when the connection drops mid-report, so
+// these pages ship in the main bundle instead of being fetched on demand.
+import PIListPage from '@/features/observations/pages/PIListPage';
+import ReportPIPage from '@/features/observations/pages/ReportPIPage';
+import PIDetailPage from '@/features/observations/pages/PIDetailPage';
+const TeamPage = lazy(() => import('@/features/accounts/pages/TeamPage'));
+const ProfilePage = lazy(() => import('@/features/accounts/pages/ProfilePage'));
+const ReportsPage = lazy(() => import('@/features/reports/pages/ReportsPage'));
+const RiskAssessmentListPage = lazy(() => import('@/features/risk_assessments/pages/RiskAssessmentListPage'));
+const CreateRiskAssessmentPage = lazy(() => import('@/features/risk_assessments/pages/CreateRiskAssessmentPage'));
+const RiskAssessmentDetailPage = lazy(() => import('@/features/risk_assessments/pages/RiskAssessmentDetailPage'));
+const IncidentListPage = lazy(() => import('@/features/incidents/pages/IncidentListPage'));
+const ReportIncidentPage = lazy(() => import('@/features/incidents/pages/ReportIncidentPage'));
+const IncidentDetailPage = lazy(() => import('@/features/incidents/pages/IncidentDetailPage'));
+const StandardPage = lazy(() => import('@/features/standard/pages/StandardPage'));
+const InvestigationListPage = lazy(() => import('@/features/investigations/pages/InvestigationListPage'));
+const OpenInvestigationPage = lazy(() => import('@/features/investigations/pages/OpenInvestigationPage'));
+const InvestigationDetailPage = lazy(() => import('@/features/investigations/pages/InvestigationDetailPage'));
+const CAListPage = lazy(() => import('@/features/corrective_actions/pages/CAListPage'));
+const OpenCAPage = lazy(() => import('@/features/corrective_actions/pages/OpenCAPage'));
+const CADetailPage = lazy(() => import('@/features/corrective_actions/pages/CADetailPage'));
+const HomePage = lazy(() => import('@/features/dashboard/pages/HomePage'));
+const ObjectiveListPage = lazy(() => import('@/features/objectives/pages/ObjectiveListPage'));
+const ObjectiveDetailPage = lazy(() => import('@/features/objectives/pages/ObjectiveDetailPage'));
+const CreateObjectivePage = lazy(() => import('@/features/objectives/pages/CreateObjectivePage'));
+const LeagueTablePage = lazy(() => import('@/features/objectives/pages/LeagueTablePage'));
+const ContextRegisterPage = lazy(() => import('@/features/context/pages/ContextRegisterPage'));
+const CreateIssuePage = lazy(() => import('@/features/context/pages/CreateIssuePage'));
+const IssueDetailPage = lazy(() => import('@/features/context/pages/IssueDetailPage'));
+const CreateInterestedPartyPage = lazy(() => import('@/features/context/pages/CreateInterestedPartyPage'));
+const InterestedPartyDetailPage = lazy(() => import('@/features/context/pages/InterestedPartyDetailPage'));
+const CreateRiskOpportunityPage = lazy(() => import('@/features/context/pages/CreateRiskOpportunityPage'));
+const RiskOpportunityDetailPage = lazy(() => import('@/features/context/pages/RiskOpportunityDetailPage'));
+const AuditListPage = lazy(() => import('@/features/audits/pages/AuditListPage'));
+const CreateAuditPage = lazy(() => import('@/features/audits/pages/CreateAuditPage'));
+const AuditDetailPage = lazy(() => import('@/features/audits/pages/AuditDetailPage'));
+const AnonymousReportPage = lazy(() => import('@/pages/AnonymousReportPage'));
+const LegalRegisterPage = lazy(() => import('@/features/legal/pages/LegalRegisterPage'));
+const CreateLegalRequirementPage = lazy(() => import('@/features/legal/pages/CreateLegalRequirementPage'));
+const HazardIssueListPage = lazy(() => import('@/features/observations/pages/IssueListPage'));
+const HazardIssueDetailPage = lazy(() => import('@/features/observations/pages/IssueDetailPage'));
+const LeaguePage = lazy(() => import('@/features/observations/pages/LeaguePage'));
+const PITargetsPage = lazy(() => import('@/features/observations/pages/PITargetsPage'));
+const LegalRequirementDetailPage = lazy(() => import('@/features/legal/pages/LegalRequirementDetailPage'));
 
 export const router = createBrowserRouter([
   // ── Public routes ────────────────────────────────────────────────────────
@@ -47,7 +58,7 @@ export const router = createBrowserRouter([
   },
   {
     path: '/report/:orgSlug',
-    element: <AnonymousReportPage />,
+    element: <Suspense fallback={null}><AnonymousReportPage /></Suspense>,
   },
 
   // ── Protected routes ─────────────────────────────────────────────────────
@@ -58,6 +69,7 @@ export const router = createBrowserRouter([
         <AppShell />
       </RequireAuth>
     ),
+    errorElement: <RouteError />,
     children: [
       {
         index: true,
@@ -66,6 +78,34 @@ export const router = createBrowserRouter([
       {
         path: 'dashboard',
         element: <HomePage />,
+      },
+      {
+        path: 'potential-incidents',
+        element: <PIListPage />,
+      },
+      {
+        path: 'potential-incidents/new',
+        element: <RequireCapability capability="incidents.report"><ReportPIPage /></RequireCapability>,
+      },
+      {
+        path: 'potential-incidents/:id',
+        element: <PIDetailPage />,
+      },
+      {
+        path: 'issues',
+        element: <RequireCapability capability="records.view_all"><HazardIssueListPage /></RequireCapability>,
+      },
+      {
+        path: 'issues/:id',
+        element: <RequireCapability capability="records.view_all"><HazardIssueDetailPage /></RequireCapability>,
+      },
+      {
+        path: 'pi-league',
+        element: <LeaguePage />,
+      },
+      {
+        path: 'pi-targets',
+        element: <RequireCapability capability="ohs.manage"><PITargetsPage /></RequireCapability>,
       },
       {
         path: 'incidents',

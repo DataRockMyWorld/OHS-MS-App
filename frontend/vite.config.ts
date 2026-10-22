@@ -16,6 +16,11 @@ export default defineConfig({
         target: process.env.VITE_API_URL || 'http://localhost:8000',
         changeOrigin: true,
       },
+      // Development only: uploaded files served by Django (production uses signed S3 URLs).
+      '/media': {
+        target: process.env.VITE_API_URL || 'http://localhost:8000',
+        changeOrigin: true,
+      },
     },
   },
 });

@@ -15,6 +15,8 @@ export interface NavItem {
  */
 export const NAV_ITEMS: NavItem[] = [
   { label: 'Overview', href: '/dashboard' },
+  { label: 'Potential incidents', href: '/potential-incidents', capability: 'incidents.report' },
+  { label: 'Issues', href: '/issues', capability: 'records.view_all' },
   { label: 'Incidents', href: '/incidents' },
   { label: 'Investigations', href: '/investigations' },
   { label: 'Actions', href: '/corrective-actions' },
@@ -25,6 +27,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'Audits', href: '/audits', capability: 'registers.view' },
   { label: 'Reports', href: '/reports', capability: 'reports.view' },
   { label: 'Team', href: '/team', capability: 'team.view' },
+  { label: 'PI league', href: '/pi-league' },
 ];
 
 export const REFERENCE_ITEMS: NavItem[] = [
@@ -34,13 +37,15 @@ export const REFERENCE_ITEMS: NavItem[] = [
 /** Bottom tab bar on phones. "More" (the full menu) is appended by the shell. */
 export const MOBILE_TABS: NavItem[] = [
   { label: 'Home', href: '/dashboard' },
-  { label: 'Report', href: '/incidents/new', capability: 'incidents.report' },
+  { label: 'Report', href: '/potential-incidents/new', capability: 'incidents.report' },
   { label: 'Actions', href: '/corrective-actions' },
 ];
 
 const OTHER_TITLES: Record<string, string> = {
   '/profile': 'Profile',
   '/incidents/new': 'Report incident',
+  '/potential-incidents/new': 'Report a PI',
+  '/pi-targets': 'PI targets',
 };
 
 export function visibleItems(items: NavItem[], user: { capabilities?: string[] } | null | undefined): NavItem[] {

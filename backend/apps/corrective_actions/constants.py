@@ -59,13 +59,14 @@ class CASource(models.TextChoices):
     RISK_ASSESSMENT   = 'risk_assessment',    'HIRA'
     LEGAL_EVALUATION  = 'legal_evaluation',   'Legal Compliance Evaluation'
     OBJECTIVE         = 'objective',          'Objective Programme'
+    ISSUE             = 'issue',              'Issue (from potential incidents)'
     MANAGEMENT_REVIEW = 'management_review',  'Management Review'
     OTHER             = 'other',              'Other'
 
 
 # The link field each source type must carry. Types without an entry have no
-# record to link to yet (management review, other). Future modules (issues,
-# meetings, drills, training) add their own choice and link field here.
+# record to link to yet (management review, other). Future modules (meetings,
+# drills, training) add their own choice and link field here.
 SOURCE_LINK_FIELDS: dict[str, str] = {
     CASource.INVESTIGATION:    'source_investigation',
     CASource.INCIDENT:         'source_incident',
@@ -73,6 +74,7 @@ SOURCE_LINK_FIELDS: dict[str, str] = {
     CASource.RISK_ASSESSMENT:  'source_risk_assessment',
     CASource.LEGAL_EVALUATION: 'source_legal_review',
     CASource.OBJECTIVE:        'source_objective',
+    CASource.ISSUE:            'source_issue',
 }
 
 

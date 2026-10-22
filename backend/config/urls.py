@@ -17,6 +17,7 @@ api_v1_urlpatterns = [
 
     # Accounts
     path('', include('apps.accounts.urls')),
+    path('', include('apps.core.urls')),
 
     # Feature modules
     path('', include('apps.incidents.urls')),
@@ -40,6 +41,9 @@ api_v1_urlpatterns = [
 
     # Legal Register
     path('', include('apps.legal.urls')),
+
+    # Potential incidents, issues, PI targets and league
+    path('', include('apps.observations.urls')),
 
     # Public (anonymous reporting — no auth required)
     path('', include('apps.incidents.public_urls')),

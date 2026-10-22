@@ -5,6 +5,39 @@ import { Card } from '@/components/ui/Card';
 import { useIncidents } from '@/features/incidents/hooks/useIncidents';
 import { useCorrectiveActions } from '@/features/corrective_actions/hooks/useCorrectiveActions';
 import DashboardPage from './DashboardPage';
+import ComplianceRing from '@/features/observations/components/ComplianceRing';
+import OutboxList from '@/features/observations/components/OutboxList';
+import { useLeague } from '@/features/observations/hooks/useObservations';
+
+function currentMonth(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/** The member's accepted PIs against this month's target (prototype home card). */
+function PICompliance() {
+  const { data } = useLeague(currentMonth());
+  const me = data?.me;
+  const month = new Date().toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+  return (
+    <Card>
+      <p className="kicker mb-3">PI compliance</p>
+      <div className="flex items-center gap-3.5">
+        {me?.target ? <ComplianceRing accepted={me.accepted} target={me.target} /> : null}
+        <div className="text-sm leading-snug">
+          {me?.target
+            ? <><b>{me.accepted} of {me.target} accepted</b> in {month}<br /></>
+            : <>No PI target set for you this month.<br /></>}
+          <span className="text-neutral-600">{me?.pending ?? 0} pending review</span>
+        </div>
+      </div>
+      <div className="mt-3 flex gap-4 text-sm">
+        <Link to="/potential-incidents" className="link">My PIs</Link>
+        <Link to="/pi-league" className="link">Company league</Link>
+      </div>
+    </Card>
+  );
+}
 
 /**
  * Home: the organization dashboard for members with dashboard.view; otherwise
@@ -32,13 +65,16 @@ function MyWorkPage() {
         </p>
         {hasCapability(user, 'incidents.report') && (
           <Link
-            to="/incidents/new"
+            to="/potential-incidents/new"
             className="inline-flex h-9 items-center rounded-md border border-accent px-4 text-sm text-accent hover:bg-accent/[0.12]"
           >
-            Report an incident
+            Report a PI
           </Link>
         )}
       </div>
+
+      <OutboxList />
+      <PICompliance />
 
       <Card>
         <p className="kicker mb-3">Actions assigned to me</p>
@@ -65,11 +101,11 @@ function MyWorkPage() {
       </Card>
 
       <Card>
-        <p className="kicker mb-3">My reports</p>
+        <p className="kicker mb-3">My incident reports</p>
         {incidents.isLoading ? (
           <p className="text-sm text-neutral-600">Loading…</p>
         ) : myReports.length === 0 ? (
-          <p className="text-sm text-neutral-600">You haven’t reported anything yet.</p>
+          <p className="text-sm text-neutral-600">You haven’t reported any incidents.</p>
         ) : (
           <ul className="divide-y divide-divider">
             {myReports.slice(0, 10).map((i) => (
@@ -83,7 +119,7 @@ function MyWorkPage() {
           </ul>
         )}
         {myReports.length > 10 && (
-          <Link to="/incidents" className="link mt-3 inline-block text-sm">All my reports</Link>
+          <Link to="/incidents" className="link mt-3 inline-block text-sm">All my incident reports</Link>
         )}
       </Card>
     </div>

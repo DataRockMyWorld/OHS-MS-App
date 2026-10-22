@@ -3,9 +3,11 @@ Two-organization isolation tests. Every tenant-owned resource created in
 organization A must be invisible to organization B through list, detail and
 write endpoints, even when B knows (or guesses) the object's UUID.
 """
+import uuid
 from datetime import date, timedelta
 
 from django.test import TestCase
+from django.utils import timezone
 
 from apps.audits.models import Audit
 from apps.context.models import ContextIssue, InterestedParty, RiskOrOpportunity
@@ -19,6 +21,7 @@ from apps.incidents.services import IncidentService
 from apps.investigations.services import InvestigationService
 from apps.legal.models import LegalRequirement
 from apps.objectives.models import Objective
+from apps.observations.services import IssueService, PotentialIncidentService
 from apps.risk_assessments.models import HazardAssessment
 
 
@@ -73,6 +76,14 @@ class TenantIsolationTests(TestCase):
             organization=cls.org_a, type=RiskOrOpportunity.ROType.RISK, title='A risk',
             description='A only', severity_level=RiskOrOpportunity.SeverityLevel.LOW,
         )
+        cls.pi_a, _ = PotentialIncidentService.submit(data={
+            'client_submission_id': uuid.uuid4(), 'observation_type': 'unsafe_act', 'title': 'A PI',
+            'description': 'A only', 'occurred_at': timezone.now(),
+        }, reporter=cls.admin_a)
+        cls.issue_obs_a = IssueService.create(
+            organization_id=cls.org_a.id, created_by=cls.admin_a,
+            data={'title': 'A issue', 'observation_type': 'unsafe_act'},
+        )
         cls.anon_a = AnonymousIncidentReport.objects.create(
             organization=cls.org_a, title='A anon', description='A only', date_of_incident=today,
         )
@@ -98,6 +109,9 @@ class TenantIsolationTests(TestCase):
             ('anonymous report', '/api/v1/anonymous-reports/',
              f'/api/v1/anonymous-reports/{self.anon_a.id}/'),
             ('team member', '/api/v1/team/', f'/api/v1/team/{self.admin_a.id}/'),
+            ('potential incident', '/api/v1/potential-incidents/',
+             f'/api/v1/potential-incidents/{self.pi_a.id}/'),
+            ('issue', '/api/v1/issues/', f'/api/v1/issues/{self.issue_obs_a.id}/'),
         ]
 
     def test_owner_organization_can_see_each_resource(self):

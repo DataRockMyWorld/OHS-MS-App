@@ -92,6 +92,12 @@ class CorrectiveAction(models.Model):
         on_delete=models.SET_NULL,
         related_name='corrective_actions',
     )
+    source_issue = models.ForeignKey(
+        'observations.Issue',
+        null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name='corrective_actions',
+    )
 
     # Responsibility: internal to GPS, or external (client / site owner). For
     # external actions GPS keeps a follow-up owner who records notifications
