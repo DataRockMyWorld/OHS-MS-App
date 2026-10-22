@@ -44,21 +44,21 @@ export default function Modal({
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4">
       {/* Backdrop */}
       <div
-        className="absolute inset-0 bg-slate-900/40 backdrop-blur-[2px] transition-opacity"
+        className="absolute inset-0 bg-neutral-900/50 transition-opacity"
         onClick={onClose}
       />
 
       {/* Panel */}
       <div
         className={cn(
-          'relative z-10 w-full bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden',
+          'relative z-10 w-full overflow-hidden rounded-[7px] border border-divider bg-paper shadow-lg',
           sizeMap[size],
         )}
       >
         {/* Header */}
         <div className="flex items-start gap-4 px-6 pt-6 pb-5">
           <div className="flex-1 min-w-0">
-            <h3 className="text-base font-semibold text-slate-900 leading-tight">{title}</h3>
+            <h3 className="font-heading text-xl font-semibold leading-tight text-ink">{title}</h3>
             {description && (
               <p className="mt-1 text-sm text-slate-500 leading-relaxed">{description}</p>
             )}

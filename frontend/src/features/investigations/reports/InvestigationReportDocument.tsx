@@ -15,7 +15,7 @@ import {
   capitalize,
 } from './reportStyles';
 import type { Investigation } from '../types/investigation.types';
-import type { CorrectiveAction } from '../../corrective_actions/types/ca.types';
+import type { CAListItem } from '../../corrective_actions/types/ca.types';
 
 // ─── Local styles ─────────────────────────────────────────────────────────────
 
@@ -240,7 +240,7 @@ function RootCauseSection({ investigation }: { investigation: Investigation }) {
   );
 }
 
-function CATable({ cas }: { cas: CorrectiveAction[] }) {
+function CATable({ cas }: { cas: CAListItem[] }) {
   if (!cas.length) {
     return (
       <Text style={shared.narrativeEmpty}>
@@ -341,7 +341,7 @@ function PageFooter({
 
 interface Props {
   investigation: Investigation;
-  corrective_actions: CorrectiveAction[];
+  corrective_actions: CAListItem[];
   organizationName: string;
   generatedAt?: string;
 }

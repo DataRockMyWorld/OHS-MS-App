@@ -40,7 +40,7 @@ interface TabListProps {
 
 export function TabList({ children, className }: TabListProps) {
   return (
-    <div className={cn('flex border-b border-slate-200 gap-1', className)}>
+    <div className={cn('flex gap-1 overflow-x-auto border-b border-divider scrollbar-hide', className)}>
       {children}
     </div>
   );
@@ -66,9 +66,8 @@ export function Tab({ value, children, className, count }: TabProps) {
       aria-selected={isActive}
       onClick={() => onChange(value)}
       className={cn(
-        'relative flex items-center gap-2 px-4 py-3 text-sm font-medium transition-colors duration-150',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded-t-lg',
-        isActive ? 'text-primary-700' : 'text-slate-500 hover:text-slate-800',
+        'relative flex items-center gap-2 px-3.5 py-2.5 text-sm transition-colors duration-150',
+        isActive ? 'font-semibold text-ink' : 'text-ink hover:bg-ink/[0.04]',
         className,
       )}
     >
@@ -84,7 +83,7 @@ export function Tab({ value, children, className, count }: TabProps) {
         </span>
       )}
       {isActive && (
-        <span className="absolute inset-x-0 bottom-0 h-0.5 bg-primary-700 rounded-full" />
+        <span className="absolute inset-x-0 -bottom-px h-0.5 bg-accent" />
       )}
     </button>
   );

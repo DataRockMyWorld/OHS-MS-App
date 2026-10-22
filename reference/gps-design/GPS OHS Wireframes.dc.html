@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet data-dc-atomics>
+<meta name="design_doc_mode" content="canvas">
+<link rel="stylesheet" href="_ds/classical-9a565cd9-73c6-47fa-95c8-4c1f722898ef/styles.css">
+<script src="_ds/classical-9a565cd9-73c6-47fa-95c8-4c1f722898ef/_ds_bundle.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&amp;display=swap">
+<style>
+body{margin:0;background:var(--color-bg);font-family:var(--font-body);color:var(--color-text)}
+a{color:var(--color-accent-700)}a:hover{color:var(--color-accent-900)}
+.dv-turn{padding:40px 44px 32px;border-bottom:1px solid var(--color-divider);scroll-margin-top:16px}
+.dv-thd{display:flex;align-items:baseline;gap:10px;margin:0 0 8px}
+.dv-tid{font:600 10px ui-monospace,Menlo,monospace;padding:3px 7px;background:var(--color-text);color:var(--color-bg);border-radius:4px;text-decoration:none}
+.dv-tname{font:600 22px/1.2 var(--font-heading);color:var(--color-text)}
+.dv-row{font:600 17px/1.2 var(--font-heading);margin:34px 0 14px;padding-bottom:6px;border-bottom:1px solid var(--color-divider)}
+.dv-opts{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.dv-opt{flex:none;display:flex;flex-direction:column;gap:9px;scroll-margin-top:16px}
+.dv-oid{font:600 10.5px ui-monospace,Menlo,monospace;padding:3px 7px;background:var(--color-neutral-200);color:var(--color-text);border-radius:5px;text-decoration:none}
+.dv-olabel{display:flex;align-items:baseline;gap:8px;font:400 12px/1.3 var(--font-body);color:var(--color-neutral-700)}
+.dv-card{max-width:100%;background:#fff;border:1px solid var(--color-divider);border-radius:8px;box-shadow:var(--shadow-sm);overflow:hidden}
+.dv-opt:target .dv-oid{background:var(--color-accent);color:#fff}
+.dv-next{margin:28px 0 0;font:13px/1.5 var(--font-body);color:var(--color-neutral-700)}
+.wb{border:1.5px solid var(--color-text);border-radius:4px}
+.wd{border:1.5px dashed var(--color-neutral-500);border-radius:4px}
+.ph{background:repeating-linear-gradient(45deg,transparent 0 7px,var(--color-neutral-200) 7px 8px);border:1.5px solid var(--color-neutral-400);border-radius:4px}
+.ln{height:7px;background:var(--color-neutral-200);border-radius:3px}
+.nt{font:500 17px/1.15 Caveat,cursive;color:var(--color-accent-700)}
+.ch{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border:1.5px solid var(--color-text);border-radius:99px;font-size:11px;white-space:nowrap}
+.cha{border-color:var(--color-accent);color:var(--color-accent-800);background:var(--color-accent-100)}
+.bt{display:inline-flex;align-items:center;justify-content:center;padding:5px 11px;border:1.5px solid var(--color-text);border-radius:4px;font-size:12px;white-space:nowrap}
+.bta{border-color:var(--color-accent);color:var(--color-accent-800)}
+.k{font:600 10px/1 ui-monospace,Menlo,monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--color-neutral-600)}
+.h{font:600 19px/1.15 var(--font-heading)}
+.fig{font:500 30px/1 var(--font-heading);font-feature-settings:"tnum"}
+.t{width:100%;border-collapse:collapse;font-size:12px}.t th{text-align:left;font-weight:600;border-bottom:1.5px solid var(--color-text);padding:5px 6px}.t td{border-bottom:1px solid var(--color-divider);padding:6px}
+.sd{font:600 9px ui-monospace,monospace;letter-spacing:.08em;padding:2px 6px;border:1px dashed var(--color-accent);color:var(--color-accent-800);border-radius:3px}
+</style>
+</helmet>
+
+<section class="dv-turn" id="t1">
+<div class="dv-thd"><a class="dv-tid" href="#t1">1</a><span class="dv-tname">GPS OHS — core screens, first pass</span><span class="sd">ALL FIGURES ARE SAMPLE DATA</span></div>
+<p style="margin:0;max-width:760px;font-size:13px;color:var(--color-neutral-700)">Three directions for the HSE overview and the staff mobile home, then one structural pass at each priority journey (PI → issue → action, documents, monthly report) plus HIRA and training matrix. Gold handwriting = interaction notes.</p>
+
+<div class="dv-row">HSE desktop — Overview (3 directions)</div>
+<div class="dv-opts">
+
+<div class="dv-opt" id="1a"><div class="dv-olabel"><a class="dv-oid" href="#1a">1a</a>Attention queue — work first, figures second</div>
+<div class="dv-card" style="width:900px;display:flex">
+<div style="width:150px;flex:none;border-right:1.5px solid var(--color-text);padding:14px 12px;display:flex;flex-direction:column;gap:7px;font-size:12px">
+<div class="wd" style="height:26px;display:flex;align-items:center;justify-content:center;font-size:10px">GPS logo</div>
+<b style="margin-top:6px">Overview</b><span>PIs</span><span>Incidents</span><span>Actions</span><span>Planning ▸</span><span>HIRA</span><span>Legal &amp; other req.</span><span>Training &amp; activities ▸</span><span>PPE</span><span>Documents</span><span>Monthly reports</span><span>Administration</span>
+<div class="wd" style="margin-top:14px;padding:6px;font-size:10px;line-height:1.3">Prototype persona<br><b>HSE Manager ▾</b><br><i>prototype only</i></div>
+</div>
+<div style="flex:1;padding:18px 20px;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;align-items:center;gap:10px"><span class="h" style="flex:1">Overview</span><span class="bt">◂ Sep 2026 ▸</span><span class="ch cha">LIVE — not a report</span></div>
+<div style="display:grid;grid-template-columns:1.5fr 1fr;gap:18px">
+<div style="display:flex;flex-direction:column;gap:8px">
+<span class="k">Needs you · 16</span>
+<div class="wb" style="padding:9px 11px;display:flex;gap:10px;align-items:center"><b style="width:26px">6</b><span style="flex:1;font-size:13px">PIs awaiting review <span style="color:var(--color-neutral-600)">— oldest 3 days</span></span><span class="bt bta">Review queue →</span></div>
+<div class="wb" style="padding:9px 11px;display:flex;gap:10px;align-items:center"><b style="width:26px">3</b><span style="flex:1;font-size:13px">Actions with completion evidence to verify</span><span class="bt">Verify →</span></div>
+<div class="wb" style="padding:9px 11px;display:flex;gap:10px;align-items:center"><b style="width:26px">2</b><span style="flex:1;font-size:13px">Effectiveness reviews due this week</span><span class="bt">Open →</span></div>
+<div class="wb" style="padding:9px 11px;display:flex;gap:10px;align-items:center"><b style="width:26px">1</b><span style="flex:1;font-size:13px">PPE request awaiting finance evidence</span><span class="bt">Open →</span></div>
+<div class="wb" style="padding:9px 11px;display:flex;gap:10px;align-items:center"><b style="width:26px">4</b><span style="flex:1;font-size:13px">Documents due for review within 30 days</span><span class="bt">Register →</span></div>
+<span class="nt">each row opens its source list pre-filtered</span>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px">
+<span class="k">September at a glance</span>
+<div style="border-bottom:1px solid var(--color-divider);padding:6px 0;display:flex;justify-content:space-between;font-size:13px"><span>Accepted PIs / target</span><b>31 / 38 · 82%</b></div>
+<div style="border-bottom:1px solid var(--color-divider);padding:6px 0;display:flex;justify-content:space-between;font-size:13px"><span>Unique issues</span><b>19</b></div>
+<div style="border-bottom:1px solid var(--color-divider);padding:6px 0;display:flex;justify-content:space-between;font-size:13px"><span>Overdue actions</span><b>2</b></div>
+<div style="border-bottom:1px solid var(--color-divider);padding:6px 0;display:flex;justify-content:space-between;font-size:13px"><span>Training gaps</span><b>4</b></div>
+<div style="border-bottom:1px solid var(--color-divider);padding:6px 0;display:flex;justify-content:space-between;font-size:13px"><span>Recordable incidents</span><b>0</b></div>
+<div style="border-bottom:1px solid var(--color-divider);padding:6px 0;display:flex;justify-content:space-between;font-size:13px"><span>Toolbox talks</span><b style="color:var(--color-accent-800)">⚠ not entered</b></div>
+<span class="nt">"not entered" ≠ 0 — never shown as zero</span>
+</div>
+</div>
+</div>
+</div></div>
+
+<div class="dv-opt" id="1b"><div class="dv-olabel"><a class="dv-oid" href="#1b">1b</a>Metric grid — every figure is a door to its list</div>
+<div class="dv-card" style="width:760px;padding:18px 20px;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;align-items:center;gap:10px"><span class="h" style="flex:1">Overview</span><span class="bt">Sep 2026 ▾</span><span class="ch">Live</span><span class="ch">Approved snapshot</span></div>
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">
+<div class="wb" style="padding:12px"><span class="k">Accepted PIs</span><div class="fig" style="margin:8px 0 4px">31<span style="font-size:16px"> / 38</span></div><div style="height:6px;border:1px solid var(--color-text)"><div style="width:82%;height:100%;background:var(--color-accent-300)"></div></div><div style="font-size:11px;margin-top:6px">+ 6 pending review</div></div>
+<div class="wb" style="padding:12px"><span class="k">Unique issues</span><div class="fig" style="margin:8px 0 4px">19</div><div style="font-size:11px">from 31 accepted reports</div></div>
+<div class="wb" style="padding:12px"><span class="k">Overdue actions</span><div class="fig" style="margin:8px 0 4px">2</div><div style="font-size:11px">1 external · 1 internal</div></div>
+<div class="wb" style="padding:12px"><span class="k">Training gaps</span><div class="fig" style="margin:8px 0 4px">4</div><div style="font-size:11px">3 expired · 1 never done</div></div>
+<div class="wb" style="padding:12px"><span class="k">Incidents</span><div class="fig" style="margin:8px 0 4px">0</div><div style="font-size:11px">1 near-miss under investigation</div></div>
+<div class="wd" style="padding:12px"><span class="k">Toolbox talks</span><div class="fig" style="margin:8px 0 4px;color:var(--color-neutral-500)">—</div><div style="font-size:11px">Missing input · <u>enter</u></div></div>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+<div class="ph" style="height:110px;display:flex;align-items:flex-end;padding:8px;font-size:11px">PI trend by occurrence date (12 mo)</div>
+<div class="ph" style="height:110px;display:flex;align-items:flex-end;padding:8px;font-size:11px">Open actions by age &amp; owner type</div>
+</div>
+<span class="nt">toggle swaps to the locked Aug report figures — banner says which you're looking at</span>
+</div></div>
+
+<div class="dv-opt" id="1c"><div class="dv-olabel"><a class="dv-oid" href="#1c">1c</a>Month spine — overview organised around the monthly report</div>
+<div class="dv-card" style="width:760px;padding:18px 20px;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;gap:0">
+<div style="flex:1;border:1.5px solid var(--color-text);border-right:none;padding:8px;font-size:12px;border-radius:4px 0 0 4px">Jul ✓ approved r1</div>
+<div style="flex:1;border:1.5px solid var(--color-text);border-right:none;padding:8px;font-size:12px">Aug ✓ approved r2</div>
+<div style="flex:1;border:2.5px solid var(--color-accent);padding:8px;font-size:12px;background:var(--color-accent-100)"><b>Sep · in progress</b></div>
+<div style="flex:1;border:1.5px dashed var(--color-neutral-500);border-left:none;padding:8px;font-size:12px;border-radius:0 4px 4px 0;color:var(--color-neutral-600)">Oct · plans</div>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
+<div style="display:flex;flex-direction:column;gap:7px">
+<span class="k">September readiness · 5 of 8</span>
+<div style="display:flex;gap:8px;font-size:13px"><span>☑</span><span style="flex:1">All PIs reviewed</span><span class="ch">6 left</span></div>
+<div style="display:flex;gap:8px;font-size:13px"><span>☑</span><span style="flex:1">Jobs completed entered</span></div>
+<div style="display:flex;gap:8px;font-size:13px"><span>☐</span><span style="flex:1">Toolbox talks entered</span><span class="ch cha">missing</span></div>
+<div style="display:flex;gap:8px;font-size:13px"><span>☐</span><span style="flex:1">Permits issued entered</span><span class="ch cha">missing</span></div>
+<div style="display:flex;gap:8px;font-size:13px"><span>☑</span><span style="flex:1">Training sessions closed</span></div>
+<div style="display:flex;gap:8px;font-size:13px"><span>☐</span><span style="flex:1">Narrative written</span></div>
+<span class="bt bta" style="align-self:flex-start;margin-top:4px">Open Sep report draft →</span>
+</div>
+<div style="display:flex;flex-direction:column;gap:7px">
+<span class="k">Running this month</span>
+<div class="wb" style="padding:8px 10px;font-size:13px">PIs 31/38 · issues 19</div>
+<div class="wb" style="padding:8px 10px;font-size:13px">Actions: 14 open · 2 overdue · 3 to verify</div>
+<div class="wb" style="padding:8px 10px;font-size:13px">Training: 4 gaps · drill 22 Sep done</div>
+<div class="wb" style="padding:8px 10px;font-size:13px">Docs: 4 reviews due · 1 release 01 Oct</div>
+</div>
+</div>
+<span class="nt">best if the monthly report is the HSE manager's main rhythm</span>
+</div></div>
+</div>
+
+<div class="dv-row">Staff mobile — Home, Report PI, sync states, invitation</div>
+<div class="dv-opts">
+
+<div class="dv-opt" id="1d"><div class="dv-olabel"><a class="dv-oid" href="#1d">1d</a>Home — two big actions, progress under thumb</div>
+<div class="dv-card wb" style="width:300px;border-radius:22px;padding:16px 14px 0;display:flex;flex-direction:column;gap:11px">
+<div style="display:flex;justify-content:space-between;font-size:11px"><span>Kwame A. · Technician</span><span>🔔 2</span></div>
+<div class="wb" style="height:72px;display:flex;align-items:center;justify-content:center;font:600 20px var(--font-heading);border-width:2.5px;border-color:var(--color-accent)">+ Report PI</div>
+<div class="wb" style="height:44px;display:flex;align-items:center;justify-content:center;font-size:14px">Request PPE</div>
+<div class="wb" style="padding:10px;display:flex;gap:10px;align-items:center"><div style="width:44px;height:44px;border-radius:50%;border:4px solid var(--color-neutral-300);border-top-color:var(--color-accent);border-right-color:var(--color-accent)"></div><div style="font-size:12px;line-height:1.35"><b>1 of 2 accepted</b> — Sep<br>1 pending review · YTD 17/18</div></div>
+<div style="font-size:12px;display:flex;flex-direction:column;gap:6px">
+<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--color-divider);padding-bottom:5px"><span>My actions</span><b>2 · 1 due Fri</b></div>
+<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--color-divider);padding-bottom:5px"><span>Training</span><b>⚠ Confined space expired</b></div>
+<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--color-divider);padding-bottom:5px"><span>PI league</span><b>4th of 23 · 100%</b></div>
+</div>
+<div style="display:flex;justify-content:space-around;border-top:1.5px solid var(--color-text);margin:4px -14px 0;padding:10px 0 14px;font-size:10px"><b>Home</b><span>Report</span><span>Actions</span><span>Docs</span><span>More</span></div>
+</div></div>
+
+<div class="dv-opt" id="1e"><div class="dv-olabel"><a class="dv-oid" href="#1e">1e</a>Report PI — 4-step wizard (step 2 shown)</div>
+<div class="dv-card wb" style="width:300px;border-radius:22px;padding:16px 14px;display:flex;flex-direction:column;gap:11px">
+<div style="display:flex;justify-content:space-between;font-size:12px"><span>✕ Close</span><span>Step 2 of 4</span></div>
+<div style="display:flex;gap:4px"><div style="flex:1;height:4px;background:var(--color-text)"></div><div style="flex:1;height:4px;background:var(--color-text)"></div><div style="flex:1;height:4px;background:var(--color-neutral-300)"></div><div style="flex:1;height:4px;background:var(--color-neutral-300)"></div></div>
+<span class="h">What did you see?</span>
+<span class="k">Type</span>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:12px"><div class="wb" style="padding:10px 6px">Unsafe act</div><div class="wb" style="padding:10px 6px;border-color:var(--color-accent);border-width:2.5px">● Unsafe condition</div><div class="wb" style="padding:10px 6px">Near miss</div><div class="wb" style="padding:10px 6px">Quality</div></div>
+<span class="k">Impact (any)</span>
+<div style="display:flex;flex-wrap:wrap;gap:5px"><span class="ch cha">✓ Safety</span><span class="ch">Environment</span><span class="ch">Quality</span><span class="ch cha">✓ Assets</span><span class="ch">Reputation</span></div>
+<span class="k">Short title</span><div class="wb" style="padding:9px;font-size:12px">Leaking nozzle on pump 3</div>
+<span class="k">Description</span><div class="wb" style="height:52px"></div>
+<div style="font-size:10px;color:var(--color-neutral-600)">Draft saved on this phone · 14:28</div>
+<div style="display:flex;gap:8px"><span class="bt" style="flex:1;height:34px">Back</span><span class="bt bta" style="flex:2;height:34px">Next: photos</span></div>
+<span class="nt">1 when/where · 2 what · 3 immediate action + photos · 4 review &amp; send</span>
+</div></div>
+
+<div class="dv-opt" id="1f"><div class="dv-olabel"><a class="dv-oid" href="#1f">1f</a>My PIs — honest sync states</div>
+<div class="dv-card wb" style="width:300px;border-radius:22px;padding:16px 14px;display:flex;flex-direction:column;gap:9px">
+<span class="h">My PIs</span>
+<div class="wd" style="padding:8px;font-size:11px;background:var(--color-accent-100)">📵 Offline — 1 report saved on phone, will send when connected</div>
+<div class="wb" style="padding:9px;font-size:12px"><b>Oil drum without bund</b><div style="display:flex;justify-content:space-between;margin-top:5px"><span class="ch" style="border-style:dashed">Waiting to send</span><span>today</span></div></div>
+<div class="wb" style="padding:9px;font-size:12px"><b>Rusted manhole cover</b><div style="display:flex;justify-content:space-between;margin-top:5px"><span class="ch cha">Photo 2 failed</span><u>Retry</u></div></div>
+<div class="wb" style="padding:9px;font-size:12px"><b>Leaking nozzle pump 3</b><div style="display:flex;justify-content:space-between;margin-top:5px"><span class="ch">✓ Submitted 14:32</span><span>pending review</span></div></div>
+<div class="wb" style="padding:9px;font-size:12px"><b>No barricade at tank top</b><div style="display:flex;justify-content:space-between;margin-top:5px"><span class="ch">? Info requested</span><u>Reply</u></div></div>
+<div class="wb" style="padding:9px;font-size:12px"><b>Missing fire extinguisher</b><div style="display:flex;justify-content:space-between;margin-top:5px"><span class="ch">✓✓ Accepted · credit Sep</span></div></div>
+<span class="nt">"Submitted" only after the server confirms</span>
+</div></div>
+
+<div class="dv-opt" id="1g"><div class="dv-olabel"><a class="dv-oid" href="#1g">1g</a>Invitation → set password (proposed default)</div>
+<div style="display:flex;gap:14px">
+<div class="dv-card wb" style="width:220px;border-radius:18px;padding:14px 12px;display:flex;flex-direction:column;gap:9px;font-size:12px">
+<span class="k">WhatsApp (mock)</span>
+<div class="wb" style="padding:9px;line-height:1.4">GPS HSE invited you to the OHS workspace. Link expires in 72 h.<br><u>gps-ohs…/invite/••••</u></div>
+<span class="nt">no record details in WhatsApp</span>
+<span class="k" style="margin-top:6px">Expired state</span>
+<div class="wd" style="padding:9px;line-height:1.4">This invitation has expired. Ask HSE to resend.</div>
+</div>
+<div class="dv-card wb" style="width:220px;border-radius:18px;padding:14px 12px;display:flex;flex-direction:column;gap:9px;font-size:12px">
+<span class="h">Join GPS Ghana</span>
+<span class="k">Phone</span><div class="wb" style="padding:8px">+233 24 ••• 4471 (locked)</div>
+<span class="k">SMS / WhatsApp code</span><div style="display:flex;gap:4px"><div class="wb" style="flex:1;height:30px"></div><div class="wb" style="flex:1;height:30px"></div><div class="wb" style="flex:1;height:30px"></div><div class="wb" style="flex:1;height:30px"></div></div>
+<span class="k">Create password</span><div class="wb" style="height:30px"></div>
+<span class="bt bta" style="height:32px">Continue</span>
+<span class="sd" style="align-self:flex-start">PROPOSED — NOT CONFIRMED</span>
+</div>
+</div></div>
+</div>
+
+<div class="dv-row">HSE desktop — PI → issue → actions</div>
+<div class="dv-opts">
+
+<div class="dv-opt" id="1h"><div class="dv-olabel"><a class="dv-oid" href="#1h">1h</a>PI review queue — split list/detail with duplicate linking</div>
+<div class="dv-card" style="width:900px;display:grid;grid-template-columns:270px 1fr">
+<div style="border-right:1.5px solid var(--color-text);padding:14px;display:flex;flex-direction:column;gap:8px">
+<div style="display:flex;gap:5px"><span class="ch cha">To review 6</span><span class="ch">Info req. 2</span><span class="ch">All</span></div>
+<div class="wb" style="padding:8px;font-size:12px;border-color:var(--color-accent);border-width:2.5px"><b>Leaking nozzle pump 3</b><br>Kwame A. · Shell Tema · 2 d</div>
+<div class="wb" style="padding:8px;font-size:12px"><b>Oil drum without bund</b><br>Efua M. · Total Spintex · 1 d</div>
+<div class="wb" style="padding:8px;font-size:12px"><b>Rusted manhole cover</b><br>Yaw B. · Goil Kasoa · 1 d</div>
+<div class="ln" style="width:80%"></div><div class="ln" style="width:60%"></div>
+</div>
+<div style="padding:16px 18px;display:flex;flex-direction:column;gap:11px">
+<div style="display:flex;align-items:baseline;gap:8px"><span class="k">PI-2026-0418</span><span class="h" style="flex:1">Leaking nozzle on pump 3</span><span class="ch">Unsafe condition</span><span class="ch">Safety</span><span class="ch">Assets</span></div>
+<div style="font-size:12px;color:var(--color-neutral-700)">Occurred 28 Sep 2026 09:10 · Submitted 28 Sep 2026 14:32 · Kwame A. · Shell Tema, dispenser 3</div>
+<div style="display:flex;gap:8px"><div class="ph" style="width:110px;height:76px"></div><div class="ph" style="width:110px;height:76px"></div><div class="ph" style="width:110px;height:76px"></div></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:12px"><div><span class="k">Description</span><div class="ln" style="margin-top:6px"></div><div class="ln" style="margin-top:5px;width:70%"></div></div><div><span class="k">Immediate action</span><div style="margin-top:4px">Pump isolated, cones placed</div></div></div>
+<div class="wd" style="padding:10px;display:flex;gap:10px;align-items:center;background:var(--color-accent-100)"><span style="flex:1;font-size:12px"><b>Possible duplicate</b> — ISS-0142 "Nozzle leak, pump 3" (Efua M., 27 Sep)</span><span class="bt bta">Link to issue</span><span class="bt">New issue</span></div>
+<div style="display:flex;gap:8px;border-top:1px solid var(--color-divider);padding-top:10px"><span class="bt bta">Accept (credit Sep)</span><span class="bt">Request info</span><span class="bt">Reject — reason required</span><span style="flex:1"></span><span style="font-size:12px"><u>History (3)</u></span></div>
+<span class="nt">both reporters earn credit · unique issue count stays 1</span>
+</div>
+</div></div>
+
+<div class="dv-opt" id="1i"><div class="dv-olabel"><a class="dv-oid" href="#1i">1i</a>Issue with mixed internal/external actions + action lifecycle</div>
+<div class="dv-card" style="width:900px;padding:16px 18px;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;align-items:baseline;gap:8px"><span class="k">ISS-0142</span><span class="h" style="flex:1">Nozzle leak, pump 3 — Shell Tema</span><span class="ch">Open</span><span class="bt">Close issue</span></div>
+<div style="font-size:12px">Linked reports: <u>PI-0412</u> Efua M. · <u>PI-0418</u> Kwame A. &nbsp;·&nbsp; Source of 2 actions</div>
+<table class="t"><tbody>
+<tr><th>Action</th><th>Responsible</th><th>GPS follow-up</th><th>Due</th><th>Status</th><th></th></tr>
+<tr><td>Replace nozzle &amp; hose</td><td>Internal · Kwame A.</td><td>—</td><td>03 Oct 2026</td><td><span class="ch">Evidence submitted</span></td><td><u>Verify</u></td></tr>
+<tr><td>Repair forecourt drainage</td><td>External · Shell Ghana</td><td>Yaw B.</td><td>25 Sep 2026</td><td><span class="ch">Client notified</span> <span class="ch cha">Overdue</span></td><td><u>Open</u></td></tr>
+</tbody></table>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+<div class="wb" style="padding:12px;display:flex;flex-direction:column;gap:8px;font-size:12px">
+<span class="k">Action lifecycle</span>
+<div style="display:flex;align-items:center;gap:4px;font-size:11px"><span class="ch cha">Open</span>→<span class="ch cha">Evidence</span>→<span class="ch">HSE verified</span>→<span class="ch" style="border-style:dashed">Effective?</span></div>
+<div>Completion evidence: 2 photos, job card · Kwame A. 01 Oct</div>
+<div style="display:flex;gap:6px"><span class="bt bta">Verify complete</span><span class="bt">Return with comment</span></div>
+<div style="border-top:1px dashed var(--color-neutral-400);padding-top:7px">Effectiveness review due <b>01 Nov 2026</b> · result: — </div>
+</div>
+<div class="wb" style="padding:12px;display:flex;flex-direction:column;gap:6px;font-size:12px">
+<span class="k">External notification</span>
+<div>Recipient: Station manager, Shell Tema</div><div>Date: 26 Sep 2026 · via email</div><div>Evidence: <u>email.pdf</u></div>
+<span class="k" style="margin-top:6px">Technician site verification</span>
+<div>— not yet visited · <u>record visit</u></div>
+</div>
+</div>
+<span class="nt">Overdue is a derived flag beside the status, never a status · notifying the client does not close anything</span>
+</div></div>
+</div>
+
+<div class="dv-row">Documents · Monthly report · HIRA · Training matrix</div>
+<div class="dv-opts">
+
+<div class="dv-opt" id="1j"><div class="dv-olabel"><a class="dv-oid" href="#1j">1j</a>Document detail — one identity, many revisions</div>
+<div class="dv-card" style="width:900px;padding:16px 18px;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;align-items:baseline;gap:8px"><span class="k">GPS-HSP-750</span><span class="h" style="flex:1">Control of Documented Information</span><span class="ch">Procedure</span><span class="ch">Audience: all staff</span></div>
+<div style="display:grid;grid-template-columns:1.3fr 1fr;gap:16px">
+<div style="display:flex;flex-direction:column;gap:8px">
+<span class="k">Revisions</span>
+<div class="wb" style="padding:9px;font-size:12px;border-style:dashed"><b>Rev 3 · Draft</b> — new draft, staff still see Rev 2<div style="display:flex;align-items:center;gap:4px;margin-top:7px;font-size:11px"><span class="ch cha">Draft</span>→<span class="ch cha">Approval recorded</span>→<span class="ch">Scheduled 01 Nov 2026</span>→<span class="ch">Current</span></div></div>
+<div class="wb" style="padding:9px;font-size:12px;border-width:2.5px;border-color:var(--color-accent)"><b>Rev 2 · Current</b> — effective 15 Jan 2026 · review due 15 Jan 2027 · 🔒 file immutable</div>
+<div class="wb" style="padding:9px;font-size:12px;color:var(--color-neutral-600)"><b>Rev 1 · Superseded</b> — archived 15 Jan 2026 · restricted</div>
+<div class="ph" style="height:90px;display:flex;align-items:center;justify-content:center;font-size:11px">PDF viewer — Rev 2</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;font-size:12px">
+<span class="k">Rev 3 approval (recorded, outside app)</span>
+<div>Owner: HSE Manager</div><div>Reviewer: Ops Manager · 18 Sep 2026</div><div>Approver: Managing Director · 24 Sep 2026</div><div>Evidence: <u>signed-approval-page.pdf</u></div>
+<div style="display:flex;gap:6px;margin-top:4px"><span class="bt bta">Release — effective 01 Nov 2026</span></div>
+<div class="nt">release records publication; it doesn't replace the approver's authority</div>
+<span class="k" style="margin-top:6px">Also</span>
+<div style="line-height:1.6">Distribution · Authorised offline copies (3) · Retention: 5 yrs after supersession · Change requests (1) · External refs</div>
+</div>
+</div>
+</div></div>
+
+<div class="dv-opt" id="1k"><div class="dv-olabel"><a class="dv-oid" href="#1k">1k</a>Monthly report — readiness, locked figures, editable narrative</div>
+<div class="dv-card" style="width:900px;display:grid;grid-template-columns:230px 1fr">
+<div style="border-right:1.5px solid var(--color-text);padding:14px;display:flex;flex-direction:column;gap:7px;font-size:12px">
+<span class="h">Sep 2026 · draft</span>
+<span class="k" style="margin-top:4px">Readiness</span>
+<div>☑ PIs reviewed</div><div>☑ Jobs entered (142)</div><div style="color:var(--color-accent-800)">☐ Toolbox talks — missing</div><div style="color:var(--color-accent-800)">☐ Permits — missing</div><div>☑ Actions reconciled</div>
+<span class="k" style="margin-top:8px">Sections</span>
+<div>1 Executive summary</div><div>2 Statistics</div><div>3 Activities</div><div>4 Resource needs</div><div>5 PI league</div><div>6 Next month</div>
+</div>
+<div style="padding:16px 18px;display:flex;flex-direction:column;gap:12px">
+<div class="wd" style="padding:9px;font-size:12px;background:var(--color-accent-100)">⚠ 2 inputs missing. Approval blocked until entered or marked "not applicable" with reason. <u>Enter toolbox talks →</u></div>
+<span class="k">2 · Statistics (computed — not editable here)</span>
+<table class="t"><tbody><tr><th>Measure</th><th>Sep</th><th>Baseline 2025 avg</th><th></th></tr>
+<tr><td>Accepted PIs</td><td>31</td><td>24 <i>(historical)</i></td><td><u>source</u></td></tr>
+<tr><td>Unique issues</td><td>19</td><td>—</td><td><u>source</u></td></tr>
+<tr><td>Toolbox talks</td><td style="color:var(--color-accent-800)">missing</td><td>8</td><td><u>correct at source</u></td></tr></tbody></table>
+<div style="display:flex;align-items:center;gap:8px"><span class="k" style="flex:1">1 · Executive summary</span><span class="ch cha">AI draft — review before use</span><span class="bt">Regenerate</span></div>
+<div class="wb" style="padding:10px;display:flex;flex-direction:column;gap:5px"><div class="ln"></div><div class="ln"></div><div class="ln" style="width:65%"></div></div>
+<div style="display:flex;gap:8px;border-top:1px solid var(--color-divider);padding-top:10px"><span class="bt">Preview PDF</span><span class="bt bta" style="opacity:.45">Approve &amp; lock (blocked)</span><span style="flex:1"></span><span style="font-size:11px;color:var(--color-neutral-600)">After approval: snapshot locked · corrections = Rev 2</span></div>
+</div>
+</div></div>
+
+<div class="dv-opt" id="1l"><div class="dv-olabel"><a class="dv-oid" href="#1l">1l</a>HIRA hazardous-event editor with configured 5×5 matrix</div>
+<div class="dv-card" style="width:900px;padding:16px 18px;display:grid;grid-template-columns:1fr 300px;gap:18px">
+<div style="display:flex;flex-direction:column;gap:9px;font-size:12px">
+<div style="display:flex;gap:8px;align-items:baseline"><span class="k">HIRA-07 v3 · Tank-top works</span><span class="ch cha" style="margin-left:auto">Draft — incomplete</span></div>
+<span class="h">Contact with sharp rusted equipment</span>
+<div>Causes: corroded manhole lids · Consequence: lacerations, infection · Exposed: technicians, contractors</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div class="wb" style="padding:8px"><span class="k">Preventive controls</span><div class="ln" style="margin-top:6px"></div></div><div class="wb" style="padding:8px"><span class="k">Protective controls</span><div style="margin-top:4px">Cut-resistant gloves</div></div></div>
+<table class="t"><tbody><tr><th></th><th>Initial L×S</th><th>Class</th><th>Residual L×S</th><th>Class</th></tr>
+<tr><td>Human</td><td>4×3 = 12</td><td>Moderate</td><td>2×3 = 6</td><td>Low</td></tr>
+<tr><td>Environment</td><td>1×1 = 1</td><td>Low</td><td>1×1 = 1</td><td>Low</td></tr>
+<tr><td>Assets</td><td>3×2 = 6</td><td>Low</td><td style="color:var(--color-accent-800)">— missing</td><td>—</td></tr></tbody></table>
+<div class="wd" style="padding:8px">Acceptance decision: ○ Acceptable ○ Not acceptable — rationale ______ <i>(separate from calculated class)</i></div>
+<div style="display:flex;gap:6px"><span class="bt">+ Further control → creates shared action</span><span class="bt bta" style="opacity:.45">Finalise (needs all ratings)</span></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:6px;font-size:10px">
+<span class="k">Matrix v1 · pending GPS review</span>
+<div style="display:grid;grid-template-columns:18px repeat(5,1fr);gap:2px;text-align:center">
+<span></span><span>S1</span><span>S2</span><span>S3</span><span>S4</span><span>S5</span>
+<span>L5</span><span class="wb" style="background:var(--color-accent-100)">Mod</span><span class="wb" style="background:var(--color-accent-100)">Mod</span><span class="wb" style="background:var(--color-accent-300)">High</span><span class="wb" style="background:var(--color-accent-300)">High</span><span class="wb" style="background:var(--color-accent-300)">High</span>
+<span>L4</span><span class="wb">Low</span><span class="wb" style="background:var(--color-accent-100)">Mod</span><span class="wb" style="background:var(--color-accent-100)">Mod</span><span class="wb" style="background:var(--color-accent-300)">High</span><span class="wb" style="background:var(--color-accent-300)">High</span>
+<span>L3</span><span class="wb">Low</span><span class="wb">Low</span><span class="wb" style="background:var(--color-accent-100)">Mod</span><span class="wb" style="background:var(--color-accent-100)">Mod</span><span class="wb" style="background:var(--color-accent-300)">High</span>
+<span>L2</span><span class="wb">Low</span><span class="wb">Low</span><span class="wb">Low</span><span class="wb" style="background:var(--color-accent-100)">Mod</span><span class="wb" style="background:var(--color-accent-100)">Mod</span>
+<span>L1</span><span class="wb">Low</span><span class="wb">Low</span><span class="wb">Low</span><span class="wb">Low</span><span class="wb" style="background:var(--color-accent-100)">Mod</span>
+</div>
+<div style="line-height:1.4">L1 Remote … L5 Likely · S1 Moderate … S5 Disastrous</div>
+<span class="nt">class read from the cell, not score bands — 5 can be Mod, 6 can be Low</span>
+</div>
+</div></div>
+
+<div class="dv-opt" id="1m"><div class="dv-olabel"><a class="dv-oid" href="#1m">1m</a>Training matrix — role-required courses × technicians</div>
+<div class="dv-card" style="width:620px;padding:16px 18px;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;gap:8px;align-items:baseline"><span class="h" style="flex:1">Training matrix</span><span class="bt">Role: Technician ▾</span><span class="bt bta">Plan session for gaps</span></div>
+<table class="t" style="text-align:center"><tbody>
+<tr><th>Staff</th><th>Fire safety</th><th>Confined space</th><th>Working at height</th><th>First aid</th></tr>
+<tr><td style="text-align:left">Kwame A.</td><td>✓ to Mar 27</td><td style="color:var(--color-accent-800)">✕ expired</td><td>✓ to Jan 27</td><td>— n/r</td></tr>
+<tr><td style="text-align:left">Efua M.</td><td>✓ to Mar 27</td><td>✓ + C ✓</td><td>○ not done</td><td>✓ to Jun 27</td></tr>
+<tr><td style="text-align:left">Yaw B.</td><td>✓ to Mar 27</td><td>✓ (C pending)</td><td>✓ to Jan 27</td><td style="color:var(--color-accent-800)">✕ expired</td></tr>
+</tbody></table>
+<div style="font-size:11px;color:var(--color-neutral-700)">✓ current · ✕ expired · ○ not done · — not required · C = competence assessed (separate from completion)</div>
+<span class="nt">symbols + words, never colour alone</span>
+</div></div>
+</div>
+
+<p class="dv-next">Try next: "go with <a class="dv-oid" href="#1a">1a</a> for overview, <a class="dv-oid" href="#1d">1d</a> + <a class="dv-oid" href="#1e">1e</a> for mobile" · "wireframe PPE, incidents and planning/objectives" · "make the PI journey clickable end to end"</p>
+</section>
+</x-dc>
+</body>
+</html>

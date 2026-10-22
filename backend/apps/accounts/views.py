@@ -107,7 +107,7 @@ class UserInviteView(APIView):
         if not request.user.is_org_admin_or_above():
             raise PermissionDenied('Only organization admins can invite members.')
 
-        serializer = UserInviteSerializer(data=request.data)
+        serializer = UserInviteSerializer(data=request.data, context={'request': request})
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
 
@@ -168,7 +168,9 @@ class UserDetailView(APIView):
         if not request.user.is_org_admin_or_above():
             raise PermissionDenied('Only organization admins can edit members.')
         member = self._get_user(request, pk)
-        serializer = UserUpdateSerializer(member, data=request.data, partial=True)
+        serializer = UserUpdateSerializer(
+            member, data=request.data, partial=True, context={'request': request},
+        )
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(UserDetailSerializer(member).data)

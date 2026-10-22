@@ -12,6 +12,9 @@ class Organization(models.Model):
     logo = models.ImageField(upload_to='organization_logos/', null=True, blank=True)
     subscription_plan = models.CharField(max_length=50, default='trial')
     is_active = models.BooleanField(default=True)
+    # Unauthenticated reporting via /report/<slug>. Off unless an organization
+    # explicitly opts in; the public endpoint 404s while this is False.
+    anonymous_reporting_enabled = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

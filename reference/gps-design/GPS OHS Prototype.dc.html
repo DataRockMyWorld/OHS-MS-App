@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="_ds/classical-9a565cd9-73c6-47fa-95c8-4c1f722898ef/styles.css">
+<script src="_ds/classical-9a565cd9-73c6-47fa-95c8-4c1f722898ef/_ds_bundle.js"></script>
+<style>
+:root{--color-accent:oklch(0.55 0.13 250);--color-accent-100:oklch(0.965 0.018 235);--color-accent-200:oklch(0.92 0.04 235);--color-accent-300:oklch(0.85 0.07 240);--color-accent-400:oklch(0.72 0.11 245);--color-accent-500:oklch(0.6 0.13 250);--color-accent-600:oklch(0.5 0.13 252);--color-accent-700:oklch(0.42 0.12 255);--color-accent-800:oklch(0.34 0.1 258);--color-accent-900:oklch(0.26 0.08 260)}
+body{margin:0;background:var(--color-bg);font-family:var(--font-body);color:var(--color-text)}
+a{color:var(--color-accent-700)}a:hover{color:var(--color-accent-900)}
+button{font-family:inherit;cursor:pointer}
+@keyframes gpsIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+</style>
+</helmet>
+
+<div style="display:flex;align-items:center;gap:14px;padding:8px 18px;background:var(--color-accent-900);color:#fff;font-size:12px;position:sticky;top:0;z-index:20">
+<span style="font-family:ui-monospace,monospace;letter-spacing:.08em;font-size:10px;padding:2px 6px;border:1px dashed oklch(0.85 0.07 240);border-radius:3px">PROTOTYPE · SAMPLE DATA</span>
+<span style="flex:1;opacity:.8">Persona switcher exists in this prototype only. Production users can't switch permissions.</span>
+<div style="display:flex;border:1px solid oklch(0.72 0.11 245);border-radius:4px;overflow:hidden">
+<button onClick="{{ toDesktop }}" style="border:none;padding:5px 12px;font-size:12px;background:{{ deskBg }};color:#fff">HSE Manager · desktop</button>
+<button onClick="{{ toMobile }}" style="border:none;padding:5px 12px;font-size:12px;background:{{ mobBg }};color:#fff">Technician · mobile</button>
+</div>
+</div>
+
+<sc-if value="{{ isDesktop }}" hint-placeholder-val="{{ true }}">
+<div style="display:flex;min-height:calc(100vh - 38px)">
+<aside style="width:232px;flex:none;background:linear-gradient(165deg,oklch(0.97 0.025 210) 0%,oklch(0.9 0.055 228) 45%,oklch(0.8 0.09 248) 100%);border-right:1px solid var(--color-accent-300);display:flex;flex-direction:column;padding:20px 14px;gap:4px;position:sticky;top:38px;height:calc(100vh - 38px);box-sizing:border-box">
+<div style="position:relative;display:flex;flex-direction:column;gap:10px;margin:-20px -14px 10px;padding:22px 18px 16px;background:radial-gradient(120% 90% at 30% 20%,oklch(0.995 0.005 220) 0%,oklch(0.97 0.02 215) 55%,transparent 100%)">
+<div style="width:112px;height:60px;overflow:hidden;position:relative;mix-blend-mode:multiply;align-self:center"><img src="uploads/E35CA606-B91B-4534-B771-15CA8C4C40CB.PNG" alt="GPS Ghana Limited" style="position:absolute;width:166px;max-width:none;height:auto;left:-28px;top:-28px;filter:contrast(1.05)"></div>
+</div>
+<sc-for list="{{ nav }}" as="n" hint-placeholder-count="12">
+<button onClick="{{ n.onClick }}" style="text-align:left;border:none;border-radius:4px;padding:7px 10px;font-size:13px;display:flex;justify-content:space-between;align-items:center;background:{{ n.bg }};color:var(--color-accent-900);font-weight:{{ n.fw }}"><span>{{ n.label }}</span><span style="font-size:10px;font-family:ui-monospace,monospace;color:var(--color-accent-700)">{{ n.badge }}</span></button>
+</sc-for>
+<div style="margin-top:auto;padding:10px;border-top:1px solid var(--color-accent-400);font-size:12px;color:var(--color-accent-900)"><b>Akosua Mensah</b><br>HSE Manager</div>
+</aside>
+
+<main style="flex:1;min-width:0;display:flex;flex-direction:column">
+<header style="display:flex;align-items:center;gap:14px;padding:18px 32px;border-bottom:1px solid var(--color-divider);background:linear-gradient(90deg,oklch(0.985 0.01 230),var(--color-bg))">
+<h1 style="margin:0;font:500 30px/1.1 var(--font-heading);flex:1">{{ title }}</h1>
+<div style="display:flex;align-items:center;border:1px solid var(--color-accent-400);border-radius:4px;font-size:13px"><button onClick="{{ noop }}" style="border:none;background:none;padding:6px 9px;color:var(--color-accent-700)">‹</button><span style="padding:0 6px;font-feature-settings:'tnum'">September 2026</span><button onClick="{{ noop }}" style="border:none;background:none;padding:6px 9px;color:var(--color-accent-700)">›</button></div>
+<span class="tag tag-accent">Live figures</span>
+</header>
+
+<div style="padding:26px 32px 48px;display:flex;flex-direction:column;gap:22px">
+
+<sc-if value="{{ sOverview }}" hint-placeholder-val="{{ true }}">
+<div style="display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:28px">
+<section style="display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;align-items:baseline;justify-content:space-between"><h2 style="margin:0;font:600 20px var(--font-heading)">Needs your attention</h2><span style="font-size:12px;color:var(--color-neutral-600)">{{ attnTotal }} items</span></div>
+<sc-for list="{{ attention }}" as="a" hint-placeholder-count="5">
+<button onClick="{{ a.onClick }}" style="display:flex;align-items:center;gap:16px;text-align:left;padding:14px 16px;background:#fff;border:1px solid var(--color-divider);border-left:3px solid {{ a.edge }};border-radius:4px;font-size:14px;color:var(--color-text)">
+<span style="font:500 28px/1 var(--font-heading);width:34px;font-feature-settings:'tnum';color:var(--color-accent-800)">{{ a.n }}</span>
+<span style="flex:1"><span style="display:block">{{ a.label }}</span><span style="font-size:12px;color:var(--color-neutral-600)">{{ a.sub }}</span></span>
+<span style="font-size:12px;color:var(--color-accent-700);white-space:nowrap">{{ a.cta }} →</span>
+</button>
+</sc-for>
+</section>
+<section style="display:flex;flex-direction:column;gap:10px">
+<h2 style="margin:0;font:600 20px var(--font-heading)">September at a glance</h2>
+<div style="background:#fff;border:1px solid var(--color-divider);border-radius:4px;padding:6px 16px">
+<sc-for list="{{ glance }}" as="g" hint-placeholder-count="7">
+<button onClick="{{ g.onClick }}" style="display:flex;width:100%;justify-content:space-between;align-items:baseline;padding:11px 0;border:none;border-bottom:1px solid var(--color-divider);background:none;font-size:14px;color:var(--color-text);text-align:left"><span>{{ g.label }}</span><span style="font-feature-settings:'tnum';font-weight:600;color:{{ g.color }}">{{ g.value }}</span></button>
+</sc-for>
+</div>
+<p style="margin:0;font-size:12px;color:var(--color-neutral-600);line-height:1.5">“Not entered” means the input is missing. It is never counted as zero. Each figure opens its filtered source list.</p>
+<div style="border:1px solid var(--color-accent-300);border-radius:4px;padding:12px 14px;font-size:13px;background:var(--color-accent-100)">August 2026 report <b>approved</b> (Rev 1, 03 Sep 2026). <a href="#" onClick="{{ goReports }}">View snapshot</a></div>
+</section>
+</div>
+</sc-if>
+
+<sc-if value="{{ sPis }}" hint-placeholder-val="{{ false }}">
+<div style="display:grid;grid-template-columns:300px minmax(0,1fr);background:#fff;border:1px solid var(--color-divider);border-radius:4px;min-height:560px">
+<div style="border-right:1px solid var(--color-divider);padding:14px;display:flex;flex-direction:column;gap:8px">
+<div style="display:flex;gap:6px;margin-bottom:4px"><span class="tag tag-accent">To review {{ toReview }}</span><span class="tag tag-neutral">Info requested 2</span><span class="tag tag-outline">All</span></div>
+<sc-for list="{{ piList }}" as="p" hint-placeholder-count="4">
+<button onClick="{{ p.onClick }}" style="text-align:left;padding:10px 12px;border-radius:4px;border:1px solid {{ p.border }};background:{{ p.bg }};font-size:13px;color:var(--color-text)">
+<div style="display:flex;justify-content:space-between;gap:6px"><b style="font-weight:600">{{ p.title }}</b><span style="font-size:10px;color:var(--color-neutral-600);white-space:nowrap">{{ p.age }}</span></div>
+<div style="font-size:12px;color:var(--color-neutral-600);margin-top:3px">{{ p.who }} · {{ p.site }}</div>
+<div style="font-size:11px;margin-top:5px;color:var(--color-accent-800)">{{ p.status }}</div>
+</button>
+</sc-for>
+</div>
+<div style="padding:22px 26px;display:flex;flex-direction:column;gap:16px">
+<div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span style="font:600 11px ui-monospace,monospace;color:var(--color-neutral-600)">{{ pi.id }}</span><h2 style="margin:0;font:500 26px var(--font-heading);flex:1">{{ pi.title }}</h2><span class="tag tag-outline">{{ pi.type }}</span><span class="tag tag-neutral">Safety</span><span class="tag tag-neutral">Assets</span></div>
+<div style="font-size:13px;color:var(--color-neutral-700)">Occurred {{ pi.occurred }} · Submitted {{ pi.submitted }} · {{ pi.who }} · {{ pi.site }}, {{ pi.loc }}</div>
+<div style="display:flex;gap:12px"><div class="plate" style="width:150px;height:104px;background:var(--color-neutral-200)"></div><div class="plate" style="width:150px;height:104px;background:var(--color-neutral-200)"></div><div class="plate" style="width:150px;height:104px;background:var(--color-neutral-200)"></div></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;font-size:14px;line-height:1.55"><div><div class="card-kicker">Description</div>{{ pi.desc }}</div><div><div class="card-kicker">Immediate action</div>{{ pi.imm }}</div></div>
+<sc-if value="{{ showDup }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--color-accent-400);border-radius:4px;background:var(--color-accent-100);font-size:13px"><span style="flex:1"><b>Possible duplicate:</b> ISS-0142 “Nozzle leak, pump 3” (Efua Mensah, 27 Sep 2026)</span><button class="btn btn-primary" onClick="{{ linkDup }}">Link to issue</button><button class="btn btn-ghost" onClick="{{ noop }}">New issue</button></div>
+</sc-if>
+<sc-if value="{{ isLinked }}" hint-placeholder-val="{{ false }}">
+<div style="padding:12px 14px;border:1px solid var(--color-divider);border-radius:4px;font-size:13px">Linked to <a href="#" onClick="{{ goActions }}">ISS-0142</a>. Both reporters earn credit; unique issue count stays 1.</div>
+</sc-if>
+<sc-if value="{{ rejectOpen }}" hint-placeholder-val="{{ false }}">
+<div class="field"><label>Reason for rejection (shown to reporter)</label><input class="input" placeholder="e.g. Not an OHS observation. Logged as a maintenance request."></div>
+</sc-if>
+<div style="display:flex;gap:10px;align-items:center;border-top:1px solid var(--color-divider);padding-top:16px;margin-top:auto">
+<sc-if value="{{ piPending }}" hint-placeholder-val="{{ true }}">
+<div style="display:flex;gap:10px"><button class="btn btn-primary" onClick="{{ acceptPi }}">Accept · credit Sep 2026</button><button class="btn btn-secondary" onClick="{{ noop }}">Request info</button><button class="btn btn-ghost" onClick="{{ toggleReject }}">Reject…</button></div>
+</sc-if>
+<sc-if value="{{ piDone }}" hint-placeholder-val="{{ false }}"><span class="tag tag-accent">✓ {{ pi.status }}</span></sc-if>
+<span style="flex:1"></span><a href="#" onClick="{{ noop }}" style="font-size:13px">History (3)</a>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ sActions }}" hint-placeholder-val="{{ false }}">
+<div style="background:#fff;border:1px solid var(--color-divider);border-radius:4px;padding:22px 26px;display:flex;flex-direction:column;gap:18px">
+<div style="display:flex;align-items:baseline;gap:10px"><span style="font:600 11px ui-monospace,monospace;color:var(--color-neutral-600)">ISS-0142</span><h2 style="margin:0;font:500 26px var(--font-heading);flex:1">Nozzle leak, pump 3 · Shell Tema</h2><span class="tag tag-outline">Open</span><button class="btn btn-secondary" onClick="{{ noop }}" disabled="{{ true }}">Close issue</button></div>
+<div style="font-size:13px">Linked reports: <a href="#" onClick="{{ goPis }}">PI-2026-0412</a> Efua Mensah · <a href="#" onClick="{{ goPis }}">PI-2026-0418</a> Kwame Asante</div>
+<table class="table" style="width:100%"><thead><tr><th>Action</th><th>Responsible</th><th>GPS follow-up</th><th>Due</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td>Replace nozzle and hose</td><td>Internal · Kwame Asante</td><td>—</td><td>03 Oct 2026</td><td><span class="tag tag-accent">{{ act1Label }}</span></td></tr>
+<tr><td>Repair forecourt drainage</td><td>External · Shell Ghana</td><td>Yaw Boateng</td><td>25 Sep 2026</td><td><span class="tag tag-neutral">Client notified</span> <span class="tag tag-outline">⚠ Overdue 8 d</span></td></tr>
+</tbody></table>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
+<div class="card" style="display:flex;flex-direction:column;gap:10px">
+<div class="card-kicker">Replace nozzle and hose · lifecycle</div>
+<div style="display:flex;align-items:center;gap:6px;font-size:12px;flex-wrap:wrap"><span class="tag tag-accent">Open</span>→<span class="tag tag-accent">Evidence submitted</span>→<span class="tag {{ verTag }}">HSE verified</span>→<span class="tag tag-outline">Effectiveness</span></div>
+<div style="font-size:13px">Completion evidence: 2 photos and job card, Kwame Asante, 01 Oct 2026</div>
+<div style="display:flex;gap:10px"><div class="plate" style="width:80px;height:56px;background:var(--color-neutral-200)"></div><div class="plate" style="width:80px;height:56px;background:var(--color-neutral-200)"></div></div>
+<sc-if value="{{ act1Open }}" hint-placeholder-val="{{ true }}"><div style="display:flex;gap:10px"><button class="btn btn-primary" onClick="{{ verifyAct }}">Verify complete</button><button class="btn btn-ghost" onClick="{{ noop }}">Return with comment</button></div></sc-if>
+<div style="border-top:1px dashed var(--color-divider);padding-top:10px;font-size:13px">Effectiveness review due <b>01 Nov 2026</b>, which is separate from completion.</div>
+</div>
+<div class="card" style="display:flex;flex-direction:column;gap:6px;font-size:13px">
+<div class="card-kicker">External notification</div>
+<div>Recipient: Station manager, Shell Tema</div><div>Date: 26 Sep 2026 · email</div><div>Evidence: <a href="#" onClick="{{ noop }}">notification-email.pdf</a></div>
+<p style="margin:6px 0 0;font-size:12px;color:var(--color-neutral-600)">Notifying the client doesn't close the issue.</p>
+<div class="card-kicker" style="margin-top:10px">Technician site verification</div>
+<div>Not yet visited · <a href="#" onClick="{{ noop }}">Record visit</a></div>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ sDocs }}" hint-placeholder-val="{{ false }}">
+<div style="background:#fff;border:1px solid var(--color-divider);border-radius:4px;padding:22px 26px;display:flex;flex-direction:column;gap:18px">
+<div style="display:flex;align-items:baseline;gap:10px"><span style="font:600 11px ui-monospace,monospace;color:var(--color-neutral-600)">GPS-HSP-750</span><h2 style="margin:0;font:500 26px var(--font-heading);flex:1">Control of Documented Information</h2><span class="tag tag-outline">Procedure</span><span class="tag tag-neutral">Audience: all staff</span></div>
+<div style="display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:26px">
+<div style="display:flex;flex-direction:column;gap:10px">
+<div class="card-kicker">Revisions</div>
+<div style="padding:12px 14px;border:1px dashed var(--color-accent-500);border-radius:4px;font-size:13px"><b>Rev 3 · {{ rev3Label }}</b>. Staff keep seeing Rev 2 until it takes effect.
+<div style="display:flex;gap:6px;align-items:center;margin-top:9px;font-size:12px;flex-wrap:wrap"><span class="tag tag-accent">Draft</span>→<span class="tag tag-accent">Approval recorded</span>→<span class="tag {{ schedTag }}">Scheduled 01 Nov 2026</span>→<span class="tag tag-outline">Current</span></div></div>
+<div style="padding:12px 14px;border:1.5px solid var(--color-accent);border-radius:4px;font-size:13px"><b>Rev 2 · Current</b>, effective 15 Jan 2026, review due 15 Jan 2027. Released file can't be changed.</div>
+<div style="padding:12px 14px;border:1px solid var(--color-divider);border-radius:4px;font-size:13px;color:var(--color-neutral-600)"><b>Rev 1 · Superseded</b>, archived 15 Jan 2026. Restricted access.</div>
+<div class="plate" style="height:180px;background:var(--color-neutral-100);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--color-neutral-600)">PDF preview · Rev 2</div>
+</div>
+<div style="display:flex;flex-direction:column;gap:7px;font-size:13px">
+<div class="card-kicker">Rev 3 approval, recorded from outside the app</div>
+<div>Owner: HSE Manager</div><div>Reviewer: Operations Manager · 18 Sep 2026</div><div>Approver: Managing Director · 24 Sep 2026</div><div>Evidence: <a href="#" onClick="{{ noop }}">signed-approval-page.pdf</a></div>
+<sc-if value="{{ rev3NotReleased }}" hint-placeholder-val="{{ true }}"><button class="btn btn-primary" style="align-self:flex-start;margin-top:6px" onClick="{{ releaseDoc }}">Release, effective 01 Nov 2026</button></sc-if>
+<p style="margin:4px 0 0;font-size:12px;color:var(--color-neutral-600)">Releasing records publication. It does not replace the approver's authority for this document type.</p>
+<div class="hr" style="margin:10px 0"></div>
+<div class="card-kicker">Control</div>
+<div>Distribution: all staff, mobile library</div><div>Authorised offline copies: 3</div><div>Retention: 5 years after supersession</div><div>Change requests: 1 open</div>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ sReports }}" hint-placeholder-val="{{ false }}">
+<div style="display:grid;grid-template-columns:250px minmax(0,1fr);background:#fff;border:1px solid var(--color-divider);border-radius:4px">
+<div style="border-right:1px solid var(--color-divider);padding:18px;display:flex;flex-direction:column;gap:8px;font-size:13px">
+<div style="font:600 19px var(--font-heading)">Sep 2026 · {{ repState }}</div>
+<div class="card-kicker" style="margin-top:6px">Readiness</div>
+<div>☑ All PIs reviewed</div><div>☑ Jobs entered (142)</div>
+<div style="color:{{ tbColor }}">{{ tbCheck }} Toolbox talks</div>
+<div style="color:var(--color-accent-800)">☑ Permits · not applicable (reason recorded)</div>
+<div>☑ Actions reconciled</div>
+<div class="card-kicker" style="margin-top:10px">Sections</div>
+<div>1 Executive summary</div><div>2 Statistics</div><div>3 Activities</div><div>4 Resource needs</div><div>5 PI league</div><div>6 Next month</div>
+</div>
+<div style="padding:22px 26px;display:flex;flex-direction:column;gap:16px">
+<sc-if value="{{ tbMissing }}" hint-placeholder-val="{{ true }}">
+<div style="display:flex;gap:12px;align-items:flex-end;padding:12px 14px;border:1px solid var(--color-accent-400);border-radius:4px;background:var(--color-accent-100)">
+<div class="field" style="flex:1;margin:0"><label>Toolbox talks held in September 2026 (missing; approval blocked)</label><input class="input" type="number" value="{{ toolbox }}" onChange="{{ setToolbox }}" placeholder="Enter count"></div>
+<button class="btn btn-primary" onClick="{{ saveToolbox }}">Save to source</button>
+</div>
+</sc-if>
+<div class="card-kicker">2 · Statistics. Computed; correct them in the source input.</div>
+<table class="table" style="width:100%"><thead><tr><th>Measure</th><th>Sep 2026</th><th>Baseline, 2025 average</th></tr></thead>
+<tbody><tr><td>Accepted PIs</td><td>31</td><td>24 <i>(historical baseline)</i></td></tr><tr><td>Unique issues</td><td>19</td><td>—</td></tr><tr><td>Toolbox talks</td><td style="color:{{ tbColor }}">{{ tbVal }}</td><td>8</td></tr><tr><td>Recordable incidents</td><td>0</td><td>0.4</td></tr></tbody></table>
+<div style="display:flex;align-items:center;gap:10px"><div class="card-kicker" style="flex:1;margin:0">1 · Executive summary</div><span class="tag tag-accent">AI draft · review before use</span><button class="btn btn-ghost" onClick="{{ noop }}">Regenerate</button></div>
+<textarea class="input" style="min-height:96px;line-height:1.55;font-size:14px">Participation rose to 82% of target with 31 accepted PIs covering 19 unique issues. No recordable incidents occurred. One near miss at Shell Tema is under investigation. Two actions are overdue, one of them held by an external client.</textarea>
+<div style="display:flex;gap:10px;align-items:center;border-top:1px solid var(--color-divider);padding-top:16px">
+<button class="btn btn-secondary" onClick="{{ noop }}">Preview PDF</button>
+<sc-if value="{{ repNotApproved }}" hint-placeholder-val="{{ true }}"><button class="btn btn-primary" disabled="{{ tbMissing }}" onClick="{{ approveReport }}">Approve and lock</button></sc-if>
+<sc-if value="{{ repApproved }}" hint-placeholder-val="{{ false }}"><span class="tag tag-accent">✓ Approved · Rev 1 · snapshot locked</span></sc-if>
+<span style="flex:1"></span><span style="font-size:12px;color:var(--color-neutral-600)">Corrections after approval create Rev 2</span>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ sHira }}" hint-placeholder-val="{{ false }}">
+<div style="display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:22px;background:#fff;border:1px solid var(--color-divider);border-radius:4px;padding:22px 26px">
+<div style="display:flex;flex-direction:column;gap:14px;font-size:13px">
+<div style="display:flex;gap:10px;align-items:baseline"><span style="font:600 11px ui-monospace,monospace;color:var(--color-neutral-600)">HIRA-07 v3 · Tank-top works · Shell Tema</span><span style="flex:1"></span><span class="tag {{ hiraTag }}">{{ hiraState }}</span></div>
+<h2 style="margin:0;font:500 26px var(--font-heading)">Contact with sharp rusted equipment</h2>
+<div style="line-height:1.55">Causes: corroded manhole lids, worn tools. Consequences: lacerations, infection. Exposed: technicians, contractors.</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div class="card"><div class="card-kicker">Preventive controls</div>Pre-job inspection of lids</div><div class="card"><div class="card-kicker">Protective controls</div>Cut-resistant gloves, tetanus programme</div></div>
+<table class="table" style="width:100%"><thead><tr><th></th><th>Initial L×S</th><th>Class</th><th>Residual L×S</th><th>Class</th></tr></thead>
+<tbody><tr><td>Human</td><td>4×3 = 12</td><td>Moderate</td><td>2×3 = 6</td><td>Low</td></tr><tr><td>Environment</td><td>1×1 = 1</td><td>Low</td><td>1×1 = 1</td><td>Low</td></tr>
+<tr><td>Assets</td><td>3×2 = 6</td><td>Low</td><td style="color:{{ resColor }}">{{ resVal }}</td><td>{{ resClass }}</td></tr></tbody></table>
+<sc-if value="{{ resMissing }}" hint-placeholder-val="{{ true }}"><button class="btn btn-secondary" style="align-self:flex-start" onClick="{{ fillRes }}">Rate assets residual: L2 × S2</button></sc-if>
+<div style="padding:10px 12px;border:1px dashed var(--color-divider);border-radius:4px">Acceptance decision is recorded separately from the calculated class: <b>Acceptable</b>. Rationale: residual Low across all categories after gloves programme.</div>
+<div style="display:flex;gap:10px"><button class="btn btn-ghost" onClick="{{ noop }}">+ Further control (creates shared action)</button><button class="btn btn-primary" disabled="{{ resMissing }}" onClick="{{ finaliseHira }}">Finalise assessment</button></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;font-size:11px">
+<div class="card-kicker">Matrix v1 · pending GPS review</div>
+<div style="display:grid;grid-template-columns:22px repeat(5,1fr);gap:3px;text-align:center">
+<span></span><span>S1</span><span>S2</span><span>S3</span><span>S4</span><span>S5</span>
+<sc-for list="{{ matrix }}" as="r" hint-placeholder-count="5">
+<span style="align-self:center">{{ r.l }}</span>
+<sc-for list="{{ r.cells }}" as="c" hint-placeholder-count="5"><span style="padding:8px 0;border-radius:3px;border:1px solid var(--color-accent-400);background:{{ c.bg }};color:{{ c.fg }}">{{ c.t }}</span></sc-for>
+</sc-for>
+</div>
+<div style="line-height:1.5;color:var(--color-neutral-700)">Likelihood: 1 Remote · 2 Extremely unlikely · 3 Very unlikely · 4 Unlikely · 5 Likely<br>Severity: 1 Moderate · 2 Serious · 3 Very serious · 4 Catastrophic · 5 Disastrous</div>
+<div style="color:var(--color-neutral-600)">The class is read from the configured cell, not from score bands.</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ sTraining }}" hint-placeholder-val="{{ false }}">
+<div style="background:#fff;border:1px solid var(--color-divider);border-radius:4px;padding:22px 26px;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;gap:10px;align-items:center"><h2 style="margin:0;font:500 24px var(--font-heading);flex:1">Technician matrix</h2><span class="tag tag-outline">Role: Technician</span><button class="btn btn-primary" onClick="{{ noop }}">Plan session for gaps</button></div>
+<table class="table" style="width:100%"><thead><tr><th>Staff</th><th>Fire safety</th><th>Confined space</th><th>Working at height</th><th>First aid</th></tr></thead>
+<tbody><tr><td>Kwame Asante</td><td>✓ Current to Mar 2027</td><td style="color:var(--color-accent-800)">✕ Expired 12 Aug 2026</td><td>✓ Current to Jan 2027</td><td>— Not required</td></tr>
+<tr><td>Efua Mensah</td><td>✓ Current to Mar 2027</td><td>✓ Current · competence ✓</td><td style="color:var(--color-accent-800)">○ Not completed</td><td>✓ Current to Jun 2027</td></tr>
+<tr><td>Yaw Boateng</td><td>✓ Current to Mar 2027</td><td>✓ Current · competence pending</td><td>✓ Current to Jan 2027</td><td style="color:var(--color-accent-800)">✕ Expired 02 Sep 2026</td></tr></tbody></table>
+<div style="font-size:12px;color:var(--color-neutral-600)">Completing a course does not imply competence; competence assessment is recorded separately where the course requires it.</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ sIncidents }}" hint-placeholder-val="{{ false }}">
+<div style="display:grid;grid-template-columns:280px minmax(0,1fr);background:#fff;border:1px solid var(--color-divider);border-radius:4px">
+<div style="border-right:1px solid var(--color-divider);padding:14px;display:flex;flex-direction:column;gap:8px">
+<div style="display:flex;gap:6px;margin-bottom:4px"><span class="tag tag-accent">Open 2</span><span class="tag tag-outline">Closed</span></div>
+<div style="padding:10px 12px;border:1px solid var(--color-accent);background:var(--color-accent-100);border-radius:4px;font-size:13px"><b style="font-weight:600">Near miss: hose pull-away</b><div style="font-size:12px;color:var(--color-neutral-600);margin-top:3px">INC-2026-007 · Shell Tema · 21 Sep 2026</div><div style="font-size:11px;margin-top:5px;color:var(--color-accent-800)">Investigating · causes</div></div>
+<div style="padding:10px 12px;border:1px solid var(--color-divider);border-radius:4px;font-size:13px"><b style="font-weight:600">First aid: hand laceration</b><div style="font-size:12px;color:var(--color-neutral-600);margin-top:3px">INC-2026-006 · Goil Kasoa · 09 Sep 2026</div><div style="font-size:11px;margin-top:5px;color:var(--color-accent-800)">Effectiveness review due</div></div>
+<div style="padding:10px 12px;border:1px solid var(--color-divider);border-radius:4px;font-size:13px;color:var(--color-neutral-600)"><b style="font-weight:600">Fuel spill under 20 L</b><div style="font-size:12px;margin-top:3px">INC-2026-005 · Closed 30 Aug 2026</div></div>
+</div>
+<div style="padding:22px 26px;display:flex;flex-direction:column;gap:16px">
+<div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><span style="font:600 11px ui-monospace,monospace;color:var(--color-neutral-600)">INC-2026-007</span><h2 style="margin:0;font:500 26px var(--font-heading);flex:1">Near miss: hose pull-away at dispenser 1</h2><span class="tag tag-outline">Near miss</span><span class="tag tag-neutral">Not recordable</span></div>
+<div style="display:flex;gap:6px;align-items:center;font-size:12px;flex-wrap:wrap"><span class="tag tag-accent">Reported</span>→<span class="tag tag-accent">Immediate response</span>→<span class="tag tag-accent">Evidence</span>→<span class="tag {{ incCauseTag }}">Causes</span>→<span class="tag tag-outline">Actions</span>→<span class="tag tag-outline">Effectiveness</span></div>
+<div style="padding:10px 12px;border:1px solid var(--color-divider);border-radius:4px;font-size:13px">Raised from <a href="#" onClick="{{ goPis }}">PI-2026-0399</a>. Counted once, as an incident; the PI still earns the reporter credit.</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;font-size:13px;line-height:1.55">
+<div class="card"><div class="card-kicker">Event</div>Customer drove off with nozzle in tank. Breakaway coupling operated; about 2 L released. Occurred 21 Sep 2026, 17:45.</div>
+<div class="card"><div class="card-kicker">Affected people · restricted</div><span style="color:var(--color-neutral-600)">1 person, no injury. Names are visible to the investigation team only.</span></div>
+<div class="card"><div class="card-kicker">Immediate response</div>Dispenser isolated, spill kit used, area cordoned for 40 min.</div>
+<div class="card"><div class="card-kicker">Lead and team</div>Akosua Mensah (lead) · Yaw Boateng · Station manager</div>
+</div>
+<div class="card-kicker" style="margin:0">Chronology</div>
+<div style="display:flex;flex-direction:column;gap:0;font-size:13px;border-left:2px solid var(--color-accent-300);padding-left:14px">
+<div style="padding:4px 0"><b style="font-weight:600;font-feature-settings:'tnum'">17:42</b> Vehicle arrives, attendant begins fuelling</div>
+<div style="padding:4px 0"><b style="font-weight:600;font-feature-settings:'tnum'">17:45</b> Driver departs; coupling separates</div>
+<div style="padding:4px 0"><b style="font-weight:600;font-feature-settings:'tnum'">17:47</b> Attendant hits emergency stop</div>
+</div>
+<div class="card-kicker" style="margin:0">Causes</div>
+<sc-if value="{{ incNoCauses }}" hint-placeholder-val="{{ true }}"><div style="display:flex;gap:10px;align-items:center;padding:12px 14px;border:1px dashed var(--color-accent-500);border-radius:4px;font-size:13px"><span style="flex:1">No causes recorded yet. Corrective actions can't be raised until there is at least one.</span><button class="btn btn-primary" onClick="{{ addCauses }}">Add causes</button></div></sc-if>
+<sc-if value="{{ incHasCauses }}" hint-placeholder-val="{{ false }}"><table class="table" style="width:100%"><thead><tr><th>Cause</th><th>Type</th><th>Corrective action</th></tr></thead><tbody><tr><td>Attendant left nozzle unattended</td><td>Immediate</td><td><a href="#" onClick="{{ goActions }}">ACT-0311</a> Refresher on attended fuelling</td></tr><tr><td>No visual cue for drivers</td><td>Underlying</td><td><a href="#" onClick="{{ goActions }}">ACT-0312</a> External: Shell, signage</td></tr></tbody></table></sc-if>
+<div style="display:flex;gap:10px;border-top:1px solid var(--color-divider);padding-top:14px"><button class="btn btn-secondary" onClick="{{ noop }}">Add evidence</button><button class="btn btn-primary" disabled="{{ true }}">Close investigation</button><span style="font-size:12px;color:var(--color-neutral-600);align-self:center">Closing needs the actions verified and an effectiveness review date</span></div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ sPpe }}" hint-placeholder-val="{{ false }}">
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:22px">
+<div style="background:#fff;border:1px solid var(--color-divider);border-radius:4px;padding:22px 26px;display:flex;flex-direction:column;gap:14px;overflow-x:auto">
+<div style="display:flex;align-items:baseline;gap:10px"><span style="font:600 11px ui-monospace,monospace;color:var(--color-neutral-600)">PPE-2026-031</span><h2 style="margin:0;font:500 24px var(--font-heading);flex:1">Field team replenishment</h2><span class="tag {{ ppeTag }}">{{ ppeState }}</span></div>
+<div style="font-size:13px;color:var(--color-neutral-700)">Requested by Kwame Asante, for 4 technicians · 22 Sep 2026</div>
+<div style="display:flex;gap:6px;align-items:center;font-size:12px;flex-wrap:wrap"><span class="tag tag-accent">Requested</span>→<span class="tag tag-accent">HSE reviewed</span>→<span class="tag tag-accent">Finance approval recorded</span>→<span class="tag tag-accent">Purchased</span>→<span class="tag tag-accent">Received</span>→<span class="tag {{ ppeTag }}">Issued</span></div>
+<table class="table" style="width:100%"><thead><tr><th>Item · size</th><th>Req.</th><th>Approved</th><th>Received</th><th>Issued</th></tr></thead>
+<tbody><tr><td>Cut-resistant gloves · L</td><td>8</td><td>8</td><td>8</td><td>{{ ppeIssuedGloves }}</td></tr><tr><td>Coveralls FR · XL</td><td>4</td><td>2 <i style="font-size:11px;color:var(--color-neutral-600)">(partial)</i></td><td>2</td><td>{{ ppeIssuedCov }}</td></tr><tr><td>Safety boots · 43</td><td>2</td><td>0 <i style="font-size:11px;color:var(--color-neutral-600)">(declined, stock on hand)</i></td><td>—</td><td>—</td></tr></tbody></table>
+<sc-if value="{{ ppeNotIssued }}" hint-placeholder-val="{{ true }}"><div style="display:flex;gap:10px"><button class="btn btn-primary" onClick="{{ issuePpe }}">Record issue to recipients</button><button class="btn btn-ghost" onClick="{{ noop }}">Issue part only</button></div></sc-if>
+<sc-if value="{{ ppeIssued }}" hint-placeholder-val="{{ false }}"><div style="font-size:13px;padding:10px 12px;border:1px solid var(--color-divider);border-radius:4px">Issued 03 Oct 2026. Acknowledgement: 3 of 4 recipients confirmed in app, 1 pending.</div></sc-if>
+<div style="font-size:12px;color:var(--color-neutral-600)">Finance approved outside the app; HSE recorded it on 25 Sep 2026 with evidence <a href="#" onClick="{{ noop }}">finance-memo.pdf</a>. Amount GHS 3,840.00.</div>
+</div>
+<div style="background:#fff;border:1px solid var(--color-divider);border-radius:4px;padding:22px 22px;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;align-items:center"><h2 style="margin:0;font:500 22px var(--font-heading);flex:1">Stock</h2><button class="btn btn-ghost" onClick="{{ noop }}">Adjust…</button></div>
+<table class="table" style="width:100%"><thead><tr><th>Item · variant</th><th style="text-align:right">On hand</th></tr></thead>
+<tbody><tr><td>Gloves cut-resistant · L</td><td style="text-align:right;font-feature-settings:'tnum'">{{ stockGloves }}</td></tr><tr><td>Coveralls FR · XL</td><td style="text-align:right;font-feature-settings:'tnum'">{{ stockCov }}</td></tr><tr><td>Safety boots · 43</td><td style="text-align:right">3</td></tr><tr><td>Ear defenders · std</td><td style="text-align:right;color:var(--color-accent-800)">0 · reorder</td></tr></tbody></table>
+<div class="card-kicker" style="margin:4px 0 0">Recent movements</div>
+<div style="font-size:12px;line-height:1.7;color:var(--color-neutral-700)">30 Sep · Received +8 gloves, +2 coveralls (PPE-031)<br>18 Sep · Adjustment −1 boots: damaged in store</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ sPlanning }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;gap:4px;border-bottom:1px solid var(--color-divider)"><sc-for list="{{ planTabs }}" as="t" hint-placeholder-count="4"><button onClick="{{ t.onClick }}" style="border:none;background:none;padding:10px 14px;font-size:14px;color:var(--color-text);border-bottom:2px solid {{ t.line }};font-weight:{{ t.fw }}">{{ t.label }}</button></sc-for><span style="flex:1"></span><span class="tag tag-outline" style="align-self:center">Cycle 2026 · reviewed 14 Jan 2026</span></div>
+<sc-if value="{{ pSwot }}" hint-placeholder-val="{{ true }}">
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+<div class="card"><div class="card-kicker">Strengths · internal</div><div style="font-size:13px;line-height:1.7">Experienced technician team<br>Established client relationships</div></div>
+<div class="card"><div class="card-kicker">Weaknesses · internal</div><div style="font-size:13px;line-height:1.7">HSE records spread across WhatsApp and Excel <a href="#" onClick="{{ goPlanRisks }}">→ R-03</a><br>PPE procurement delays <a href="#" onClick="{{ goPlanRisks }}">→ R-05</a></div></div>
+<div class="card"><div class="card-kicker">Opportunities · external</div><div style="font-size:13px;line-height:1.7">Clients requiring contractor HSE evidence <a href="#" onClick="{{ goPlanRisks }}">→ O-02</a></div></div>
+<div class="card"><div class="card-kicker">Threats · external</div><div style="font-size:13px;line-height:1.7">Ageing station infrastructure<br>Regulatory changes (NPA, EPA)</div></div>
+</div>
+<div class="card"><div class="card-kicker">Interested parties</div><table class="table" style="width:100%"><thead><tr><th>Party</th><th>Needs and expectations</th><th>Priority</th><th>Review</th></tr></thead><tbody><tr><td>Client station operators</td><td>Safe work, permit compliance, incident reporting</td><td>High</td><td><span class="tag tag-accent">Reviewed</span></td></tr><tr><td>Employees</td><td>Safe workplace, PPE, training</td><td>High</td><td><span class="tag tag-accent">Reviewed</span></td></tr><tr><td>Ghana Gas</td><td>Imported from old template</td><td>—</td><td><span class="tag tag-outline">⚠ Needs review</span></td></tr></tbody></table></div>
+</sc-if>
+<sc-if value="{{ pRisks }}" hint-placeholder-val="{{ false }}">
+<div style="background:#fff;border:1px solid var(--color-divider);border-radius:4px;padding:18px 22px"><table class="table" style="width:100%"><thead><tr><th>Ref</th><th>Risk or opportunity</th><th>Source</th><th>Rating</th><th>Response</th></tr></thead>
+<tbody><tr><td>R-03</td><td>Lost or unverifiable HSE evidence</td><td>SWOT weakness</td><td>High</td><td>Objective OBJ-04 · this app</td></tr><tr><td>R-05</td><td>Delayed PPE procurement</td><td>SWOT weakness</td><td>Moderate</td><td><a href="#" onClick="{{ goActions }}">ACT-0290</a> Buffer stock</td></tr><tr><td>O-02</td><td>Win contracts by showing HSE performance</td><td>Interested party</td><td>—</td><td>Objective OBJ-02</td></tr></tbody></table>
+<p style="margin:10px 0 0;font-size:12px;color:var(--color-neutral-600)">Management-system risks are kept separate from HIRA hazards; link them where they relate.</p></div>
+</sc-if>
+<sc-if value="{{ pObj }}" hint-placeholder-val="{{ false }}">
+<div style="background:#fff;border:1px solid var(--color-divider);border-radius:4px;padding:22px 26px;display:flex;flex-direction:column;gap:14px">
+<div style="display:flex;align-items:baseline;gap:10px"><span style="font:600 11px ui-monospace,monospace;color:var(--color-neutral-600)">OBJ-01</span><h2 style="margin:0;font:500 24px var(--font-heading);flex:1">Raise PI participation to 90% of target</h2><span class="tag tag-outline">Safety</span></div>
+<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;font-size:13px"><div><div class="card-kicker">Baseline</div>64% (2025)</div><div><div class="card-kicker">Target</div>90% by Dec 2026</div><div><div class="card-kicker">Measured</div>Monthly, from PIs</div><div><div class="card-kicker">Owner · budget</div>HSE Manager · GHS 2,000</div></div>
+<table class="table" style="width:100%"><thead><tr><th></th><th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th></tr></thead><tbody><tr><td>Achievement</td><td>71%</td><td>78%</td><td>82%</td><td>—</td></tr><tr><td>Effectiveness score (0–3)</td><td>1 · Partly</td><td>2 · Mostly</td><td>2 · Mostly</td><td>—</td></tr></tbody></table>
+<div style="font-size:12px;color:var(--color-neutral-600)">Achievement measures progress against the target. Effectiveness is HSE's judgement of whether the programme is working. They are recorded separately.</div>
+<div class="card-kicker" style="margin:0">Programme actions</div>
+<div style="font-size:13px;line-height:1.7">Mobile PI reporting launch · <span class="tag tag-accent">Done</span><br>Monthly league recognition · <span class="tag tag-neutral">Ongoing</span></div>
+<div style="display:flex;gap:10px;border-top:1px solid var(--color-divider);padding-top:14px"><button class="btn btn-primary" onClick="{{ noop }}">Record Q4 evaluation</button><button class="btn btn-ghost" onClick="{{ noop }}">Annual review history (2025)</button></div>
+</div>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{ sLegal }}" hint-placeholder-val="{{ false }}">
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:22px">
+<div style="background:#fff;border:1px solid var(--color-divider);border-radius:4px;padding:18px 22px;overflow-x:auto">
+<div style="display:flex;gap:6px;margin-bottom:10px"><span class="tag tag-outline">All 42</span><span class="tag tag-accent">Evaluation due 5</span><span class="tag tag-neutral">Unverified import 11</span></div>
+<table class="table" style="width:100%"><thead><tr><th>Instrument · obligation</th><th>Last evaluation</th><th>Status</th></tr></thead>
+<tbody><tr style="background:var(--color-accent-100)"><td>Labour Act 651 · s.118: provide PPE</td><td>12 Mar 2026</td><td><span class="tag tag-accent">{{ legalStatus }}</span></td></tr><tr><td>EPA Act 490 · spill reporting</td><td>02 Feb 2026</td><td><span class="tag tag-neutral">Partly met</span></td></tr><tr><td>Fire Precautions LI 1724 · extinguishers</td><td>—</td><td><span class="tag tag-outline">Unverified import</span></td></tr><tr><td>NPA contractor licensing</td><td>18 Jan 2026</td><td><span class="tag tag-neutral">Met</span></td></tr></tbody></table>
+</div>
+<div style="background:#fff;border:1px solid var(--color-divider);border-radius:4px;padding:22px;display:flex;flex-direction:column;gap:10px;font-size:13px">
+<h2 style="margin:0;font:500 22px var(--font-heading)">Labour Act 2003 (Act 651), s.118</h2>
+<div><span style="color:var(--color-neutral-600)">Obligation:</span> provide and maintain suitable PPE at no cost to workers</div>
+<div><span style="color:var(--color-neutral-600)">Applicability:</span> applies to all field work. Rationale: technicians are exposed at client sites.</div>
+<div><span style="color:var(--color-neutral-600)">Owner · method · frequency:</span> HSE Manager · PPE issue records review · every 6 months</div>
+<div class="card-kicker" style="margin:6px 0 0">Evaluation history</div>
+<div style="line-height:1.7"><sc-if value="{{ legalEvaluated }}" hint-placeholder-val="{{ false }}"><div>03 Oct 2026 · <b style="font-weight:600">Met</b> · evidence: PPE-031 issue records</div></sc-if><div>12 Mar 2026 · Partly met · boots out of stock → ACT-0254</div><div>09 Sep 2025 · Met</div></div>
+<sc-if value="{{ legalDue }}" hint-placeholder-val="{{ true }}"><button class="btn btn-primary" style="align-self:flex-start" onClick="{{ evalLegal }}">Record evaluation with evidence</button></sc-if>
+<p style="margin:0;font-size:12px;color:var(--color-neutral-600)">Uploading the Act doesn't establish compliance. Only a dated evaluation with evidence does.</p>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ sAdmin }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;gap:4px;border-bottom:1px solid var(--color-divider)"><sc-for list="{{ adminTabs }}" as="t" hint-placeholder-count="5"><button onClick="{{ t.onClick }}" style="border:none;background:none;padding:10px 14px;font-size:14px;color:var(--color-text);border-bottom:2px solid {{ t.line }};font-weight:{{ t.fw }}">{{ t.label }}</button></sc-for></div>
+<sc-if value="{{ aStaff }}" hint-placeholder-val="{{ true }}">
+<div style="background:#fff;border:1px solid var(--color-divider);border-radius:4px;padding:18px 22px;display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;align-items:center"><span style="flex:1;font-size:13px;color:var(--color-neutral-600)">23 staff · job role is separate from app permissions</span><button class="btn btn-primary" onClick="{{ noop }}">Invite via WhatsApp</button></div>
+<table class="table" style="width:100%"><thead><tr><th>Name</th><th>Job role</th><th>Permissions</th><th>Invitation</th><th></th></tr></thead>
+<tbody><tr><td>Kwame Asante</td><td>Technician</td><td>Staff</td><td><span class="tag tag-accent">Active</span></td><td></td></tr>
+<tr><td>Kofi Darko</td><td>Management</td><td>Observer + investigations</td><td><span class="tag tag-accent">Active</span></td><td></td></tr>
+<tr><td>Abena Sarpong</td><td>Admin</td><td>Staff</td><td><span class="tag tag-outline">{{ inviteStatus }}</span></td><td><sc-if value="{{ inviteFailed }}" hint-placeholder-val="{{ true }}"><a href="#" onClick="{{ resendInvite }}">Resend</a></sc-if></td></tr>
+<tr><td>Kojo Mensah</td><td>Technician</td><td>Staff</td><td><span class="tag tag-neutral">Expired 28 Sep</span></td><td><a href="#" onClick="{{ noop }}">Reissue</a></td></tr>
+<tr><td>Esi Quaye</td><td>Technician</td><td>—</td><td><span class="tag tag-neutral">Revoked</span></td><td></td></tr></tbody></table>
+</div>
+</sc-if>
+<sc-if value="{{ aTargets }}" hint-placeholder-val="{{ false }}">
+<div style="background:#fff;border:1px solid var(--color-divider);border-radius:4px;padding:18px 22px;display:flex;flex-direction:column;gap:12px">
+<table class="table" style="width:100%"><thead><tr><th>Job role</th><th>Accepted PIs / month</th><th>Effective from</th><th>Effective to</th></tr></thead><tbody><tr><td>Technician</td><td>2</td><td>01 Jan 2026</td><td>—</td></tr><tr><td>Management / Admin</td><td>1</td><td>01 Jan 2026</td><td>—</td></tr><tr style="color:var(--color-neutral-600)"><td>All roles</td><td>1</td><td>01 Jan 2025</td><td>31 Dec 2025</td></tr></tbody></table>
+<div style="font-size:12px;color:var(--color-neutral-600)">Target changes are effective-dated so past months keep the target that applied. League ranks by achievement %; ties share a rank, then sort alphabetically. Staff joining mid-month get a prorated target (proposed default).</div>
+<button class="btn btn-secondary" style="align-self:flex-start" onClick="{{ noop }}">Schedule target change</button>
+</div>
+</sc-if>
+<sc-if value="{{ aSites }}" hint-placeholder-val="{{ false }}">
+<div style="background:#fff;border:1px solid var(--color-divider);border-radius:4px;padding:18px 22px"><table class="table" style="width:100%"><thead><tr><th>Client</th><th>Sites</th><th>Assets</th><th>Contact</th></tr></thead><tbody><tr><td>Shell Ghana</td><td>14</td><td>96 dispensers · 41 tanks</td><td>Regional HSE</td></tr><tr><td>TotalEnergies</td><td>9</td><td>58 dispensers · 27 tanks</td><td>Ops lead</td></tr><tr><td>Goil</td><td>11</td><td>64 dispensers · 33 tanks</td><td>Area manager</td></tr></tbody></table></div>
+</sc-if>
+<sc-if value="{{ aConfig }}" hint-placeholder-val="{{ false }}">
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+<div class="card"><div class="card-kicker">Risk matrix versions</div><div style="font-size:13px;line-height:1.7">v1 · from HIRA-GPS workbook · <span class="tag tag-outline">Pending GPS review</span></div></div>
+<div class="card"><div class="card-kicker">Required courses by role</div><div style="font-size:13px;line-height:1.7">Technician: 4 courses · 1 with competence assessment<br>Admin: 1 course</div></div>
+<div class="card"><div class="card-kicker">Document numbering and retention</div><div style="font-size:13px;line-height:1.7">GPS-{TYPE}-{NNN} · 5 years after supersession<br><span class="tag tag-outline">From draft procedure; needs review</span></div></div>
+<div class="card"><div class="card-kicker">Metric definitions</div><div style="font-size:13px;line-height:1.7">PI credit: submission month<br>Issue trends: occurrence date</div></div>
+</div>
+</sc-if>
+<sc-if value="{{ aNotif }}" hint-placeholder-val="{{ false }}">
+<div style="background:#fff;border:1px solid var(--color-divider);border-radius:4px;padding:18px 22px"><table class="table" style="width:100%"><thead><tr><th>Sent</th><th>To</th><th>Message</th><th>Delivery</th><th>Opened in app</th></tr></thead><tbody><tr><td>03 Oct 09:12</td><td>Kwame Asante</td><td>Action due Fri</td><td>Delivered</td><td>Yes</td></tr><tr><td>02 Oct 16:40</td><td>Abena Sarpong</td><td>Invitation</td><td style="color:var(--color-accent-800)">Failed: not on WhatsApp</td><td>—</td></tr><tr><td>02 Oct 08:00</td><td>Yaw Boateng</td><td>Training expiring</td><td>Delivered</td><td>Not yet</td></tr></tbody></table>
+<p style="margin:10px 0 0;font-size:12px;color:var(--color-neutral-600)">WhatsApp delivery is tracked separately from whether someone opened or acted on the record. Messages carry links only, no record details. (Mock: no live WhatsApp integration.)</p></div>
+</sc-if>
+</sc-if>
+
+</div>
+</main>
+</div>
+</sc-if>
+
+<sc-if value="{{ isMobile }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;justify-content:center;padding:32px 16px;background:linear-gradient(180deg,var(--color-bg),oklch(0.93 0.03 235))">
+<div style="width:375px;height:780px;background:#fff;border:1px solid var(--color-accent-300);border-radius:36px;box-shadow:var(--shadow-lg);overflow:hidden;display:flex;flex-direction:column">
+<div style="display:flex;justify-content:space-between;padding:14px 26px 6px;font-size:12px;font-feature-settings:'tnum'"><span>09:41</span><span>{{ netLabel }}</span></div>
+<div style="flex:1;overflow:auto;padding:8px 20px 20px;display:flex;flex-direction:column;gap:14px">
+
+<sc-if value="{{ mHome }}" hint-placeholder-val="{{ true }}">
+<div style="display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:12px;color:var(--color-neutral-600)">Good morning</div><div style="font:500 24px var(--font-heading)">Kwame Asante</div></div><span class="tag tag-accent">2 new</span></div>
+<button onClick="{{ startReport }}" style="height:96px;border:none;border-radius:8px;background:linear-gradient(135deg,oklch(0.93 0.045 215),oklch(0.78 0.1 245));color:var(--color-accent-900);font:500 26px var(--font-heading);display:flex;align-items:center;justify-content:center;gap:10px;box-shadow:var(--shadow-sm)">＋ Report PI</button>
+<button class="btn btn-secondary" style="height:48px;font-size:15px" onClick="{{ noop }}">Request PPE</button>
+<div class="card" style="display:flex;gap:14px;align-items:center"><div style="width:52px;height:52px;border-radius:50%;background:conic-gradient(var(--color-accent) 0 50%,var(--color-accent-200) 50% 100%);display:flex;align-items:center;justify-content:center"><div style="width:38px;height:38px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-feature-settings:'tnum'">1/2</div></div><div style="font-size:13px;line-height:1.45"><b>1 of 2 accepted</b> in Sep 2026<br><span style="color:var(--color-neutral-600)">1 pending review · YTD 17 of 18</span></div></div>
+<div style="display:flex;flex-direction:column;font-size:14px">
+<button onClick="{{ goMyPis }}" style="display:flex;justify-content:space-between;padding:13px 0;border:none;border-bottom:1px solid var(--color-divider);background:none;font-size:14px;color:var(--color-text)"><span>My PIs</span><span style="color:var(--color-accent-700)">View →</span></button>
+<div style="display:flex;justify-content:space-between;padding:13px 0;border-bottom:1px solid var(--color-divider)"><span>My actions</span><b style="font-weight:600">2 · 1 due Fri</b></div>
+<div style="display:flex;justify-content:space-between;padding:13px 0;border-bottom:1px solid var(--color-divider)"><span>Training</span><span style="color:var(--color-accent-800)">✕ Confined space expired</span></div>
+<div style="display:flex;justify-content:space-between;padding:13px 0;border-bottom:1px solid var(--color-divider)"><span>PI league</span><b style="font-weight:600">4th of 23 · 100%</b></div>
+</div>
+</sc-if>
+
+<sc-if value="{{ mReport }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;justify-content:space-between;font-size:13px"><button onClick="{{ goHome }}" style="border:none;background:none;padding:0;color:var(--color-accent-700);font-size:13px">✕ Close</button><span>Step {{ mStep }} of 4</span></div>
+<div style="display:flex;gap:4px"><sc-for list="{{ stepBars }}" as="b" hint-placeholder-count="4"><div style="flex:1;height:4px;border-radius:2px;background:{{ b.bg }}"></div></sc-for></div>
+<h2 style="margin:0;font:500 26px var(--font-heading)">{{ stepTitle }}</h2>
+<sc-if value="{{ st1 }}" hint-placeholder-val="{{ true }}">
+<div class="field"><label>Occurred</label><input class="input" value="03 Oct 2026, 09:10"></div>
+<div class="field"><label>Site / client</label><select class="input"><option>Shell Tema Community 1</option><option>Total Spintex</option><option>Goil Kasoa</option></select></div>
+<div class="field"><label>Specific location or asset</label><input class="input" placeholder="e.g. Dispenser 3, tank 2 manhole"></div>
+</sc-if>
+<sc-if value="{{ st2 }}" hint-placeholder-val="{{ false }}">
+<div class="card-kicker" style="margin:0">Observation type</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><sc-for list="{{ types }}" as="t" hint-placeholder-count="4"><button onClick="{{ t.onClick }}" style="min-height:48px;border-radius:6px;border:{{ t.border }};background:{{ t.bg }};font-size:13px;color:var(--color-text)">{{ t.label }}</button></sc-for></div>
+<div class="card-kicker" style="margin:4px 0 0">Impact (choose any)</div>
+<div style="display:flex;flex-wrap:wrap;gap:6px"><sc-for list="{{ impacts }}" as="i" hint-placeholder-count="5"><button onClick="{{ i.onClick }}" style="min-height:36px;padding:0 12px;border-radius:99px;border:1px solid {{ i.border }};background:{{ i.bg }};font-size:13px;color:var(--color-text)">{{ i.label }}</button></sc-for></div>
+<div class="field"><label>Short title</label><input class="input" value="{{ mTitle }}" onChange="{{ setTitle }}" placeholder="e.g. Leaking nozzle on pump 3"></div>
+<div class="field"><label>Description</label><textarea class="input" style="min-height:70px"></textarea></div>
+</sc-if>
+<sc-if value="{{ st3 }}" hint-placeholder-val="{{ false }}">
+<div class="field"><label>Immediate action taken</label><textarea class="input" style="min-height:70px" placeholder="e.g. Isolated pump, placed cones"></textarea></div>
+<div class="card-kicker" style="margin:0">Photos</div>
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+<div class="plate" style="aspect-ratio:1;background:var(--color-neutral-200)"></div>
+<div style="aspect-ratio:1;border:1px solid var(--color-accent-500);border-radius:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;color:var(--color-accent-800);gap:4px;background:var(--color-accent-100)">Upload failed<u>Retry</u></div>
+<div style="aspect-ratio:1;border:1.5px dashed var(--color-neutral-400);border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--color-neutral-500)">＋</div>
+</div>
+</sc-if>
+<sc-if value="{{ st4 }}" hint-placeholder-val="{{ false }}">
+<div style="font-size:14px;line-height:1.7"><div><span style="color:var(--color-neutral-600)">Where:</span> Shell Tema, dispenser 3</div><div><span style="color:var(--color-neutral-600)">Type:</span> {{ mType }}</div><div><span style="color:var(--color-neutral-600)">Impact:</span> {{ impactText }}</div><div><span style="color:var(--color-neutral-600)">Title:</span> {{ titleShown }}</div><div><span style="color:var(--color-neutral-600)">Photos:</span> 1 ready, 1 failed (retry is automatic)</div></div>
+<p style="margin:0;font-size:12px;color:var(--color-neutral-600)">Reporter and submission time are recorded automatically.</p>
+</sc-if>
+<div style="font-size:11px;color:var(--color-neutral-600)">Draft saved on this phone</div>
+<div style="display:flex;gap:10px;margin-top:auto"><button class="btn btn-secondary" style="flex:1;height:48px" onClick="{{ stepBack }}">Back</button><button class="btn btn-primary" style="flex:2;height:48px" onClick="{{ stepNext }}">{{ nextLabel }}</button></div>
+</sc-if>
+
+<sc-if value="{{ mPis }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;font:500 26px var(--font-heading)">My PIs</h2><button onClick="{{ goHome }}" style="border:none;background:none;color:var(--color-accent-700);font-size:13px">Home</button></div>
+<sc-if value="{{ offline }}" hint-placeholder-val="{{ false }}"><div style="padding:10px 12px;border:1px dashed var(--color-accent-500);border-radius:4px;background:var(--color-accent-100);font-size:12px">Offline. 1 report is saved on this phone and will send when you're connected.</div></sc-if>
+<sc-for list="{{ myPis }}" as="m" hint-placeholder-count="5">
+<div style="padding:12px 14px;border:1px solid var(--color-divider);border-radius:6px;font-size:13px;animation:gpsIn .3s ease"><div style="font-weight:600">{{ m.title }}</div><div style="display:flex;justify-content:space-between;margin-top:6px;font-size:12px"><span class="tag {{ m.tag }}">{{ m.status }}</span><span style="color:var(--color-neutral-600)">{{ m.meta }}</span></div></div>
+</sc-for>
+<p style="margin:0;font-size:11px;color:var(--color-neutral-600)">A report shows “Submitted” only after the server confirms it.</p>
+</sc-if>
+
+</div>
+<div style="display:flex;justify-content:space-around;border-top:1px solid var(--color-divider);padding:10px 0 22px;font-size:11px">
+<sc-for list="{{ tabs }}" as="t" hint-placeholder-count="5"><button onClick="{{ t.onClick }}" style="border:none;background:none;min-width:56px;min-height:44px;font-size:11px;color:{{ t.color }};font-weight:{{ t.fw }}">{{ t.label }}</button></sc-for>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}">
+<div style="position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:10px 18px;background:var(--color-accent-900);color:#fff;border-radius:4px;font-size:13px;box-shadow:var(--shadow-md);z-index:30">{{ toast }}</div>
+</sc-if>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+  state = {
+    mode: 'desktop', screen: 'overview', piSel: 0,
+    piStatus: ['Pending review', 'Pending review', 'Pending review', 'Pending review'],
+    linked: false, rejectOpen: false, act1: 'open', rev3: 'approval',
+    toolbox: '', toolboxSaved: '', approved: false, resFilled: false, hiraFinal: false,
+    mScreen: 'home', mStep: 1, mType: 'Unsafe condition', mImpacts: ['Safety', 'Assets'], mTitle: '',
+    newPi: null, toast: null
+  };
+  pis = [
+    { id: 'PI-2026-0418', title: 'Leaking nozzle on pump 3', who: 'Kwame Asante', site: 'Shell Tema', loc: 'dispenser 3', age: '2 d', type: 'Unsafe condition', occurred: '28 Sep 2026, 09:10', submitted: '28 Sep 2026, 14:32', desc: 'Fuel dripping from nozzle when holstered, small pool forming on the forecourt.', imm: 'Pump isolated, cones placed, station manager informed.', dup: true },
+    { id: 'PI-2026-0421', title: 'Oil drum without bund', who: 'Efua Mensah', site: 'Total Spintex', loc: 'store yard', age: '1 d', type: 'Unsafe condition', occurred: '30 Sep 2026, 11:00', submitted: '30 Sep 2026, 11:20', desc: 'Used oil drum standing on bare soil next to drain.', imm: 'Drum moved onto drip tray.' },
+    { id: 'PI-2026-0422', title: 'Rusted manhole cover', who: 'Yaw Boateng', site: 'Goil Kasoa', loc: 'tank 2', age: '1 d', type: 'Unsafe condition', occurred: '30 Sep 2026, 15:40', submitted: '01 Oct 2026, 08:05', desc: 'Sharp corroded edge on tank-top manhole lid.', imm: 'Area taped off.' },
+    { id: 'PI-2026-0425', title: 'Technician on ladder without spotter', who: 'Ama Owusu', site: 'Shell Tema', loc: 'canopy', age: '4 h', type: 'Unsafe act', occurred: '03 Oct 2026, 07:50', submitted: '03 Oct 2026, 08:15', desc: 'Canopy light replacement with no one footing the ladder.', imm: 'Work stopped until spotter arrived.' }
+  ];
+  flash(t) { this.setState({ toast: t }); clearTimeout(this._t); this._t = setTimeout(() => this.setState({ toast: null }), 2600); }
+  componentWillUnmount() { clearTimeout(this._t); clearTimeout(this._s); }
+  go = (screen) => (e) => { e && e.preventDefault && e.preventDefault(); this.setState({ screen, rejectOpen: false }); };
+  renderVals() {
+    const s = this.state, A = 'var(--color-accent-800)';
+    const titles = { overview: 'Overview', pis: 'Potential incidents', incidents: 'Incidents', actions: 'Actions', planning: 'Planning', hira: 'HIRA', legal: 'Legal & other requirements', training: 'Training & activities', ppe: 'PPE', docs: 'Documents', reports: 'Monthly reports', admin: 'Administration' };
+    const toReview = s.piStatus.filter(x => x === 'Pending review').length;
+    const badges = { pis: String(toReview), actions: '3', docs: '4' };
+    const nav = Object.keys(titles).map(k => ({ label: titles[k], badge: badges[k] || '', onClick: this.go(k), bg: s.screen === k ? 'rgba(255,255,255,.75)' : 'transparent', fw: s.screen === k ? 600 : 400 }));
+    const attention = [
+      { n: toReview, label: 'PIs awaiting review', sub: 'Oldest submitted 3 days ago', cta: 'Review queue', go: 'pis', edge: 'var(--color-accent)' },
+      { n: s.act1 === 'open' ? 3 : 2, label: 'Actions with completion evidence to verify', sub: 'Includes ISS-0142 nozzle replacement', cta: 'Verify', go: 'actions', edge: 'var(--color-accent-400)' },
+      { n: 2, label: 'Effectiveness reviews due this week', sub: 'Refresher training, drill follow-up', cta: 'Open', go: 'actions', edge: 'var(--color-accent-400)' },
+      { n: 1, label: 'PPE request awaiting finance evidence', sub: 'Gloves and coveralls, 6 lines', cta: 'Open', go: 'ppe', edge: 'var(--color-accent-300)' },
+      { n: 4, label: 'Documents due for review within 30 days', sub: 'GPS-HSP-750 Rev 3 ready to release', cta: 'Register', go: 'docs', edge: 'var(--color-accent-300)' }
+    ].map(a => ({ ...a, onClick: this.go(a.go) }));
+    const tb = s.toolboxSaved;
+    const glance = [
+      ['Accepted PIs / target', `${31 + (4 - toReview)} / 38`, 'pis'], ['Unique issues', '19', 'pis'], ['Overdue actions', '2', 'actions'],
+      ['Training gaps', '4', 'training'], ['Recordable incidents', '0', 'incidents'], ['Toolbox talks', tb ? tb : '⚠ Not entered', 'reports'], ['Permits issued', 'Not applicable', 'reports']
+    ].map(([label, value, g]) => ({ label, value, onClick: this.go(g), color: value.startsWith('⚠') ? A : 'var(--color-text)' }));
+    const pi = { ...this.pis[s.piSel], status: s.piStatus[s.piSel] };
+    const piList = this.pis.map((p, i) => ({ ...p, status: s.piStatus[i], onClick: () => this.setState({ piSel: i, rejectOpen: false }), border: i === s.piSel ? 'var(--color-accent)' : 'var(--color-divider)', bg: i === s.piSel ? 'var(--color-accent-100)' : '#fff' }));
+    const L = { t: 'Low', bg: '#fff', fg: 'var(--color-text)' }, M = { t: 'Mod', bg: 'var(--color-accent-200)', fg: 'var(--color-accent-900)' }, H = { t: 'High', bg: 'var(--color-accent-500)', fg: '#fff' };
+    const matrix = [['L5', [M, M, H, H, H]], ['L4', [L, M, M, H, H]], ['L3', [L, L, M, M, H]], ['L2', [L, L, L, M, M]], ['L1', [L, L, L, L, M]]].map(([l, cells]) => ({ l, cells }));
+    const tabsDef = [['Home', 'home'], ['Report', 'report'], ['Actions', null], ['Docs', null], ['More', 'mypis']];
+    const tabs = tabsDef.map(([label, k]) => ({ label, color: s.mScreen === k ? 'var(--color-accent-700)' : 'var(--color-neutral-600)', fw: s.mScreen === k ? 600 : 400, onClick: () => k === 'report' ? this.setState({ mScreen: 'report', mStep: 1 }) : k ? this.setState({ mScreen: k }) : this.flash('Not in this prototype yet') }));
+    const typesList = ['Unsafe act', 'Unsafe condition', 'Near miss', 'Quality'];
+    const impList = ['Safety', 'Environment', 'Quality', 'Assets', 'Reputation'];
+    const stepTitles = ['When and where?', 'What did you see?', 'What did you do?', 'Check and send'];
+    const myBase = [
+      { title: 'Rusted manhole cover', status: 'Photo 2 failed · retry', tag: 'tag-outline', meta: '01 Oct 2026' },
+      { title: 'Leaking nozzle on pump 3', status: 'Submitted · pending review', tag: 'tag-neutral', meta: '28 Sep 2026' },
+      { title: 'No barricade at tank top', status: 'Info requested', tag: 'tag-outline', meta: '24 Sep 2026' },
+      { title: 'Missing fire extinguisher', status: 'Accepted · credit Sep 2026', tag: 'tag-accent', meta: '12 Sep 2026' }
+    ];
+    const myPis = s.newPi ? [s.newPi, ...myBase] : myBase;
+    return {
+      isDesktop: s.mode === 'desktop', isMobile: s.mode === 'mobile',
+      deskBg: s.mode === 'desktop' ? 'oklch(0.5 0.13 252)' : 'transparent', mobBg: s.mode === 'mobile' ? 'oklch(0.5 0.13 252)' : 'transparent',
+      toDesktop: () => this.setState({ mode: 'desktop' }), toMobile: () => this.setState({ mode: 'mobile' }),
+      nav, title: titles[s.screen], noop: (e) => { e && e.preventDefault && e.preventDefault(); this.flash('Not wired in this prototype'); },
+      sOverview: s.screen === 'overview', sPis: s.screen === 'pis', sActions: s.screen === 'actions', sDocs: s.screen === 'docs', sReports: s.screen === 'reports', sHira: s.screen === 'hira', sTraining: s.screen === 'training',
+      sIncidents: s.screen === 'incidents', sPpe: s.screen === 'ppe', sPlanning: s.screen === 'planning', sLegal: s.screen === 'legal', sAdmin: s.screen === 'admin',
+      incNoCauses: !s.incCauses, incHasCauses: !!s.incCauses, incCauseTag: s.incCauses ? 'tag-accent' : 'tag-outline',
+      addCauses: () => { this.setState({ incCauses: true }); this.flash('2 causes added, linked to corrective actions'); },
+      ppeIssued: !!s.ppeIssued, ppeNotIssued: !s.ppeIssued, ppeState: s.ppeIssued ? 'Issued' : 'Received · ready to issue', ppeTag: s.ppeIssued ? 'tag-accent' : 'tag-outline',
+      ppeIssuedGloves: s.ppeIssued ? '8' : '0', ppeIssuedCov: s.ppeIssued ? '2' : '0', stockGloves: s.ppeIssued ? '4' : '12', stockCov: s.ppeIssued ? '1' : '3',
+      issuePpe: () => { this.setState({ ppeIssued: true }); this.flash('Issued. Stock updated, acknowledgements requested'); },
+      planTabs: [['swot', 'Context & interested parties'], ['risks', 'Risks & opportunities'], ['obj', 'Objectives']].map(([k, label]) => ({ label, onClick: () => this.setState({ planTab: k }), line: (s.planTab || 'swot') === k ? 'var(--color-accent)' : 'transparent', fw: (s.planTab || 'swot') === k ? 600 : 400 })),
+      pSwot: (s.planTab || 'swot') === 'swot', pRisks: s.planTab === 'risks', pObj: s.planTab === 'obj',
+      goPlanRisks: (e) => { e.preventDefault(); this.setState({ planTab: 'risks' }); },
+      legalEvaluated: !!s.legalEval, legalDue: !s.legalEval, legalStatus: s.legalEval ? 'Met · 03 Oct 2026' : 'Evaluation due',
+      evalLegal: () => { this.setState({ legalEval: true }); this.flash('Evaluation recorded. Next due Apr 2027'); },
+      adminTabs: [['staff', 'Staff & invitations'], ['targets', 'PI targets'], ['sites', 'Clients & sites'], ['config', 'Configuration'], ['notif', 'Notification history']].map(([k, label]) => ({ label, onClick: () => this.setState({ adminTab: k }), line: (s.adminTab || 'staff') === k ? 'var(--color-accent)' : 'transparent', fw: (s.adminTab || 'staff') === k ? 600 : 400 })),
+      aStaff: (s.adminTab || 'staff') === 'staff', aTargets: s.adminTab === 'targets', aSites: s.adminTab === 'sites', aConfig: s.adminTab === 'config', aNotif: s.adminTab === 'notif',
+      inviteFailed: !s.resent, inviteStatus: s.resent ? 'Sent · awaiting acceptance' : 'Delivery failed',
+      resendInvite: (e) => { e.preventDefault(); this.setState({ resent: true }); this.flash('Invitation resent'); },
+      attention, attnTotal: attention.reduce((t, a) => t + a.n, 0), glance,
+      goReports: this.go('reports'), goActions: this.go('actions'), goPis: this.go('pis'),
+      toReview, piList, pi, showDup: !!pi.dup && !s.linked, isLinked: !!pi.dup && s.linked, rejectOpen: s.rejectOpen,
+      piPending: pi.status === 'Pending review', piDone: pi.status !== 'Pending review',
+      linkDup: () => { this.setState({ linked: true }); this.flash('Linked to ISS-0142'); },
+      toggleReject: () => this.setState({ rejectOpen: !s.rejectOpen }),
+      acceptPi: () => { const ps = [...s.piStatus]; ps[s.piSel] = 'Accepted · credit Sep 2026'; this.setState({ piStatus: ps, rejectOpen: false }); this.flash(`${pi.id} accepted. ${pi.who} credited.`); },
+      act1Open: s.act1 === 'open', act1Label: s.act1 === 'open' ? 'Evidence submitted' : 'Verified complete', verTag: s.act1 === 'open' ? 'tag-outline' : 'tag-accent',
+      verifyAct: () => { this.setState({ act1: 'verified' }); this.flash('Verified. Effectiveness review scheduled for 01 Nov 2026'); },
+      rev3Label: s.rev3 === 'approval' ? 'Approval recorded' : 'Scheduled for 01 Nov 2026', schedTag: s.rev3 === 'approval' ? 'tag-outline' : 'tag-accent', rev3NotReleased: s.rev3 === 'approval',
+      releaseDoc: () => { this.setState({ rev3: 'scheduled' }); this.flash('Rev 3 scheduled. Rev 2 will be superseded on 01 Nov 2026'); },
+      tbMissing: !tb, toolbox: s.toolbox, setToolbox: (e) => this.setState({ toolbox: e.target.value }),
+      saveToolbox: () => { if (!s.toolbox) return this.flash('Enter a count first'); this.setState({ toolboxSaved: s.toolbox }); this.flash('Saved to monthly inputs, with history'); },
+      tbCheck: tb ? '☑' : '☐', tbColor: tb ? 'var(--color-text)' : A, tbVal: tb || 'Missing',
+      repState: s.approved ? 'approved' : 'draft', repNotApproved: !s.approved, repApproved: s.approved,
+      approveReport: () => { this.setState({ approved: true }); this.flash('Report approved. PDF snapshot locked (Rev 1)'); },
+      resMissing: !s.resFilled, resVal: s.resFilled ? '2×2 = 4' : 'Missing', resClass: s.resFilled ? 'Low' : '—', resColor: s.resFilled ? 'var(--color-text)' : A,
+      fillRes: () => this.setState({ resFilled: true }),
+      hiraState: s.hiraFinal ? 'Final · v3' : s.resFilled ? 'Draft · ready to finalise' : 'Draft · incomplete', hiraTag: s.hiraFinal ? 'tag-accent' : 'tag-outline',
+      finaliseHira: () => { this.setState({ hiraFinal: true }); this.flash('Assessment finalised'); },
+      matrix,
+      netLabel: s.newPi && s.newPi.status.startsWith('Waiting') ? 'Offline' : '4G',
+      mHome: s.mScreen === 'home', mReport: s.mScreen === 'report', mPis: s.mScreen === 'mypis',
+      startReport: () => this.setState({ mScreen: 'report', mStep: 1 }), goHome: () => this.setState({ mScreen: 'home' }), goMyPis: () => this.setState({ mScreen: 'mypis' }),
+      mStep: s.mStep, stepTitle: stepTitles[s.mStep - 1], st1: s.mStep === 1, st2: s.mStep === 2, st3: s.mStep === 3, st4: s.mStep === 4,
+      stepBars: [1, 2, 3, 4].map(n => ({ bg: n <= s.mStep ? 'var(--color-accent)' : 'var(--color-accent-200)' })),
+      types: typesList.map(t => ({ label: t, border: t === s.mType ? '2px solid var(--color-accent)' : '1px solid var(--color-divider)', bg: t === s.mType ? 'var(--color-accent-100)' : '#fff', onClick: () => this.setState({ mType: t }) })),
+      impacts: impList.map(t => { const on = s.mImpacts.includes(t); return { label: on ? `✓ ${t}` : t, border: on ? 'var(--color-accent)' : 'var(--color-divider)', bg: on ? 'var(--color-accent-100)' : '#fff', onClick: () => this.setState({ mImpacts: on ? s.mImpacts.filter(x => x !== t) : [...s.mImpacts, t] }) }; }),
+      mType: s.mType, mTitle: s.mTitle, setTitle: (e) => this.setState({ mTitle: e.target.value }),
+      impactText: s.mImpacts.join(', ') || '—', titleShown: s.mTitle || 'Untitled observation',
+      nextLabel: s.mStep === 4 ? 'Send report' : 'Next',
+      stepBack: () => s.mStep === 1 ? this.setState({ mScreen: 'home' }) : this.setState({ mStep: s.mStep - 1 }),
+      stepNext: () => {
+        if (s.mStep < 4) return this.setState({ mStep: s.mStep + 1 });
+        const t = s.mTitle || 'Untitled observation';
+        this.setState({ mScreen: 'mypis', newPi: { title: t, status: 'Waiting to send', tag: 'tag-outline', meta: 'today' } });
+        this._s = setTimeout(() => { this.setState({ newPi: { title: t, status: 'Submitted · pending review', tag: 'tag-neutral', meta: 'today, 09:42' } }); this.flash('Server confirmed your report'); }, 2200);
+      },
+      offline: !!(s.newPi && s.newPi.status.startsWith('Waiting')), myPis, tabs,
+      hasToast: !!s.toast, toast: s.toast
+    };
+  }
+}
+</script>
+</body>
+</html>

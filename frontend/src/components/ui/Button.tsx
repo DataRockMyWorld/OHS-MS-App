@@ -12,24 +12,25 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   iconRight?: ReactNode;
 }
 
+// GPS design system: actions are outlined, never filled (Classical .btn).
 const variants: Record<ButtonVariant, string> = {
   primary:
-    'bg-primary-700 text-white border border-primary-700 hover:bg-primary-800 hover:border-primary-800 focus-visible:ring-primary-500 shadow-xs',
+    'bg-transparent text-accent border border-accent hover:bg-accent/[0.12] active:bg-accent/[0.22]',
   secondary:
-    'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 hover:border-slate-300 focus-visible:ring-slate-400 shadow-xs',
+    'bg-paper text-ink border border-divider hover:bg-ink/[0.07] active:bg-ink/[0.14]',
   outline:
-    'bg-transparent text-primary-700 border border-primary-200 hover:bg-primary-50 hover:border-primary-300 focus-visible:ring-primary-400',
+    'bg-transparent text-accent-700 border border-accent-300 hover:bg-accent/10 hover:border-accent-400',
   ghost:
-    'bg-transparent text-slate-600 border border-transparent hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-slate-400',
+    'bg-transparent text-accent border border-transparent hover:bg-accent/10 active:bg-accent/[0.18]',
   danger:
-    'bg-red-600 text-white border border-red-600 hover:bg-red-700 hover:border-red-700 focus-visible:ring-red-400 shadow-xs',
+    'bg-transparent text-red-700 border border-red-600 hover:bg-red-600/10 active:bg-red-600/20',
 };
 
 const sizes: Record<ButtonSize, string> = {
-  xs: 'h-7 px-2.5 text-xs gap-1.5 rounded-lg',
-  sm: 'h-8 px-3 text-sm gap-1.5 rounded-lg',
-  md: 'h-9 px-4 text-sm gap-2 rounded-xl',
-  lg: 'h-10 px-5 text-sm gap-2 rounded-xl',
+  xs: 'h-7 px-2.5 text-xs gap-1.5',
+  sm: 'h-8 px-3 text-[13px] gap-1.5',
+  md: 'h-9 px-4 text-sm gap-1.5',
+  lg: 'h-11 px-5 text-[15px] gap-2',
 };
 
 const Button = forwardRef<HTMLButtonElement, ButtonProps>(
@@ -51,10 +52,10 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       ref={ref}
       disabled={disabled || loading}
       className={cn(
-        'inline-flex items-center justify-center font-medium whitespace-nowrap',
-        'transition-all duration-150',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2',
-        'disabled:opacity-50 disabled:pointer-events-none',
+        'inline-flex items-center justify-center rounded-md whitespace-nowrap',
+        'font-heading font-semibold leading-tight',
+        'transition-colors duration-150',
+        'disabled:opacity-[0.45] disabled:cursor-not-allowed disabled:pointer-events-none',
         'select-none',
         variants[variant],
         sizes[size],

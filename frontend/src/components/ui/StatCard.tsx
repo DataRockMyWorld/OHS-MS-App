@@ -4,8 +4,8 @@ import type { ReactNode } from 'react';
 type Accent = 'default' | 'primary' | 'success' | 'warning' | 'danger' | 'info';
 
 const accentText: Record<Accent, string> = {
-  default: 'text-slate-900',
-  primary: 'text-primary-700',
+  default: 'text-accent-800',
+  primary: 'text-accent-800',
   success: 'text-emerald-600',
   warning: 'text-amber-600',
   danger:  'text-red-600',
@@ -13,12 +13,12 @@ const accentText: Record<Accent, string> = {
 };
 
 const accentBorder: Record<Accent, string> = {
-  default: 'border-l-stone-200',
-  primary: 'border-l-primary-500',
+  default: 'border-l-accent',
+  primary: 'border-l-accent',
   success: 'border-l-emerald-400',
   warning: 'border-l-amber-400',
   danger:  'border-l-red-400',
-  info:    'border-l-blue-400',
+  info:    'border-l-accent-400',
 };
 
 interface StatCardProps {
@@ -41,8 +41,7 @@ export default function StatCard({
   return (
     <div
       className={cn(
-        'bg-white rounded-2xl border border-stone-100 shadow-sm',
-        'border-l-[3px]',
+        'card border-l-[3px]',
         accentBorder[accent],
         'pl-5 pr-5 py-5',
         className,
@@ -50,12 +49,12 @@ export default function StatCard({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-medium text-slate-500 uppercase tracking-wide">{label}</p>
-          <p className={cn('mt-2 text-3xl font-bold tracking-tight leading-none', accentText[accent])}>
+          <p className="text-[13px] text-ink">{label}</p>
+          <p className={cn('mt-2 font-heading text-[28px] font-medium leading-none tabular-nums', accentText[accent])}>
             {value ?? '—'}
           </p>
           {description && (
-            <p className="mt-1.5 text-xs text-slate-400">{description}</p>
+            <p className="mt-1.5 text-xs text-neutral-600">{description}</p>
           )}
         </div>
         {icon && (

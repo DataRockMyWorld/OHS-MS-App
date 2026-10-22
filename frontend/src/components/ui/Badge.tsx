@@ -11,9 +11,11 @@ interface BadgeConfig {
   dot: string;
 }
 
+// Prototype .tag: tinted fill, no ring. Neutral and blue map to the GPS
+// neutral/accent ramps; the other hues stay for status meaning.
 const VARIANTS: Record<BadgeVariant, BadgeConfig> = {
-  slate:  { bg: 'bg-slate-100',   text: 'text-slate-600',   ring: 'ring-slate-200',   dot: 'bg-slate-400' },
-  blue:   { bg: 'bg-blue-50',     text: 'text-blue-700',    ring: 'ring-blue-100',    dot: 'bg-blue-500' },
+  slate:  { bg: 'bg-neutral-100', text: 'text-neutral-800', ring: '',                 dot: 'bg-neutral-500' },
+  blue:   { bg: 'bg-accent-100',  text: 'text-accent-800',  ring: '',                 dot: 'bg-accent-500' },
   amber:  { bg: 'bg-amber-50',    text: 'text-amber-700',   ring: 'ring-amber-100',   dot: 'bg-amber-500' },
   orange: { bg: 'bg-orange-50',   text: 'text-orange-700',  ring: 'ring-orange-100',  dot: 'bg-orange-500' },
   teal:   { bg: 'bg-teal-50',     text: 'text-teal-700',    ring: 'ring-teal-100',    dot: 'bg-teal-500' },
@@ -43,9 +45,10 @@ export default function Badge({
   return (
     <span
       className={cn(
-        'inline-flex items-center font-medium rounded-full ring-1 ring-inset',
+        'inline-flex items-center rounded-[3px] tracking-[0.02em]',
+        ring && 'ring-1 ring-inset',
         bg, text, ring,
-        size === 'sm' ? 'gap-1 px-2 py-0.5 text-[11px]' : 'gap-1.5 px-2.5 py-1 text-xs',
+        size === 'sm' ? 'gap-1 px-2 py-0.5 text-[11px]' : 'gap-1.5 px-2.5 py-[3px] text-[11px]',
         className,
       )}
     >

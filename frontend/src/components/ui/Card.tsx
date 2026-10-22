@@ -18,9 +18,9 @@ export function Card({ children, className, padding = 'md', hover, onClick }: Ca
     <div
       onClick={onClick}
       className={cn(
-        'bg-white rounded-2xl border border-stone-100 shadow-sm',
+        'card',
         paddingMap[padding],
-        hover && 'transition-shadow duration-150 hover:shadow cursor-pointer',
+        hover && 'transition-colors duration-150 hover:border-accent-400 cursor-pointer',
         className,
       )}
     >
@@ -41,7 +41,7 @@ export function CardHeader({ children, className }: { children: ReactNode; class
 
 export function CardTitle({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <h3 className={cn('text-sm font-semibold text-slate-900', className)}>{children}</h3>
+    <h3 className={cn('font-heading text-[17px] font-semibold leading-tight text-ink', className)}>{children}</h3>
   );
 }
 
@@ -59,7 +59,7 @@ export function CardSection({ children, title, className }: { children: ReactNod
   return (
     <div className={cn('', className)}>
       {title && (
-        <p className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-3">
+        <p className="kicker mb-3">
           {title}
         </p>
       )}

@@ -1,21 +1,33 @@
 /**
  * Public anonymous incident reporting page.
  * No auth, no sidebar — accessible at /report/:orgSlug
+ *
+ * Only usable when the organization has anonymous reporting switched on
+ * (Organization.anonymous_reporting_enabled); the backend answers 404
+ * otherwise, and this page shows that reporting is unavailable.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import axios from 'axios';
-import { CheckCircleIcon, ShieldExclamationIcon } from '@heroicons/react/24/outline';
+import BrandMark from '@/components/layout/BrandMark';
+import Button from '@/components/ui/Button';
+import Input from '@/components/ui/Input';
+import Select from '@/components/ui/Select';
+import Textarea from '@/components/ui/Textarea';
 
+// Values must match backend IncidentType choices.
 const INCIDENT_TYPE_LABELS: Record<string, string> = {
-  near_miss:          'Near Miss',
-  injury:             'Injury / Illness',
-  property_damage:    'Property Damage',
-  environmental:      'Environmental',
-  security:           'Security',
-  hazard_observation: 'Hazard Observation',
-  other:              'Other',
+  near_miss:           'Near miss',
+  unsafe_condition:    'Unsafe condition',
+  unsafe_act:          'Unsafe act',
+  injury:              'Injury',
+  first_aid:           'First aid case',
+  property_damage:     'Property damage',
+  environmental_spill: 'Environmental spill',
+  fire:                'Fire',
+  vehicle_incident:    'Vehicle incident',
+  other:               'Other',
 };
 
 interface FormValues {
@@ -29,8 +41,24 @@ interface FormValues {
   reporter_contact: string;
 }
 
+type Availability = 'checking' | 'available' | 'unavailable' | 'error';
+
+function Frame({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="min-h-screen bg-gps-mobile px-4 py-10">
+      <div className="mx-auto w-full max-w-lg space-y-6">
+        <div className="flex justify-center">
+          <BrandMark className="h-[60px] w-[112px]" />
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export default function AnonymousReportPage() {
   const { orgSlug } = useParams<{ orgSlug: string }>();
+  const [availability, setAvailability] = useState<Availability>('checking');
   const [submitted, setSubmitted] = useState(false);
   const [serverError, setServerError] = useState('');
 
@@ -47,153 +75,137 @@ export default function AnonymousReportPage() {
     },
   });
 
+  useEffect(() => {
+    let cancelled = false;
+    axios.get(`/api/v1/public/report/${orgSlug}/`)
+      .then(() => { if (!cancelled) setAvailability('available'); })
+      .catch((err) => {
+        if (cancelled) return;
+        setAvailability(err?.response?.status === 404 ? 'unavailable' : 'error');
+      });
+    return () => { cancelled = true; };
+  }, [orgSlug]);
+
   async function onSubmit(values: FormValues) {
     setServerError('');
     try {
       await axios.post(`/api/v1/public/report/${orgSlug}/`, values);
       setSubmitted(true);
     } catch {
-      setServerError('Something went wrong. Please try again or contact your safety team directly.');
+      setServerError('Your report could not be sent. Check your connection and try again, or contact your safety team directly.');
     }
+  }
+
+  if (availability === 'checking') {
+    return <Frame><p className="text-center text-sm text-neutral-600">Loading…</p></Frame>;
+  }
+
+  if (availability !== 'available') {
+    return (
+      <Frame>
+        <div className="card space-y-2 p-6 text-center">
+          <h1 className="text-2xl">
+            {availability === 'unavailable' ? 'Anonymous reporting is not available' : 'Something went wrong'}
+          </h1>
+          <p className="text-sm text-neutral-700">
+            {availability === 'unavailable'
+              ? 'This organization does not accept anonymous reports through this page. Report safety concerns through the app or directly to your HSE team.'
+              : 'The reporting page could not be loaded. Check your connection and try again.'}
+          </p>
+        </div>
+      </Frame>
+    );
   }
 
   if (submitted) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="bg-white rounded-2xl border border-slate-100 shadow-sm p-8 max-w-md w-full text-center space-y-4">
-          <CheckCircleIcon className="w-12 h-12 text-emerald-500 mx-auto" />
-          <h2 className="text-xl font-semibold text-slate-800">Report submitted</h2>
-          <p className="text-sm text-slate-500">
-            Thank you for your report. Your safety team has been notified and will review it promptly.
+      <Frame>
+        <div className="card space-y-2 p-6 text-center">
+          <h1 className="text-2xl">Report received</h1>
+          <p className="text-sm text-neutral-700">
+            Thank you. Your report has been received and will be reviewed by the safety team.
             You may close this page.
           </p>
         </div>
-      </div>
+      </Frame>
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-start justify-center p-6 pt-12">
-      <div className="w-full max-w-lg space-y-6">
-        {/* Branding / heading */}
-        <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-primary-100 text-primary-700 mb-2">
-            <ShieldExclamationIcon className="w-6 h-6" />
-          </div>
-          <h1 className="text-2xl font-bold text-slate-800">Report a Safety Incident</h1>
-          <p className="text-sm text-slate-500">
-            This form is anonymous. You may choose to leave your contact details if you wish
-            to be followed up.
-          </p>
-        </div>
-
-        <form onSubmit={handleSubmit(onSubmit)} className="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 space-y-5">
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">What happened? *</label>
-            <input
-              {...register('title', { required: 'Required' })}
-              placeholder="Brief title for the incident"
-              className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
-            />
-            {errors.title && <p className="text-xs text-red-500 mt-1">{errors.title.message}</p>}
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">Description *</label>
-            <textarea
-              {...register('description', { required: 'Required' })}
-              rows={4}
-              placeholder="Describe what happened in as much detail as you feel comfortable sharing…"
-              className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"
-            />
-            {errors.description && <p className="text-xs text-red-500 mt-1">{errors.description.message}</p>}
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Incident type *</label>
-              <select
-                {...register('incident_type')}
-                className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
-              >
-                {Object.entries(INCIDENT_TYPE_LABELS).map(([v, l]) => (
-                  <option key={v} value={v}>{l}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-600 mb-1">Date of incident *</label>
-              <input
-                type="date"
-                {...register('date_of_incident', { required: 'Required' })}
-                className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">Location</label>
-            <input
-              {...register('location')}
-              placeholder="Where did it happen?"
-              className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-slate-600 mb-1">Immediate actions taken</label>
-            <textarea
-              {...register('immediate_action_taken')}
-              rows={2}
-              placeholder="Any steps taken immediately after the incident…"
-              className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500 resize-none"
-            />
-          </div>
-
-          <div className="border-t border-slate-100 pt-4 space-y-1">
-            <p className="text-xs font-medium text-slate-700">
-              Optional — your contact details
-            </p>
-            <p className="text-xs text-slate-400 mb-3">
-              Leave blank to remain fully anonymous.
-            </p>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">Name</label>
-                <input
-                  {...register('reporter_name')}
-                  placeholder="Your name"
-                  className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-600 mb-1">Contact</label>
-                <input
-                  {...register('reporter_contact')}
-                  placeholder="Email or phone"
-                  className="w-full border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-500"
-                />
-              </div>
-            </div>
-          </div>
-
-          {serverError && (
-            <p className="text-xs text-red-500 bg-red-50 px-3 py-2 rounded-lg">{serverError}</p>
-          )}
-
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="w-full py-3 bg-primary-600 text-white rounded-xl text-sm font-semibold hover:bg-primary-700 disabled:opacity-50 transition-colors"
-          >
-            {isSubmitting ? 'Submitting…' : 'Submit report'}
-          </button>
-        </form>
-
-        <p className="text-center text-xs text-slate-400">
-          Your report is kept confidential and reviewed only by your organisation's safety team.
+    <Frame>
+      <div className="space-y-2 text-center">
+        <h1 className="text-[30px] font-medium">Report a safety concern</h1>
+        <p className="text-sm text-neutral-700">
+          This form is anonymous. You may leave your contact details if you want to be followed up.
         </p>
       </div>
-    </div>
+
+      <form onSubmit={handleSubmit(onSubmit)} className="card space-y-5 p-6">
+        <Input
+          id="title"
+          label="What happened?"
+          required
+          placeholder="Brief title"
+          error={errors.title?.message}
+          {...register('title', { required: 'Required' })}
+        />
+        <Textarea
+          id="description"
+          label="Description"
+          required
+          placeholder="Describe what happened in as much detail as you feel comfortable sharing…"
+          error={errors.description?.message}
+          {...register('description', { required: 'Required' })}
+        />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Select id="incident_type" label="Type" required {...register('incident_type')}>
+            {Object.entries(INCIDENT_TYPE_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </Select>
+          <Input
+            id="date_of_incident"
+            type="date"
+            label="Date"
+            required
+            error={errors.date_of_incident?.message}
+            {...register('date_of_incident', { required: 'Required' })}
+          />
+        </div>
+        <Input id="location" label="Location" placeholder="Where did it happen?" {...register('location')} />
+        <Textarea
+          id="immediate_action_taken"
+          label="Immediate action taken"
+          rows={2}
+          placeholder="Any steps taken straight after…"
+          {...register('immediate_action_taken')}
+        />
+
+        <div className="space-y-3 border-t border-divider pt-4">
+          <div>
+            <p className="kicker">Optional · your contact details</p>
+            <p className="mt-1 text-xs text-neutral-600">Leave blank to remain anonymous.</p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input id="reporter_name" label="Name" {...register('reporter_name')} />
+            <Input id="reporter_contact" label="Phone or email" {...register('reporter_contact')} />
+          </div>
+        </div>
+
+        {serverError && (
+          <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            {serverError}
+          </p>
+        )}
+
+        <Button type="submit" size="lg" className="w-full" loading={isSubmitting}>
+          Send report
+        </Button>
+      </form>
+
+      <p className="text-center text-xs text-neutral-600">
+        Reports are reviewed by the organization's HSE team.
+      </p>
+    </Frame>
   );
 }

@@ -12,7 +12,7 @@ const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
     return (
       <div className="w-full">
         {label && (
-          <label htmlFor={id} className="block text-sm font-medium text-slate-700 mb-1.5">
+          <label htmlFor={id} className="block text-xs text-ink/70 mb-[5px]">
             {label}
             {required && <span className="text-red-400 ml-0.5">*</span>}
           </label>
@@ -26,7 +26,7 @@ const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
             'block w-full rounded-xl border px-3 py-2.5 text-sm text-slate-900 bg-white',
             'placeholder:text-slate-400 resize-y',
             'transition-colors duration-150',
-            'focus:outline-none focus:ring-2 focus:ring-primary-500/30 focus:border-primary-500',
+            'focus:outline-none focus:border-accent focus-visible:outline-none',
             error
               ? 'border-red-300 focus:ring-red-400/30 focus:border-red-400'
               : 'border-slate-200 hover:border-slate-300',

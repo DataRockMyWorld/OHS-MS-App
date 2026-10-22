@@ -14,7 +14,8 @@ class HazardAssessment(models.Model):
         on_delete=models.CASCADE,
         related_name='hazard_assessments',
     )
-    reference_number = models.CharField(max_length=20, unique=True, blank=True, db_index=True)
+    # Numbered per organization, so unique per organization (see Meta).
+    reference_number = models.CharField(max_length=20, blank=True, db_index=True)
 
     title = models.CharField(max_length=255)
     description = models.TextField(blank=True)
@@ -59,6 +60,12 @@ class HazardAssessment(models.Model):
     class Meta:
         db_table = 'risk_assessments_assessment'
         ordering = ['-created_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['organization', 'reference_number'],
+                name='uniq_hira_reference_per_org',
+            ),
+        ]
 
     def __str__(self):
         return f"{self.reference_number} — {self.title}"

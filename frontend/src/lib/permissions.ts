@@ -8,6 +8,15 @@ export const ROLE_RANK: Record<string, number> = {
   super_admin: 6,
 };
 
+export const ROLE_LABELS: Record<string, string> = {
+  employee:    'Employee',
+  auditor:     'Auditor',
+  supervisor:  'Supervisor',
+  hse_manager: 'HSE Manager',
+  org_admin:   'Organization Admin',
+  super_admin: 'Super Admin',
+};
+
 export function hasMinRole(role: string | undefined | null, minRole: string): boolean {
   if (!role) return false;
   return (ROLE_RANK[role] ?? 0) >= (ROLE_RANK[minRole] ?? 0);

@@ -36,8 +36,9 @@ class Investigation(models.Model):
         related_name='investigations',
     )
 
-    # Auto-generated human-readable reference (e.g. INV-2024-0001)
-    reference_number = models.CharField(max_length=20, unique=True, blank=True, db_index=True)
+    # Auto-generated human-readable reference (e.g. INV-2024-0001).
+    # Numbered per organization, so unique per organization (see Meta).
+    reference_number = models.CharField(max_length=20, blank=True, db_index=True)
 
     # Core fields
     title = models.CharField(max_length=255)
@@ -131,6 +132,12 @@ class Investigation(models.Model):
             models.Index(fields=['organization', 'status']),
             models.Index(fields=['organization', 'created_at']),
             models.Index(fields=['lead_investigator', 'organization']),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['organization', 'reference_number'],
+                name='uniq_investigation_reference_per_org',
+            ),
         ]
 
     def __str__(self):

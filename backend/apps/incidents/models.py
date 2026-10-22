@@ -44,8 +44,9 @@ class Incident(models.Model):
         related_name='incidents',
     )
 
-    # Auto-generated human-readable reference (e.g. INC-2024-0042)
-    reference_number = models.CharField(max_length=20, unique=True, blank=True, db_index=True)
+    # Auto-generated human-readable reference (e.g. INC-2024-0042).
+    # Numbered per organization, so unique per organization (see Meta).
+    reference_number = models.CharField(max_length=20, blank=True, db_index=True)
 
     # Core incident info
     title = models.CharField(max_length=255)
@@ -161,6 +162,12 @@ class Incident(models.Model):
             models.Index(fields=['organization', 'incident_type']),
             models.Index(fields=['organization', 'severity']),
             models.Index(fields=['reported_by', 'organization']),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['organization', 'reference_number'],
+                name='uniq_incident_reference_per_org',
+            ),
         ]
 
     def __str__(self):

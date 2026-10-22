@@ -3,11 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { ShieldCheckIcon } from '@heroicons/react/24/outline';
 import { ExclamationCircleIcon } from '@heroicons/react/20/solid';
 import { useAuth } from '@/contexts/AuthContext';
 import Button from '@/components/ui/Button';
 import Input from '@/components/ui/Input';
+import BrandMark from '@/components/layout/BrandMark';
 
 const schema = z.object({
   email: z.string().email('Enter a valid email address'),
@@ -43,49 +43,31 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex">
-      {/* ── Left panel — brand ───────────────────────────────────────────── */}
-      <div className="hidden lg:flex lg:w-[420px] xl:w-[480px] bg-primary-700 flex-col justify-between p-12 shrink-0">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center justify-center w-9 h-9 rounded-xl bg-white/20">
-            <ShieldCheckIcon className="w-5 h-5 text-white" />
-          </div>
-          <span className="text-white font-semibold text-lg tracking-tight">OHS-MS</span>
+    <div className="flex min-h-screen bg-canvas">
+      {/* ── Brand panel (desktop) — the prototype sidebar's gradient ─────── */}
+      <div className="hidden w-[420px] shrink-0 flex-col border-r border-accent-300 bg-gps-sidebar lg:flex">
+        <div className="flex justify-center bg-gps-sidebar-halo px-10 pb-10 pt-16">
+          <BrandMark className="h-[120px] w-[224px]" />
         </div>
-
-        <div>
-          <p className="text-white/60 text-xs font-semibold uppercase tracking-widest mb-4">
-            ISO 45001:2018
-          </p>
-          <h2 className="text-white text-3xl font-bold leading-tight mb-4">
-            Safety management,<br />done right.
-          </h2>
-          <p className="text-white/70 text-sm leading-relaxed">
-            A premium platform for managing occupational health and safety across your
-            organization — incidents, investigations, audits, and more.
+        <div className="mt-auto px-10 pb-12 text-accent-900">
+          <p className="font-heading text-[30px] font-medium leading-[1.1]">GPS OHS Management</p>
+          <p className="mt-3 text-sm leading-relaxed">
+            Report observations, follow up actions and keep HSE records in one place.
           </p>
         </div>
-
-        <p className="text-white/30 text-xs">
-          © {new Date().getFullYear()} OHS-MS. All rights reserved.
-        </p>
       </div>
 
-      {/* ── Right panel — form ───────────────────────────────────────────── */}
-      <div className="flex-1 flex items-center justify-center px-6 py-12">
+      {/* ── Form ─────────────────────────────────────────────────────────── */}
+      <div className="flex flex-1 items-center justify-center bg-gps-mobile px-6 py-12 lg:bg-none">
         <div className="w-full max-w-sm">
-          {/* Mobile logo */}
-          <div className="flex items-center gap-2 mb-10 lg:hidden">
-            <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-primary-700">
-              <ShieldCheckIcon className="w-4.5 h-4.5 text-white w-[18px] h-[18px]" />
-            </div>
-            <span className="font-semibold text-slate-900">OHS-MS</span>
+          <div className="mb-8 flex justify-center lg:hidden">
+            <BrandMark className="h-[60px] w-[112px]" />
           </div>
 
           <div className="mb-8">
-            <h1 className="text-slate-900 text-2xl">Sign in</h1>
-            <p className="mt-1.5 text-sm text-slate-500">
-              Enter your credentials to access your workspace.
+            <h1 className="text-[30px] font-medium">Sign in</h1>
+            <p className="mt-1.5 text-sm text-neutral-700">
+              Use the account your HSE team set up for you.
             </p>
           </div>
 
@@ -113,7 +95,7 @@ export default function LoginPage() {
             />
 
             {serverError && (
-              <div className="flex items-start gap-2.5 px-3 py-2.5 rounded-lg bg-red-50 border border-red-100">
+              <div role="alert" className="flex items-start gap-2.5 px-3 py-2.5 rounded-md bg-red-50 border border-red-200">
                 <ExclamationCircleIcon className="w-4 h-4 text-red-500 shrink-0 mt-0.5" />
                 <p className="text-sm text-red-700">{serverError}</p>
               </div>

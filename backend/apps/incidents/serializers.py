@@ -170,24 +170,8 @@ class IncidentDetailSerializer(serializers.ModelSerializer):
         return VALID_STATUS_TRANSITIONS.get(obj.status, [])
 
 
-class IncidentCreateSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Incident
-        fields = [
-            'title', 'incident_type', 'date_of_incident', 'time_of_incident',
-            'site', 'location_detail', 'department',
-            'description', 'persons_involved', 'witnesses',
-            'immediate_action_taken',
-            'injury_occurred', 'environmental_impact', 'property_damage',
-            'severity',
-        ]
-
-    def validate_date_of_incident(self, value):
-        if value > timezone.now().date():
-            raise serializers.ValidationError(
-                "The date of incident cannot be in the future."
-            )
-        return value
+class OrganizationScopedLocationMixin:
+    """Reject site/department references that belong to another organization."""
 
     def validate_site(self, value):
         if value is None:
@@ -210,7 +194,27 @@ class IncidentCreateSerializer(serializers.ModelSerializer):
         return value
 
 
-class IncidentUpdateSerializer(serializers.ModelSerializer):
+class IncidentCreateSerializer(OrganizationScopedLocationMixin, serializers.ModelSerializer):
+    class Meta:
+        model = Incident
+        fields = [
+            'title', 'incident_type', 'date_of_incident', 'time_of_incident',
+            'site', 'location_detail', 'department',
+            'description', 'persons_involved', 'witnesses',
+            'immediate_action_taken',
+            'injury_occurred', 'environmental_impact', 'property_damage',
+            'severity',
+        ]
+
+    def validate_date_of_incident(self, value):
+        if value > timezone.now().date():
+            raise serializers.ValidationError(
+                "The date of incident cannot be in the future."
+            )
+        return value
+
+
+class IncidentUpdateSerializer(OrganizationScopedLocationMixin, serializers.ModelSerializer):
     class Meta:
         model = Incident
         fields = [

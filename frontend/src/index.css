@@ -2,6 +2,10 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Design tokens live in src/theme/tokens.js; tailwind.config.js emits them as
+   the --color-*, --font-*, --radius-*, --shadow-* and --gradient-* variables
+   used below. */
+
 @layer base {
   html {
     -webkit-font-smoothing: antialiased;
@@ -10,41 +14,86 @@
   }
 
   body {
-    @apply bg-slate-50 text-slate-900 font-sans;
-    font-feature-settings: "cv02","cv03","cv04","cv11";
+    margin: 0;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.55;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-heading);
+    font-weight: 600;
+    line-height: 1.12;
+    letter-spacing: -0.015em;
   }
 
   * {
-    @apply border-slate-200;
+    border-color: var(--color-divider);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: rgba(42, 117, 186, 0.3);
+  }
+
+  button {
+    font-family: inherit;
   }
 }
 
 @layer components {
-  /* ── Surface cards ────────────────────────────────────────────────── */
+  /* ── Surfaces ─────────────────────────────────────────────────────────── */
+  /* Prototype panel: white on the warm ground, hairline border, 4px radius. */
   .card {
-    @apply bg-white rounded-xl border border-slate-200 shadow-card;
+    background: var(--color-paper);
+    border: 1px solid var(--color-divider);
+    border-radius: var(--radius-md);
   }
 
-  /* ── Page layout ──────────────────────────────────────────────────── */
+  /* Small uppercase label above a value or block (prototype .card-kicker). */
+  .kicker {
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--color-accent);
+  }
+
+  /* Inline text link (prototype: accent-700, accent-900 on hover). */
+  .link {
+    color: var(--color-accent-700);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .link:hover {
+    color: var(--color-accent-900);
+  }
+
+  /* ── Page layout ──────────────────────────────────────────────────────── */
   .page-content {
-    @apply max-w-[1280px] mx-auto px-8 py-8;
+    @apply max-w-[1280px] mx-auto px-4 py-6 lg:px-8 lg:py-8;
   }
 
-  /* ── Skeleton shimmer ─────────────────────────────────────────────── */
+  /* ── Skeleton shimmer ─────────────────────────────────────────────────── */
   .skeleton {
     background: linear-gradient(
       90deg,
-      theme('colors.slate.200') 25%,
-      theme('colors.slate.100') 37%,
-      theme('colors.slate.200') 63%
+      var(--color-neutral-200) 25%,
+      var(--color-neutral-100) 37%,
+      var(--color-neutral-200) 63%
     );
     background-size: 800px 100%;
     animation: shimmer 1.8s ease-in-out infinite;
   }
 
-  /* ── Focus ring ───────────────────────────────────────────────────── */
+  /* ── Focus ring ───────────────────────────────────────────────────────── */
   .focus-ring {
-    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2;
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2;
   }
 }
 
@@ -55,5 +104,9 @@
   }
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
+  }
+
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 }

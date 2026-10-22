@@ -63,6 +63,18 @@ class UserDetailSerializer(serializers.ModelSerializer):
         return obj.get_full_name() or obj.email
 
 
+def validate_grantable_role(serializer, role):
+    """
+    super_admin spans every tenant, so only an existing super_admin may grant it.
+    Organization admins can assign any role up to org_admin.
+    """
+    request = serializer.context.get('request')
+    granted_by = getattr(request, 'user', None)
+    if role == UserRole.SUPER_ADMIN and getattr(granted_by, 'role', None) != UserRole.SUPER_ADMIN:
+        raise serializers.ValidationError('Only a super admin can grant the super admin role.')
+    return role
+
+
 class UserInviteSerializer(serializers.Serializer):
     email = serializers.EmailField()
     first_name = serializers.CharField(max_length=150)
@@ -72,11 +84,25 @@ class UserInviteSerializer(serializers.Serializer):
     phone = serializers.CharField(max_length=20, required=False, allow_blank=True, default='')
     department = serializers.UUIDField(required=False, allow_null=True, default=None)
 
+    def validate_role(self, value):
+        return validate_grantable_role(self, value)
+
 
 class UserUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
         fields = ['first_name', 'last_name', 'role', 'job_title', 'phone', 'department']
+
+    def validate_role(self, value):
+        return validate_grantable_role(self, value)
+
+    def validate_department(self, value):
+        if value is None:
+            return value
+        request = self.context.get('request')
+        if request and value.organization_id != request.user.organization_id:
+            raise serializers.ValidationError('Department does not belong to your organization.')
+        return value
 
 
 # ── Notifications ─────────────────────────────────────────────────────────────
