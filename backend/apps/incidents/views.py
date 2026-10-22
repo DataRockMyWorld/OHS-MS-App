@@ -6,6 +6,7 @@ from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework.filters import OrderingFilter
@@ -50,6 +51,7 @@ class IncidentViewSet(viewsets.ModelViewSet):
     ordering_fields = ['created_at', 'date_of_incident', 'severity', 'status', 'reference_number']
     ordering = ['-created_at']
     http_method_names = ['get', 'post', 'patch', 'delete', 'head', 'options']
+    throttle_scope = None  # set per action (uploads); None means not throttled
 
     def get_queryset(self):
         user = self.request.user
@@ -230,6 +232,8 @@ class IncidentViewSet(viewsets.ModelViewSet):
         methods=['post'],
         url_path='attachments',
         parser_classes=[MultiPartParser, FormParser],
+        throttle_classes=[ScopedRateThrottle],
+        throttle_scope='uploads',
     )
     def upload_attachment(self, request, pk=None):
         """Upload a file or photo to an incident."""

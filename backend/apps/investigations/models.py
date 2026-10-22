@@ -91,7 +91,13 @@ class Investigation(models.Model):
     target_completion_date = models.DateField(null=True, blank=True)
     actual_completion_date = models.DateField(null=True, blank=True)
 
-    # Closure
+    # Closure. An investigation closes only after HSE records this review of
+    # whether its actions addressed the causes — never automatically when the
+    # last action closes.
+    closure_review = models.TextField(
+        blank=True,
+        help_text='HSE review of whether the actions taken addressed the causes. Required to close.',
+    )
     closed_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,

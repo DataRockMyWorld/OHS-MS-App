@@ -4,8 +4,9 @@ Tenant validation for related fields on write serializers.
 ``TenantScopedSerializerMixin`` narrows the queryset of every writable related
 field to the requesting member's organization, so another tenant's ID is
 rejected with the same "does not exist" error as an unknown ID (existence is
-not leaked). It fails closed: a writable related field whose model has no
-organization must be named in ``Meta.tenant_scope_exempt`` with a reason, or
+not leaked). Models without a direct ``organization`` FK declare a ``TENANT_LOOKUP`` path
+(e.g. ``'audit__organization_id'``). It fails closed: a writable related field
+whose model has neither must be named in ``Meta.tenant_scope_exempt``, or
 the serializer raises ImproperlyConfigured. Serializers using it must be given
 ``context={'request': request}`` — without it every related ID is rejected.
 """
@@ -20,6 +21,8 @@ def scope_to_organization(queryset, organization_id):
     model = queryset.model
     if model is Organization:
         lookup = 'pk'
+    elif getattr(model, 'TENANT_LOOKUP', None):
+        lookup = model.TENANT_LOOKUP
     elif any(f.name == 'organization' for f in model._meta.fields):
         lookup = 'organization_id'
     else:

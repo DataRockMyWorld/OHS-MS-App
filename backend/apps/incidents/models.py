@@ -210,7 +210,9 @@ class IncidentAttachment(models.Model):
         related_name='uploaded_incident_attachments',
     )
 
-    file = models.FileField(upload_to=incident_attachment_upload_path)
+    # The org/incident path alone is ~110 characters; the default max_length
+    # of 100 made every upload fail.
+    file = models.FileField(upload_to=incident_attachment_upload_path, max_length=255)
     file_name = models.CharField(max_length=255)
     file_type = models.CharField(max_length=100)
     file_size = models.PositiveIntegerField()  # bytes

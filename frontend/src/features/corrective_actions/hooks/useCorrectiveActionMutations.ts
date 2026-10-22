@@ -6,6 +6,9 @@ import type {
   UpdateCAPayload,
   TransitionCAPayload,
   CreateEffectivenessReviewPayload,
+  CreateExternalNotificationPayload,
+  CreateSiteVerificationPayload,
+  CorrectiveAction,
 } from '../types/ca.types';
 
 export function useCreateCA() {
@@ -53,6 +56,30 @@ export function useDeleteCA() {
       qc.invalidateQueries({ queryKey: caKeys.stats() });
     },
   });
+}
+
+function useRecordOnAction<P>(caId: string, call: (id: string, payload: P) => Promise<CorrectiveAction>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: P) => call(caId, payload),
+    onSuccess: (data) => {
+      // Response is the full updated CA (a site verification may change status)
+      qc.setQueryData(caKeys.detail(caId), data);
+      qc.invalidateQueries({ queryKey: caKeys.lists() });
+      qc.invalidateQueries({ queryKey: caKeys.stats() });
+      qc.invalidateQueries({ queryKey: caKeys.history(caId) });
+    },
+  });
+}
+
+/** Evidence that the external party was told. Never changes the status. */
+export function useAddExternalNotification(caId: string) {
+  return useRecordOnAction<CreateExternalNotificationPayload>(caId, correctiveActionsApi.addExternalNotification);
+}
+
+/** GPS site visit; a confirmed correction completes an external action. */
+export function useAddSiteVerification(caId: string) {
+  return useRecordOnAction<CreateSiteVerificationPayload>(caId, correctiveActionsApi.addSiteVerification);
 }
 
 export function useAddEffectivenessReview(caId: string) {

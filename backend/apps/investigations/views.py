@@ -101,7 +101,7 @@ class InvestigationViewSet(viewsets.ModelViewSet):
     def partial_update(self, request, *args, **kwargs):
         response = super().partial_update(request, *args, **kwargs)
         instance = self.get_object()
-        InvestigationService.auto_advance(instance)
+        InvestigationService.auto_advance(instance, request.user)
         instance.refresh_from_db()
         return Response(
             InvestigationDetailSerializer(instance, context=self.get_serializer_context()).data
@@ -181,7 +181,7 @@ class InvestigationViewSet(viewsets.ModelViewSet):
             investigation=investigation,
             data=serializer.validated_data,
         )
-        InvestigationService.auto_advance(investigation)
+        InvestigationService.auto_advance(investigation, request.user)
         return Response(
             RootCauseSerializer(root_cause, context=self.get_serializer_context()).data,
             status=status.HTTP_201_CREATED,

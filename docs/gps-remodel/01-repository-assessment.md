@@ -121,7 +121,7 @@ timer; the mock WhatsApp delivery log; the phone frame and 09:41/4G status bar.
 - `Incident.investigation_id` is a bare UUID, not a FK, so it isn't referentially enforced.
 
 ### 6.2 Cross-tenant (remaining after M1)
-- **Related-field validation is missing** in `ContextIssueWriteSerializer` (identified_by, interested_party), `LegalRequirementWriteSerializer` (department, responsible_person), `AuditCreateSerializer` (department, lead_auditor), `HazardAssessmentCreateSerializer` (department, assessed_by, reviewed_by) and objective owner. Another tenant's user or department ID is accepted. Incidents, CAs and investigations validate correctly (now tested).
+- **Related-field validation is missing** in `ContextIssueWriteSerializer` (identified_by, interested_party), `LegalRequirementWriteSerializer` (department, responsible_person), `AuditCreateSerializer` (department, lead_auditor) and `HazardAssessmentCreateSerializer` (department, assessed_by, reviewed_by). Another tenant's user or department ID is accepted. Incidents, CAs and investigations validate correctly (now tested). *(Fixed in M2. Correction: objective `owner_id` is read-only in the serializer, so it was never writable cross-tenant; it cannot be set at all, see `03-milestone-2.md`.)*
 - `/media/` is served without authorization in DEBUG; in production, presigned S3 links last an hour and there is no download authorization layer.
 - The public report endpoint has no throttling.
 

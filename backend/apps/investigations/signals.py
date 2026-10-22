@@ -1,19 +1,29 @@
-from django.db.models.signals import post_save
+from django.db.models.signals import post_save, pre_save
 from django.dispatch import receiver
 
 from .models import Investigation
 
 
-@receiver(post_save, sender=Investigation)
-def notify_investigation_assigned(sender, instance, created, **kwargs):
-    """
-    Fire a notification when a lead investigator is assigned (or changed).
-    """
-    if instance.lead_investigator_id is None:
+@receiver(pre_save, sender=Investigation)
+def remember_previous_lead(sender, instance, raw=False, **kwargs):
+    """Snapshot the stored lead investigator so post_save can tell whether it changed."""
+    if raw or instance._state.adding:
+        instance._previous_lead_id = None
         return
+    instance._previous_lead_id = (
+        Investigation.objects.filter(pk=instance.pk).values_list('lead_investigator_id', flat=True).first()
+    )
 
-    update_fields = kwargs.get('update_fields')
-    if not created and update_fields is not None and 'lead_investigator' not in update_fields:
+
+@receiver(post_save, sender=Investigation)
+def notify_investigation_assigned(sender, instance, created, raw=False, **kwargs):
+    """
+    One notification when a lead investigator is assigned or changed. Saving
+    other fields never re-notifies.
+    """
+    if raw or instance.lead_investigator_id is None:
+        return
+    if not created and getattr(instance, '_previous_lead_id', None) == instance.lead_investigator_id:
         return
 
     from apps.accounts.models import Notification, NotificationType

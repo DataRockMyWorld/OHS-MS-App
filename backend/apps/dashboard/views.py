@@ -83,7 +83,8 @@ class DashboardView(APIView):
                 target_date__lt=today,
                 status__in=[CAStatus.OPEN, CAStatus.IN_PROGRESS, CAStatus.REOPENED],
             )),
-            pending_reviews=Count('id', filter=Q(status=CAStatus.IMPLEMENTED)),
+            # Completed or verified work waiting on HSE (verification or effectiveness review).
+            pending_reviews=Count('id', filter=Q(status__in=[CAStatus.IMPLEMENTED, CAStatus.VERIFIED])),
         )
 
         kpis = {
@@ -207,12 +208,14 @@ class DashboardView(APIView):
             open=Count('id', filter=Q(status=CAStatus.OPEN)),
             in_progress=Count('id', filter=Q(status=CAStatus.IN_PROGRESS)),
             implemented=Count('id', filter=Q(status=CAStatus.IMPLEMENTED)),
+            verified=Count('id', filter=Q(status=CAStatus.VERIFIED)),
             closed=Count('id', filter=Q(status=CAStatus.CLOSED)),
         )
         ca_pipeline = [
             {'status': 'open',        'label': 'Open',        'count': ca_agg['open']},
             {'status': 'in_progress', 'label': 'In Progress', 'count': ca_agg['in_progress']},
-            {'status': 'implemented', 'label': 'Implemented', 'count': ca_agg['implemented']},
+            {'status': 'implemented', 'label': 'Completed',   'count': ca_agg['implemented']},
+            {'status': 'verified',    'label': 'Verified',    'count': ca_agg['verified']},
             {'status': 'closed',      'label': 'Closed',      'count': ca_agg['closed']},
         ]
 
@@ -288,7 +291,8 @@ class DashboardView(APIView):
             'ca_pipeline': [
                 {'status': 'open',        'label': 'Open',        'count': 0},
                 {'status': 'in_progress', 'label': 'In Progress', 'count': 0},
-                {'status': 'implemented', 'label': 'Implemented', 'count': 0},
+                {'status': 'implemented', 'label': 'Completed',   'count': 0},
+                {'status': 'verified',    'label': 'Verified',    'count': 0},
                 {'status': 'closed',      'label': 'Closed',      'count': 0},
             ],
             'open_investigations_list': [],

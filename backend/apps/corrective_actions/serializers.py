@@ -2,8 +2,11 @@ from rest_framework import serializers
 from apps.core.serializers import TenantScopedSerializerMixin
 from django.contrib.auth import get_user_model
 
-from .models import CorrectiveAction, CorrectiveActionStatusHistory, EffectivenessReview
-from .constants import CAStatus, VALID_STATUS_TRANSITIONS, EffectivenessRating
+from .models import (
+    CorrectiveAction, CorrectiveActionStatusHistory, EffectivenessReview, ExternalNotification, SiteVerification,
+)
+from .constants import CAStatus, VALID_STATUS_TRANSITIONS, EffectivenessRating, SOURCE_LINK_FIELDS
+from .services import ActionShapeError, CorrectiveActionService
 
 User = get_user_model()
 
@@ -30,6 +33,52 @@ class IncidentStubSerializer(serializers.Serializer):
     id = serializers.UUIDField(read_only=True)
     reference_number = serializers.CharField(read_only=True)
     title = serializers.CharField(read_only=True)
+
+
+def source_link(obj: CorrectiveAction) -> dict | None:
+    """The record this action comes from, as {type, id, label, path} for the UI."""
+    field = SOURCE_LINK_FIELDS.get(obj.source_type)
+    target = getattr(obj, field, None) if field else None
+    if target is None:
+        return None
+    if field == 'source_investigation':
+        return {'type': 'investigation', 'id': str(target.id), 'label': f'{target.reference_number} {target.title}', 'path': f'/investigations/{target.id}'}
+    if field == 'source_incident':
+        return {'type': 'incident', 'id': str(target.id), 'label': f'{target.reference_number} {target.title}', 'path': f'/incidents/{target.id}'}
+    if field == 'source_audit_finding':
+        return {'type': 'audit', 'id': str(target.id), 'label': f'{target.audit.reference_number} · {target.title}', 'path': f'/audits/{target.audit_id}'}
+    if field == 'source_risk_assessment':
+        return {'type': 'risk_assessment', 'id': str(target.id), 'label': f'{target.reference_number} {target.title}', 'path': f'/risk-assessments/{target.id}'}
+    if field == 'source_legal_review':
+        return {'type': 'legal_evaluation', 'id': str(target.id), 'label': f'{target.requirement.title} · reviewed {target.review_date}', 'path': f'/legal/{target.requirement_id}'}
+    if field == 'source_objective':
+        return {'type': 'objective', 'id': str(target.id), 'label': target.title, 'path': f'/objectives/{target.id}'}
+    return None
+
+
+def transitions_for(serializer, obj) -> list[str]:
+    request = serializer.context.get('request')
+    return CorrectiveActionService.allowed_transitions(obj, getattr(request, 'user', None))
+
+
+class ExternalNotificationSerializer(serializers.ModelSerializer):
+    recorded_by = UserMinimalSerializer(read_only=True)
+    method_display = serializers.CharField(source='get_method_display', read_only=True)
+
+    class Meta:
+        model = ExternalNotification
+        fields = ['id', 'notified_party', 'method', 'method_display', 'notified_on', 'notes', 'recorded_by', 'created_at']
+        read_only_fields = ['id', 'recorded_by', 'created_at']
+
+
+class SiteVerificationSerializer(serializers.ModelSerializer):
+    verified_by = UserMinimalSerializer(read_only=True)
+    outcome_display = serializers.CharField(source='get_outcome_display', read_only=True)
+
+    class Meta:
+        model = SiteVerification
+        fields = ['id', 'visited_on', 'outcome', 'outcome_display', 'notes', 'verified_by', 'created_at']
+        read_only_fields = ['id', 'verified_by', 'created_at']
 
 
 class EffectivenessReviewSerializer(serializers.ModelSerializer):
@@ -109,7 +158,7 @@ class CAListSerializer(serializers.ModelSerializer):
             'status', 'status_display',
             'source_type', 'source_type_display',
             'source_investigation_reference', 'source_incident_reference',
-            'assigned_to',
+            'assigned_to', 'responsibility', 'external_party',
             'target_date', 'implementation_date',
             'allowed_transitions', 'is_overdue', 'effectiveness_review_count',
             'created_at',
@@ -117,7 +166,7 @@ class CAListSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_allowed_transitions(self, obj):
-        return VALID_STATUS_TRANSITIONS.get(obj.status, [])
+        return transitions_for(self, obj)
 
     def get_is_overdue(self, obj):
         return obj.is_overdue
@@ -132,6 +181,13 @@ class CADetailSerializer(serializers.ModelSerializer):
     assigned_to = UserMinimalSerializer(read_only=True)
     created_by = UserMinimalSerializer(read_only=True)
     closed_by = UserMinimalSerializer(read_only=True)
+    follow_up_owner = UserMinimalSerializer(read_only=True)
+    completed_by = UserMinimalSerializer(read_only=True)
+    verified_by = UserMinimalSerializer(read_only=True)
+    external_notifications = ExternalNotificationSerializer(many=True, read_only=True)
+    site_verifications = SiteVerificationSerializer(many=True, read_only=True)
+    source = serializers.SerializerMethodField()
+    responsibility_display = serializers.CharField(source='get_responsibility_display', read_only=True)
     source_investigation = InvestigationStubSerializer(read_only=True)
     source_incident = IncidentStubSerializer(read_only=True)
     effectiveness_reviews = EffectivenessReviewSerializer(many=True, read_only=True)
@@ -151,66 +207,55 @@ class CADetailSerializer(serializers.ModelSerializer):
             'priority', 'priority_display',
             'status', 'status_display',
             'source_type', 'source_type_display',
-            'source_investigation', 'source_incident',
+            'source_investigation', 'source_incident', 'source',
             'assigned_to', 'created_by',
+            'responsibility', 'responsibility_display', 'external_party', 'follow_up_owner',
             'planned_action', 'implementation_notes', 'implementation_evidence',
             'target_date', 'implementation_date',
+            'completed_by', 'completed_at',
+            'verified_by', 'verified_at', 'verification_notes',
+            'effectiveness_requirement', 'effectiveness_na_reason',
             'closed_by', 'closed_at',
+            'external_notifications', 'site_verifications',
             'effectiveness_reviews', 'status_history',
             'allowed_transitions', 'is_overdue',
             'created_at', 'updated_at',
         ]
-        read_only_fields = [
-            'id', 'reference_number', 'created_by',
-            'closed_by', 'closed_at',
-            'created_at', 'updated_at',
-        ]
+        read_only_fields = fields
 
     def get_allowed_transitions(self, obj):
-        return VALID_STATUS_TRANSITIONS.get(obj.status, [])
+        return transitions_for(self, obj)
+
+    def get_source(self, obj):
+        return source_link(obj)
 
     def get_is_overdue(self, obj):
         return obj.is_overdue
 
 
 class CACreateSerializer(TenantScopedSerializerMixin, serializers.ModelSerializer):
+    """Related fields are tenant-scoped by the mixin; field combinations by the service."""
+
     class Meta:
         model = CorrectiveAction
         fields = [
             'title', 'description', 'action_type', 'priority',
-            'source_type', 'source_investigation', 'source_incident',
+            'source_type', *SOURCE_LINK_FIELDS.values(),
             'assigned_to', 'planned_action', 'target_date',
+            'responsibility', 'external_party', 'follow_up_owner',
+            'effectiveness_requirement', 'effectiveness_na_reason',
         ]
 
-    def validate_source_investigation(self, value):
-        if value is None:
-            return value
-        request = self.context.get('request')
-        if request and value.organization_id != request.user.organization_id:
-            raise serializers.ValidationError(
-                'Source investigation does not belong to your organization.'
-            )
-        return value
+    def validate(self, data):
+        try:
+            CorrectiveActionService.validate_shape(data)
+        except ActionShapeError as exc:
+            raise serializers.ValidationError(exc.errors)
+        return data
 
-    def validate_source_incident(self, value):
-        if value is None:
-            return value
-        request = self.context.get('request')
-        if request and value.organization_id != request.user.organization_id:
-            raise serializers.ValidationError(
-                'Source incident does not belong to your organization.'
-            )
-        return value
 
-    def validate_assigned_to(self, value):
-        if value is None:
-            return value
-        request = self.context.get('request')
-        if request and value.organization_id != request.user.organization_id:
-            raise serializers.ValidationError(
-                'Assigned user must belong to your organization.'
-            )
-        return value
+# Fields only the HSE Manager changes once an action exists.
+HSE_ONLY_UPDATE_FIELDS = {'effectiveness_requirement', 'effectiveness_na_reason', 'responsibility'}
 
 
 class CAUpdateSerializer(TenantScopedSerializerMixin, serializers.ModelSerializer):
@@ -221,6 +266,8 @@ class CAUpdateSerializer(TenantScopedSerializerMixin, serializers.ModelSerialize
             'assigned_to', 'planned_action',
             'implementation_notes', 'implementation_evidence',
             'target_date', 'implementation_date',
+            'responsibility', 'external_party', 'follow_up_owner',
+            'effectiveness_requirement', 'effectiveness_na_reason',
         ]
 
     def validate(self, data):
@@ -228,17 +275,36 @@ class CAUpdateSerializer(TenantScopedSerializerMixin, serializers.ModelSerialize
             raise serializers.ValidationError(
                 'A closed corrective action cannot be edited. Reopen it first.'
             )
+        request = self.context.get('request')
+        restricted = HSE_ONLY_UPDATE_FIELDS & set(data)
+        if restricted and request and not request.user.has_capability('ohs.manage'):
+            raise serializers.ValidationError(
+                {field: 'Only the HSE Manager can change this.' for field in sorted(restricted)}
+            )
+        if self.instance:
+            merged = {
+                field: getattr(self.instance, field)
+                for field in ('responsibility', 'external_party', 'follow_up_owner',
+                              'effectiveness_requirement', 'effectiveness_na_reason')
+            }
+            merged.update(data)
+            try:
+                CorrectiveActionService.validate_shape(merged)
+            except ActionShapeError as exc:
+                raise serializers.ValidationError(exc.errors)
         return data
 
-    def validate_assigned_to(self, value):
-        if value is None:
-            return value
-        request = self.context.get('request')
-        if request and value.organization_id != request.user.organization_id:
-            raise serializers.ValidationError(
-                'Assigned user must belong to your organization.'
-            )
-        return value
+
+class ExternalNotificationCreateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ExternalNotification
+        fields = ['notified_party', 'method', 'notified_on', 'notes']
+
+
+class SiteVerificationCreateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SiteVerification
+        fields = ['visited_on', 'outcome', 'notes']
 
 
 class CATransitionSerializer(serializers.Serializer):

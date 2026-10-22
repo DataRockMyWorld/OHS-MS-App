@@ -9,9 +9,10 @@ class CAPermission(BasePermission):
     Capability-based permission for corrective action endpoints.
 
     Read: any member. Members without records.view_all see only actions
-    assigned to them or raised by them (narrowed in get_queryset).
+    assigned to them, raised by them or followed up by them (get_queryset).
     Create: actions.raise.
-    Edit / progress: ohs.manage, or the assignee or creator.
+    Edit / progress: ohs.manage, or the assignee, creator or GPS follow-up owner
+    (the service applies the finer transition rules).
     Delete: org.administer (enforced in CorrectiveActionViewSet.destroy).
     """
 
@@ -35,7 +36,7 @@ class CAPermission(BasePermission):
             return True
         if user.has_capability(Capability.OHS_MANAGE):
             return True
-        return user.id in (obj.assigned_to_id, obj.created_by_id)
+        return obj.worked_by(user)
 
 
 IsHSEManagerOrAbove = HasCapability.of(Capability.OHS_MANAGE)

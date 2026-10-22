@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import generics, status
@@ -12,8 +13,8 @@ from .serializers import (
     AuditFindingSerializer,
 )
 from .constants import AuditStatus, FindingStatus
-from apps.corrective_actions.models import CorrectiveAction
-from apps.corrective_actions.constants import CAStatus, CASource
+from apps.corrective_actions.constants import CASource
+from apps.corrective_actions.services import CorrectiveActionService
 
 from apps.accounts.capabilities import Capability
 from apps.core.permissions import requires
@@ -196,17 +197,20 @@ class RaiseCAfromFindingView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        ca = CorrectiveAction.objects.create(
-            organization=request.user.organization,
-            title=f"[Audit Finding] {finding.title}",
-            description=finding.description,
-            source_type=CASource.AUDIT,
-            status=CAStatus.OPEN,
-            created_by=request.user,
-        )
-        finding.corrective_action = ca
-        finding.status = FindingStatus.RAISED
-        finding.save(update_fields=['corrective_action', 'status'])
+        # Through the shared action tracker so the action gets its history row.
+        with transaction.atomic():
+            ca = CorrectiveActionService.create_ca(
+                data={
+                    'title': f"[Audit Finding] {finding.title}",
+                    'description': finding.description,
+                    'source_type': CASource.AUDIT,
+                    'source_audit_finding': finding,
+                },
+                created_by=request.user,
+            )
+            finding.corrective_action = ca
+            finding.status = FindingStatus.RAISED
+            finding.save(update_fields=['corrective_action', 'status'])
 
         return Response({
             'ca_id': str(ca.id),

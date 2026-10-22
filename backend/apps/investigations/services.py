@@ -111,6 +111,10 @@ class InvestigationService:
                     f"Moving an investigation to '{new_status}' requires the '{required}' permission."
                 )
 
+        # 3. Closing needs the investigation review and no open actions
+        if new_status == InvestigationStatus.CLOSED:
+            InvestigationService.check_ready_to_close(investigation)
+
         old_status = investigation.status
         now = timezone.now()
 
@@ -124,11 +128,15 @@ class InvestigationService:
             update_fields += ['closed_by', 'closed_at', 'actual_completion_date']
 
         elif new_status == InvestigationStatus.INITIATED:
-            # Reopened — clear closure fields
+            # Reopened — clear closure fields. The previous closure review is
+            # kept in the history row; closing again needs a fresh review.
+            if investigation.closure_review:
+                comment = f"{comment}\nPrevious closure review: {investigation.closure_review}".strip()
+            investigation.closure_review = ''
             investigation.closed_by = None
             investigation.closed_at = None
             investigation.actual_completion_date = None
-            update_fields += ['closed_by', 'closed_at', 'actual_completion_date']
+            update_fields += ['closure_review', 'closed_by', 'closed_at', 'actual_completion_date']
 
         investigation.save(update_fields=update_fields)
 
@@ -198,10 +206,12 @@ class InvestigationService:
             investigation.incident.save(update_fields=['investigation_id', 'updated_at'])
 
     @staticmethod
-    def auto_advance(investigation: Investigation) -> None:
+    def auto_advance(investigation: Investigation, actor: User) -> None:
         """
         Fire one status step forward if the data conditions are met. Idempotent.
-        Called after every PATCH and after a root cause is added.
+        Called after every PATCH and after a root cause is added. The step is
+        taken as ``actor`` and only if ``actor`` may make it — the capability
+        check is never bypassed. Closing is never automatic.
         """
         current = investigation.status
         target = None
@@ -218,34 +228,53 @@ class InvestigationService:
             if investigation.recommendations:
                 target = InvestigationStatus.RECOMMENDATIONS_ISSUED
 
-        if target:
+        required = TRANSITION_REQUIRED_CAPABILITY.get(target) if target else None
+        if target and (required is None or actor.has_capability(required)):
             InvestigationService.transition_status(
                 investigation=investigation,
                 new_status=target,
-                changed_by=investigation.lead_investigator,
-                comment='Auto-advanced by system.',
-                bypass_role_check=True,
+                changed_by=actor,
+                comment='Advanced automatically: required details recorded.',
             )
 
     @staticmethod
-    def check_cascade_close(investigation: Investigation) -> None:
-        """
-        Close the investigation if it is in RECOMMENDATIONS_ISSUED and all linked
-        corrective actions are now closed. Called by CAService after a CA closes.
-        """
+    def check_ready_to_close(investigation: Investigation) -> None:
+        """Raise unless the closure review is recorded and every linked action is closed."""
         from apps.corrective_actions.constants import CAStatus
 
-        if investigation.status != InvestigationStatus.RECOMMENDATIONS_ISSUED:
-            return
-        linked = investigation.corrective_actions.all()
-        if linked.exists() and not linked.exclude(status=CAStatus.CLOSED).exists():
-            InvestigationService.transition_status(
-                investigation=investigation,
-                new_status=InvestigationStatus.CLOSED,
-                changed_by=investigation.lead_investigator,
-                comment='Auto-closed: all corrective actions completed.',
-                bypass_role_check=True,
+        if not investigation.closure_review.strip():
+            raise InvalidStatusTransitionError(
+                'Record the closure review (were the causes addressed?) before closing the investigation.'
             )
+        open_actions = investigation.corrective_actions.filter(is_deleted=False).exclude(status=CAStatus.CLOSED)
+        if open_actions.exists():
+            refs = ', '.join(open_actions.values_list('reference_number', flat=True)[:5])
+            raise InvalidStatusTransitionError(
+                f'Close or cancel the linked actions first ({refs}).'
+            )
+
+    @staticmethod
+    def actions_closed(investigation: Investigation) -> None:
+        """
+        Called when one of the investigation's actions closes. If none remain
+        open, ask the lead investigator for the closure review. The
+        investigation itself stays open until HSE closes it.
+        """
+        from apps.accounts.models import Notification, NotificationType
+        from apps.corrective_actions.constants import CAStatus
+
+        if investigation.status == InvestigationStatus.CLOSED or not investigation.lead_investigator_id:
+            return
+        if investigation.corrective_actions.filter(is_deleted=False).exclude(status=CAStatus.CLOSED).exists():
+            return
+        Notification.objects.create(
+            user_id=investigation.lead_investigator_id,
+            organization_id=investigation.organization_id,
+            notification_type=NotificationType.GENERAL,
+            title='All actions closed — investigation awaits review',
+            body=f'{investigation.reference_number}: record the closure review so HSE can close it.',
+            link=f'/investigations/{investigation.id}',
+        )
 
     @staticmethod
     def get_organization_stats(organization_id) -> dict:

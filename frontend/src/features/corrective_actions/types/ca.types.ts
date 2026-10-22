@@ -1,11 +1,18 @@
 // ─── Enums ────────────────────────────────────────────────────────────────────
 
+/** 'implemented' = completed, awaiting HSE verification (stored value kept). */
 export type CAStatus =
   | 'open'
   | 'in_progress'
   | 'implemented'
+  | 'verified'
   | 'closed'
   | 'reopened';
+
+export type Responsibility = 'internal' | 'external';
+export type EffectivenessRequirement = 'required' | 'not_applicable';
+export type NotificationMethod = 'email' | 'letter' | 'phone' | 'meeting' | 'other';
+export type SiteVerificationOutcome = 'corrected' | 'not_corrected';
 
 export type CAPriority = 'low' | 'medium' | 'high' | 'critical';
 export type CAType = 'corrective' | 'preventive' | 'improvement';
@@ -14,6 +21,8 @@ export type CASource =
   | 'incident'
   | 'audit'
   | 'risk_assessment'
+  | 'legal_evaluation'
+  | 'objective'
   | 'management_review'
   | 'other';
 
@@ -27,7 +36,8 @@ export type EffectivenessRating =
 export const CA_STATUS_LABELS: Record<CAStatus, string> = {
   open:        'Open',
   in_progress: 'In Progress',
-  implemented: 'Implemented — Awaiting Review',
+  implemented: 'Completed — Awaiting Verification',
+  verified:    'Verified — Awaiting Effectiveness Review',
   closed:      'Closed',
   reopened:    'Reopened',
 };
@@ -48,10 +58,49 @@ export const CA_TYPE_LABELS: Record<CAType, string> = {
 export const CA_SOURCE_LABELS: Record<CASource, string> = {
   investigation:     'Investigation',
   incident:          'Incident',
-  audit:             'Audit',
-  risk_assessment:   'Risk Assessment',
+  audit:             'Audit Finding',
+  risk_assessment:   'HIRA',
+  legal_evaluation:  'Legal Compliance Evaluation',
+  objective:         'Objective Programme',
   management_review: 'Management Review',
   other:             'Other',
+};
+
+/** Link field each source type must carry — mirrors backend SOURCE_LINK_FIELDS. */
+export const CA_SOURCE_LINK_FIELDS: Partial<Record<CASource, keyof SourceLinks>> = {
+  investigation:    'source_investigation',
+  incident:         'source_incident',
+  audit:            'source_audit_finding',
+  risk_assessment:  'source_risk_assessment',
+  legal_evaluation: 'source_legal_review',
+  objective:        'source_objective',
+};
+
+export interface SourceLinks {
+  source_investigation?: string | null;
+  source_incident?: string | null;
+  source_audit_finding?: string | null;
+  source_risk_assessment?: string | null;
+  source_legal_review?: string | null;
+  source_objective?: string | null;
+}
+
+export const RESPONSIBILITY_LABELS: Record<Responsibility, string> = {
+  internal: 'Internal (GPS)',
+  external: 'External (client / site owner)',
+};
+
+export const NOTIFICATION_METHOD_LABELS: Record<NotificationMethod, string> = {
+  email:   'Email',
+  letter:  'Letter',
+  phone:   'Phone call',
+  meeting: 'Meeting / in person',
+  other:   'Other',
+};
+
+export const SITE_VERIFICATION_OUTCOME_LABELS: Record<SiteVerificationOutcome, string> = {
+  corrected:     'Correction confirmed on site',
+  not_corrected: 'Not corrected',
 };
 
 export const EFFECTIVENESS_RATING_LABELS: Record<EffectivenessRating, string> = {
@@ -60,13 +109,6 @@ export const EFFECTIVENESS_RATING_LABELS: Record<EffectivenessRating, string> = 
   not_effective:      'Not Effective',
 };
 
-export const VALID_CA_STATUS_TRANSITIONS: Record<CAStatus, CAStatus[]> = {
-  open:        ['in_progress'],
-  in_progress: ['implemented'],
-  implemented: ['closed', 'in_progress'],
-  closed:      ['reopened'],
-  reopened:    ['in_progress'],
-};
 
 // ─── Entities ─────────────────────────────────────────────────────────────────
 
@@ -102,6 +144,34 @@ export interface EffectivenessReview {
   created_at: string;
 }
 
+export interface ExternalNotification {
+  id: string;
+  notified_party: string;
+  method: NotificationMethod;
+  method_display: string;
+  notified_on: string;
+  notes: string;
+  recorded_by: UserMinimal;
+  created_at: string;
+}
+
+export interface SiteVerification {
+  id: string;
+  visited_on: string;
+  outcome: SiteVerificationOutcome;
+  outcome_display: string;
+  notes: string;
+  verified_by: UserMinimal;
+  created_at: string;
+}
+
+export interface SourceRecord {
+  type: CASource;
+  id: string;
+  label: string;
+  path: string;
+}
+
 export interface CAStatusHistory {
   id: string;
   from_status: string;
@@ -128,8 +198,11 @@ export interface CAListItem {
   source_investigation_reference: string | null;
   source_incident_reference: string | null;
   assigned_to: UserMinimal | null;
+  responsibility: Responsibility;
+  external_party: string;
   target_date: string | null;
   implementation_date: string | null;
+  /** Transitions the current user may attempt now (computed by the backend). */
   allowed_transitions: CAStatus[];
   is_overdue: boolean;
   effectiveness_review_count: number;
@@ -143,9 +216,21 @@ export interface CorrectiveAction extends CAListItem {
   implementation_evidence: string;
   source_investigation: InvestigationStub | null;
   source_incident: IncidentStub | null;
+  source: SourceRecord | null;
   created_by: UserMinimal;
+  responsibility_display: string;
+  follow_up_owner: UserMinimal | null;
+  completed_by: UserMinimal | null;
+  completed_at: string | null;
+  verified_by: UserMinimal | null;
+  verified_at: string | null;
+  verification_notes: string;
+  effectiveness_requirement: EffectivenessRequirement;
+  effectiveness_na_reason: string;
   closed_by: UserMinimal | null;
   closed_at: string | null;
+  external_notifications: ExternalNotification[];
+  site_verifications: SiteVerification[];
   effectiveness_reviews: EffectivenessReview[];
   status_history: CAStatusHistory[];
   updated_at: string;
@@ -153,17 +238,33 @@ export interface CorrectiveAction extends CAListItem {
 
 // ─── Payloads ─────────────────────────────────────────────────────────────────
 
-export interface CreateCAPayload {
+export interface CreateCAPayload extends SourceLinks {
   title: string;
   description?: string;
   action_type: CAType;
   priority: CAPriority;
   source_type: CASource;
-  source_investigation?: string | null;
-  source_incident?: string | null;
   assigned_to?: string | null;
   planned_action?: string;
   target_date?: string | null;
+  responsibility?: Responsibility;
+  external_party?: string;
+  follow_up_owner?: string | null;
+  effectiveness_requirement?: EffectivenessRequirement;
+  effectiveness_na_reason?: string;
+}
+
+export interface CreateExternalNotificationPayload {
+  notified_party: string;
+  method: NotificationMethod;
+  notified_on: string;
+  notes?: string;
+}
+
+export interface CreateSiteVerificationPayload {
+  visited_on: string;
+  outcome: SiteVerificationOutcome;
+  notes?: string;
 }
 
 export interface UpdateCAPayload {
@@ -177,6 +278,10 @@ export interface UpdateCAPayload {
   implementation_evidence?: string;
   target_date?: string | null;
   implementation_date?: string | null;
+  external_party?: string;
+  follow_up_owner?: string | null;
+  effectiveness_requirement?: EffectivenessRequirement;
+  effectiveness_na_reason?: string;
 }
 
 export interface TransitionCAPayload {

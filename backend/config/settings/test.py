@@ -21,6 +21,11 @@ DEFAULT_FILE_STORAGE = 'django.core.files.storage.FileSystemStorage'
 MEDIA_ROOT = tempfile.mkdtemp(prefix='ohsms-test-media-')
 STATIC_ROOT = tempfile.mkdtemp(prefix='ohsms-test-static-')
 
+# Throttles are exercised by their own test with override_settings.
+REST_FRAMEWORK = {**REST_FRAMEWORK, 'DEFAULT_THROTTLE_RATES': {  # noqa: F405
+    'public_report': '10000/hour', 'uploads': '10000/hour',
+}}
+
 # Run Celery tasks inline; tests must never need a broker.
 CELERY_TASK_ALWAYS_EAGER = True
 

@@ -133,6 +133,8 @@ export interface InvestigationListItem {
 
 export interface Investigation extends InvestigationListItem {
   created_by: UserMinimal;
+  /** HSE review of whether the actions addressed the causes; required to close. */
+  closure_review: string;
   closed_by: UserMinimal | null;
   closed_at: string | null;
   incident: IncidentStub | null;
@@ -172,6 +174,7 @@ export interface UpdateInvestigationPayload {
   lessons_learned?: string;
   recommendations?: string;
   target_completion_date?: string | null;
+  closure_review?: string;
 }
 
 export interface TransitionInvestigationPayload {

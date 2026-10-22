@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useId, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { XMarkIcon } from '@heroicons/react/24/outline';
 import { cn } from '@/lib/utils';
@@ -24,6 +24,7 @@ export default function Modal({
   footer,
   size = 'md',
 }: ModalProps) {
+  const titleId = useId();
   // Escape key
   useEffect(() => {
     if (!isOpen) return;
@@ -50,21 +51,26 @@ export default function Modal({
 
       {/* Panel */}
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
         className={cn(
-          'relative z-10 w-full overflow-hidden rounded-[7px] border border-divider bg-paper shadow-lg',
+          'relative z-10 w-full max-h-[90vh] overflow-y-auto rounded-[7px] border border-divider bg-paper shadow-lg',
           sizeMap[size],
         )}
       >
         {/* Header */}
         <div className="flex items-start gap-4 px-6 pt-6 pb-5">
           <div className="flex-1 min-w-0">
-            <h3 className="font-heading text-xl font-semibold leading-tight text-ink">{title}</h3>
+            <h3 id={titleId} className="font-heading text-xl font-semibold leading-tight text-ink">{title}</h3>
             {description && (
               <p className="mt-1 text-sm text-slate-500 leading-relaxed">{description}</p>
             )}
           </div>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Close"
             className="shrink-0 flex items-center justify-center w-8 h-8 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
           >
             <XMarkIcon className="w-4.5 h-4.5 w-[18px] h-[18px]" />

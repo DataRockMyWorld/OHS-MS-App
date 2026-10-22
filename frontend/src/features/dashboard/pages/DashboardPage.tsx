@@ -315,6 +315,7 @@ const PIPELINE_COLORS: Record<string, string> = {
   open:        '#3b82f6',
   in_progress: '#f97316',
   implemented: '#0d9488',
+  verified:    '#7c3aed',
   closed:      '#94a3b8',
 };
 

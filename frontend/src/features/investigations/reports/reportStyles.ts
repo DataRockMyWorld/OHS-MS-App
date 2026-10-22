@@ -310,6 +310,7 @@ export function statusBadgeStyle(status: string) {
     // CA statuses
     open:        { bg: '#EFF6FF', color: '#1D4ED8' },
     implemented: { bg: '#F0FDF4', color: '#166534' },
+    verified:    { bg: '#F5F3FF', color: '#6D28D9' },
     reopened:    { bg: '#FEF3C7', color: '#B45309' },
   };
   return map[status?.toLowerCase()] ?? { bg: COLORS.surfaceAlt, color: COLORS.textMuted };

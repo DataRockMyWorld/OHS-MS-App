@@ -3,7 +3,10 @@ from django.db import models
 from django.conf import settings
 from django.utils import timezone
 
-from .constants import CAStatus, CAPriority, CAType, CASource, EffectivenessRating
+from .constants import (
+    CAStatus, CAPriority, CAType, CASource, EffectivenessRating,
+    Responsibility, EffectivenessRequirement, NotificationMethod, SiteVerificationOutcome,
+)
 
 
 class CorrectiveActionQuerySet(models.QuerySet):
@@ -65,6 +68,44 @@ class CorrectiveAction(models.Model):
         on_delete=models.SET_NULL,
         related_name='corrective_actions',
     )
+    source_audit_finding = models.ForeignKey(
+        'audits.AuditFinding',
+        null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name='source_for_actions',
+    )
+    source_risk_assessment = models.ForeignKey(
+        'risk_assessments.HazardAssessment',
+        null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name='corrective_actions',
+    )
+    source_legal_review = models.ForeignKey(
+        'legal.LegalComplianceReview',
+        null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name='corrective_actions',
+    )
+    source_objective = models.ForeignKey(
+        'objectives.Objective',
+        null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name='corrective_actions',
+    )
+
+    # Responsibility: internal to GPS, or external (client / site owner). For
+    # external actions GPS keeps a follow-up owner who records notifications
+    # and verifies the correction on site; notification alone never completes it.
+    responsibility = models.CharField(
+        max_length=10, choices=Responsibility.choices, default=Responsibility.INTERNAL,
+    )
+    external_party = models.CharField(max_length=255, blank=True, default='')
+    follow_up_owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name='followed_up_corrective_actions',
+    )
 
     # Assignment
     assigned_to = models.ForeignKey(
@@ -82,6 +123,31 @@ class CorrectiveAction(models.Model):
     # Dates
     target_date = models.DateField(null=True, blank=True)
     implementation_date = models.DateField(null=True, blank=True)
+
+    # Completion (by whoever did the work) and HSE verification are separate.
+    completed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name='completed_corrective_actions',
+    )
+    completed_at = models.DateTimeField(null=True, blank=True)
+    verified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name='verified_corrective_actions',
+    )
+    verified_at = models.DateTimeField(null=True, blank=True)
+    verification_notes = models.TextField(blank=True, default='')
+
+    # Effectiveness: required by default; "not applicable" needs a reason.
+    effectiveness_requirement = models.CharField(
+        max_length=20,
+        choices=EffectivenessRequirement.choices,
+        default=EffectivenessRequirement.REQUIRED,
+    )
+    effectiveness_na_reason = models.TextField(blank=True, default='')
 
     # Closure
     closed_by = models.ForeignKey(
@@ -149,9 +215,14 @@ class CorrectiveAction(models.Model):
 
     @property
     def is_overdue(self) -> bool:
-        if self.target_date and self.status not in (CAStatus.CLOSED,):
+        # Overdue means the work is late; completed and verified work is not.
+        if self.target_date and self.status in (CAStatus.OPEN, CAStatus.IN_PROGRESS, CAStatus.REOPENED):
             return self.target_date < timezone.now().date()
         return False
+
+    def worked_by(self, user) -> bool:
+        """Assignee, creator or GPS follow-up owner."""
+        return user.id in (self.assigned_to_id, self.created_by_id, self.follow_up_owner_id)
 
 
 class CorrectiveActionStatusHistory(models.Model):
@@ -222,3 +293,52 @@ class EffectivenessReview(models.Model):
             f"{self.corrective_action.reference_number} — "
             f"{self.get_rating_display()} on {self.review_date}"
         )
+
+
+class ExternalNotification(models.Model):
+    """
+    A record that the external responsible party was told about an action.
+    Evidence only: recording a notification never changes the action's status.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    organization = models.ForeignKey(
+        'core.Organization', on_delete=models.CASCADE, related_name='ca_external_notifications',
+    )
+    corrective_action = models.ForeignKey(
+        CorrectiveAction, on_delete=models.CASCADE, related_name='external_notifications',
+    )
+    notified_party = models.CharField(max_length=255)
+    method = models.CharField(max_length=10, choices=NotificationMethod.choices)
+    notified_on = models.DateField()
+    notes = models.TextField(blank=True, default='')
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-notified_on', '-created_at']
+
+
+class SiteVerification(models.Model):
+    """
+    GPS site visit checking whether an external party corrected the issue.
+    A "corrected" outcome completes the action; HSE verification and closure follow.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    organization = models.ForeignKey(
+        'core.Organization', on_delete=models.CASCADE, related_name='ca_site_verifications',
+    )
+    corrective_action = models.ForeignKey(
+        CorrectiveAction, on_delete=models.CASCADE, related_name='site_verifications',
+    )
+    visited_on = models.DateField()
+    outcome = models.CharField(max_length=15, choices=SiteVerificationOutcome.choices)
+    notes = models.TextField(blank=True, default='')
+    verified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='ca_site_verifications',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-visited_on', '-created_at']

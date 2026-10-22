@@ -115,6 +115,9 @@ class LegalRequirement(models.Model):
 
 class LegalComplianceReview(models.Model):
     """Audit trail of every compliance assessment performed on a requirement."""
+    # Tenant scope for TenantScopedSerializerMixin (no direct organization FK).
+    TENANT_LOOKUP = 'requirement__organization_id'
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     requirement = models.ForeignKey(
         LegalRequirement,

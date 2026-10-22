@@ -11,6 +11,8 @@ import type {
   CAStats,
   CAFilters,
   PaginatedResponse,
+  CreateExternalNotificationPayload,
+  CreateSiteVerificationPayload,
 } from '../types/ca.types';
 
 const BASE = '/corrective-actions';
@@ -53,5 +55,15 @@ export const correctiveActionsApi = {
   addEffectivenessReview: (id: string, payload: CreateEffectivenessReviewPayload) =>
     apiClient
       .post<CorrectiveAction>(`${BASE}/${id}/effectiveness-reviews/`, payload)
+      .then((r) => r.data),
+
+  addExternalNotification: (id: string, payload: CreateExternalNotificationPayload) =>
+    apiClient
+      .post<CorrectiveAction>(`${BASE}/${id}/external-notifications/`, payload)
+      .then((r) => r.data),
+
+  addSiteVerification: (id: string, payload: CreateSiteVerificationPayload) =>
+    apiClient
+      .post<CorrectiveAction>(`${BASE}/${id}/site-verifications/`, payload)
       .then((r) => r.data),
 };

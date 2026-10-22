@@ -151,6 +151,12 @@ REST_FRAMEWORK = {
         'rest_framework.renderers.JSONRenderer',
     ],
     'EXCEPTION_HANDLER': 'apps.core.exceptions.custom_exception_handler',
+    # Scoped throttles, applied per view with ScopedRateThrottle: the
+    # unauthenticated report form and file uploads.
+    'DEFAULT_THROTTLE_RATES': {
+        'public_report': config('THROTTLE_PUBLIC_REPORT', default='10/hour'),
+        'uploads': config('THROTTLE_UPLOADS', default='120/hour'),
+    },
 }
 
 # JWT

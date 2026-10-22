@@ -2,6 +2,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.core.models import Organization
@@ -42,6 +43,11 @@ class AnonymousReportView(APIView):
     """
     permission_classes = [AllowAny]
     authentication_classes = []  # Bypass JWT auth entirely
+    throttle_scope = 'public_report'
+
+    def get_throttles(self):
+        # Only submissions count; checking availability is free.
+        return [ScopedRateThrottle()] if self.request.method == 'POST' else []
 
     def get(self, request, org_slug):
         org = _get_reporting_organization(org_slug)

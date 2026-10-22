@@ -164,7 +164,7 @@ class InvestigationDetailSerializer(serializers.ModelSerializer):
             'immediate_causes', 'contributing_factors',
             'findings', 'lessons_learned', 'recommendations',
             'target_completion_date', 'actual_completion_date',
-            'closed_by', 'closed_at',
+            'closure_review', 'closed_by', 'closed_at',
             'root_causes', 'team_memberships', 'status_history',
             'allowed_transitions', 'is_overdue',
             'created_at', 'updated_at',
@@ -231,7 +231,7 @@ class InvestigationUpdateSerializer(TenantScopedSerializerMixin, serializers.Mod
             'scope', 'timeline_of_events',
             'immediate_causes', 'contributing_factors',
             'findings', 'lessons_learned', 'recommendations',
-            'target_completion_date',
+            'target_completion_date', 'closure_review',
         ]
 
     def validate(self, data):
@@ -239,6 +239,9 @@ class InvestigationUpdateSerializer(TenantScopedSerializerMixin, serializers.Mod
             raise serializers.ValidationError(
                 'A closed investigation cannot be edited. Reopen it first.'
             )
+        request = self.context.get('request')
+        if 'closure_review' in data and request and not request.user.has_capability('ohs.manage'):
+            raise serializers.ValidationError({'closure_review': 'Only the HSE Manager records the closure review.'})
         return data
 
     def validate_lead_investigator(self, value):

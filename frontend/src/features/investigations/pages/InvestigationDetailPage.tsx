@@ -24,6 +24,9 @@ import { Tabs, TabList, Tab, TabPanel } from '@/components/ui/Tabs';
 import { formatDate, formatDateTime } from '@/lib/utils';
 import { useInvestigation } from '../hooks/useInvestigations';
 import GenerateReportButton from '../reports/GenerateReportButton';
+import ClosureCard from '../components/ClosureCard';
+import { useAuth } from '@/contexts/AuthContext';
+import { can } from '@/lib/permissions';
 import {
   useUpdateInvestigation,
   useAddRootCause,
@@ -695,6 +698,7 @@ export default function InvestigationDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [activeTab, setActiveTab] = useState('overview');
 
+  const { user } = useAuth();
   const { data: investigation, isLoading, error } = useInvestigation(id!);
 
   if (isLoading) return <DetailSkeleton />;
@@ -717,7 +721,7 @@ export default function InvestigationDetailPage() {
 
   return (
     <div className="min-h-screen bg-stone-50">
-      <div className="max-w-[1280px] mx-auto px-8 py-8">
+      <div className="max-w-[1280px] mx-auto px-4 py-6 lg:px-8 lg:py-8">
 
         {/* ── Breadcrumb ─────────────────────────────────────────────────────── */}
         <div className="flex items-center gap-2 mb-6 text-sm">
@@ -790,24 +794,26 @@ export default function InvestigationDetailPage() {
             <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
               <GenerateReportButton investigation={investigation} variant="rex" />
               <GenerateReportButton investigation={investigation} variant="investigation" />
-              <Link to={`/corrective-actions/new?investigation=${investigation.id}`}>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  iconLeft={<CheckCircleIcon className="w-3.5 h-3.5" />}
-                >
-                  Raise Corrective Action
-                </Button>
-              </Link>
+              {can.manageCAs(user) && investigation.status !== 'closed' && (
+                <Link to={`/corrective-actions/new?investigation=${investigation.id}`}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    iconLeft={<CheckCircleIcon className="w-3.5 h-3.5" />}
+                  >
+                    Raise Corrective Action
+                  </Button>
+                </Link>
+              )}
             </div>
           </div>
         </div>
 
         {/* ── Main two-column layout ─────────────────────────────────────────── */}
-        <div className="grid grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
 
           {/* ── Left: Tabbed content ─────────────────────────────────────────── */}
-          <div className="col-span-2">
+          <div className="min-w-0 lg:col-span-2">
             <div className="bg-white rounded-2xl border border-stone-100 shadow-sm overflow-hidden">
               <Tabs value={activeTab} onChange={setActiveTab}>
                 <TabList className="px-4 bg-white">
@@ -847,6 +853,8 @@ export default function InvestigationDetailPage() {
 
           {/* ── Right: Sidebar ───────────────────────────────────────────────── */}
           <div className="space-y-5">
+
+            <ClosureCard investigation={investigation} />
 
             {/* Key Dates */}
             <Card className="border-stone-100 rounded-2xl">

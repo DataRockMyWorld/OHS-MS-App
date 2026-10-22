@@ -4,7 +4,8 @@ import type { CAStatus } from '../types/ca.types';
 const STATUS_MAP: Record<CAStatus, { label: string; variant: BadgeVariant }> = {
   open:        { label: 'Open',                      variant: 'blue'   },
   in_progress: { label: 'In Progress',               variant: 'amber'  },
-  implemented: { label: 'Awaiting Review',            variant: 'orange' },
+  implemented: { label: 'Completed',                 variant: 'orange' },
+  verified:    { label: 'Verified',                  variant: 'purple' },
   closed:      { label: 'Closed',                    variant: 'teal'   },
   reopened:    { label: 'Reopened',                  variant: 'red'    },
 };

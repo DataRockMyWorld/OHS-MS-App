@@ -92,6 +92,9 @@ class Audit(models.Model):
 
 
 class AuditFinding(models.Model):
+    # Tenant scope for TenantScopedSerializerMixin (no direct organization FK).
+    TENANT_LOOKUP = 'audit__organization_id'
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     audit = models.ForeignKey(
         Audit,

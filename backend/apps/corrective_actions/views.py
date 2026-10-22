@@ -19,10 +19,14 @@ from .serializers import (
     EffectivenessReviewSerializer,
     EffectivenessReviewCreateSerializer,
     CAStatsSerializer,
+    ExternalNotificationSerializer,
+    ExternalNotificationCreateSerializer,
+    SiteVerificationSerializer,
+    SiteVerificationCreateSerializer,
 )
 from apps.accounts.capabilities import Capability
 from apps.core.permissions import HasCapability
-from .permissions import CAPermission, IsHSEManagerOrAbove, IsOrgAdminOrAbove
+from .permissions import CAPermission, IsOrgAdminOrAbove
 from .filters import CAFilter
 from .services import (
     CorrectiveActionService,
@@ -60,6 +64,7 @@ class CorrectiveActionViewSet(viewsets.ModelViewSet):
                 'closed_by',
                 'source_investigation',
                 'source_incident',
+                'follow_up_owner',
             )
             .annotate(
                 _effectiveness_review_count=Count('effectiveness_reviews', distinct=True),
@@ -68,7 +73,7 @@ class CorrectiveActionViewSet(viewsets.ModelViewSet):
         # Without records.view_all (GPS staff), members see only actions
         # assigned to them or raised by them.
         if not user.has_capability(Capability.RECORDS_VIEW_ALL):
-            qs = qs.filter(Q(assigned_to=user) | Q(created_by=user))
+            qs = qs.filter(Q(assigned_to=user) | Q(created_by=user) | Q(follow_up_owner=user))
         return qs
 
     def get_serializer_class(self):
@@ -98,10 +103,10 @@ class CorrectiveActionViewSet(viewsets.ModelViewSet):
         return Response(detail_serializer.data, status=status.HTTP_201_CREATED)
 
     def partial_update(self, request, *args, **kwargs):
-        response = super().partial_update(request, *args, **kwargs)
+        # Editing never moves the status: completion, verification and closure
+        # are explicit transitions.
+        super().partial_update(request, *args, **kwargs)
         instance = self.get_object()
-        CorrectiveActionService.auto_advance(instance)
-        instance.refresh_from_db()
         return Response(
             CADetailSerializer(instance, context=self.get_serializer_context()).data
         )
@@ -146,7 +151,9 @@ class CorrectiveActionViewSet(viewsets.ModelViewSet):
                 changed_by=request.user,
                 comment=serializer.validated_data.get('comment', ''),
             )
-        except (InvalidStatusTransitionError, TransitionPermissionError) as exc:
+        except TransitionPermissionError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_403_FORBIDDEN)
+        except InvalidStatusTransitionError as exc:
             return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
         return Response(
@@ -176,30 +183,71 @@ class CorrectiveActionViewSet(viewsets.ModelViewSet):
                 ).data
             )
 
-        # POST — add a review
-        if not IsHSEManagerOrAbove().has_permission(request, self):
-            return Response(
-                {'detail': 'Only HSE Managers or above can record effectiveness reviews.'},
-                status=status.HTTP_403_FORBIDDEN,
-            )
-
+        # POST — add a review (HSE only; enforced in the service)
         serializer = EffectivenessReviewCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
         try:
-            review = CorrectiveActionService.add_effectiveness_review(
+            CorrectiveActionService.add_effectiveness_review(
                 ca=ca,
                 data=serializer.validated_data,
                 reviewer=request.user,
             )
+        except TransitionPermissionError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_403_FORBIDDEN)
         except EffectivenessReviewError as exc:
             return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
 
-        # Re-fetch ca for updated status
         ca.refresh_from_db()
         return Response(
             CADetailSerializer(ca, context=self.get_serializer_context()).data,
             status=status.HTTP_201_CREATED,
+        )
+
+    # ── External actions: notifications and site verification ────────────────
+
+    def _record(self, request, *, create_serializer, service_call):
+        ca = self.get_object()
+        serializer = create_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            service_call(ca, serializer.validated_data, request.user)
+        except TransitionPermissionError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_403_FORBIDDEN)
+        except CAServiceError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        ca.refresh_from_db()
+        return Response(
+            CADetailSerializer(ca, context=self.get_serializer_context()).data,
+            status=status.HTTP_201_CREATED,
+        )
+
+    @action(detail=True, methods=['get', 'post'], url_path='external-notifications')
+    def external_notifications(self, request, pk=None):
+        """Evidence that the external party was told. Never changes the status."""
+        if request.method == 'GET':
+            qs = self.get_object().external_notifications.select_related('recorded_by')
+            return Response(ExternalNotificationSerializer(qs, many=True).data)
+        return self._record(
+            request,
+            create_serializer=ExternalNotificationCreateSerializer,
+            service_call=lambda ca, data, user: CorrectiveActionService.record_external_notification(
+                ca=ca, data=data, recorded_by=user,
+            ),
+        )
+
+    @action(detail=True, methods=['get', 'post'], url_path='site-verifications')
+    def site_verifications(self, request, pk=None):
+        """GPS site visit; a confirmed correction completes an external action."""
+        if request.method == 'GET':
+            qs = self.get_object().site_verifications.select_related('verified_by')
+            return Response(SiteVerificationSerializer(qs, many=True).data)
+        return self._record(
+            request,
+            create_serializer=SiteVerificationCreateSerializer,
+            service_call=lambda ca, data, user: CorrectiveActionService.record_site_verification(
+                ca=ca, data=data, verified_by=user,
+            ),
         )
 
     # ── Stats ───────────────────────────────────────────────────────────────────

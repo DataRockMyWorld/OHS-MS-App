@@ -22,7 +22,8 @@ import { CA_TYPE_LABELS } from '../types/ca.types';
 const STATUS_OPTIONS: { value: CAStatus; label: string }[] = [
   { value: 'open',        label: 'Open' },
   { value: 'in_progress', label: 'In Progress' },
-  { value: 'implemented', label: 'Awaiting Review' },
+  { value: 'implemented', label: 'Completed — awaiting verification' },
+  { value: 'verified',    label: 'Verified — awaiting effectiveness' },
   { value: 'closed',      label: 'Closed' },
   { value: 'reopened',    label: 'Reopened' },
 ];
