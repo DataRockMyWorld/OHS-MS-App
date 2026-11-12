@@ -45,6 +45,9 @@ api_v1_urlpatterns = [
     # Potential incidents, issues, PI targets and league
     path('', include('apps.observations.urls')),
 
+    # Documented information: controlled documents, external documents, records
+    path('', include('apps.documents.urls')),
+
     # Public (anonymous reporting — no auth required)
     path('', include('apps.incidents.public_urls')),
 ]

@@ -3,7 +3,8 @@ import { hasCapability, type Capability } from '@/lib/permissions';
 import UnauthorizedPage from '@/pages/UnauthorizedPage';
 
 interface RequireCapabilityProps {
-  capability: Capability;
+  /** One capability, or a list of which any one is enough. */
+  capability: Capability | Capability[];
   children: React.ReactNode;
 }
 
@@ -15,7 +16,8 @@ interface RequireCapabilityProps {
 export default function RequireCapability({ capability, children }: RequireCapabilityProps) {
   const { user } = useAuth();
 
-  if (!hasCapability(user, capability)) {
+  const options = Array.isArray(capability) ? capability : [capability];
+  if (!options.some((c) => hasCapability(user, c))) {
     return <UnauthorizedPage />;
   }
 

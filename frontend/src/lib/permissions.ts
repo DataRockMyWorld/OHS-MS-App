@@ -15,6 +15,7 @@ export const CAPABILITIES = {
   dashboardView: 'dashboard.view',
   reportsView: 'reports.view',
   teamView: 'team.view',
+  documentsMaintain: 'documents.maintain',
   ohsManage: 'ohs.manage',
   orgAdminister: 'org.administer',
 } as const;
@@ -30,6 +31,7 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   'dashboard.view': 'View organization dashboards',
   'reports.view': 'View reports',
   'team.view': 'View the team directory',
+  'documents.maintain': 'Maintain the document register and distribution',
   'ohs.manage': 'Manage OHS (HSE Manager)',
   'org.administer': 'Administer members and access',
 };
@@ -52,7 +54,7 @@ export const PROFILE_CAPABILITIES: Record<AccessProfile, Capability[]> = {
 /** ohs.manage implies everything except org.administer — mirrors IMPLIED. */
 export const OHS_MANAGE_IMPLIES: Capability[] = [
   'incidents.report', 'records.view_all', 'investigations.contribute', 'actions.raise',
-  'registers.view', 'dashboard.view', 'reports.view', 'team.view',
+  'registers.view', 'dashboard.view', 'reports.view', 'team.view', 'documents.maintain',
 ];
 
 export function profileCapabilities(profile: AccessProfile | '' | undefined): Set<Capability> {
@@ -96,6 +98,11 @@ export const can = {
   logMeasurements:      (u?: HasCapabilities | null) => hasCapability(u, 'ohs.manage'),
   /** Create/edit objectives */
   manageObjectives:     (u?: HasCapabilities | null) => hasCapability(u, 'ohs.manage'),
+  /** Register documents, prepare drafts, record distribution and reviews (HSE Officer) */
+  maintainDocuments:    (u?: HasCapabilities | null) => hasCapability(u, 'documents.maintain'),
+  /** See the whole document register, not only documents in effect */
+  viewDocumentRegister: (u?: HasCapabilities | null) =>
+    hasCapability(u, 'registers.view') || hasCapability(u, 'documents.maintain'),
   /** Invite and edit members, grant access */
   administerMembers:    (u?: HasCapabilities | null) => hasCapability(u, 'org.administer'),
 };

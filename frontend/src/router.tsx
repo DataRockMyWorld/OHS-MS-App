@@ -48,6 +48,13 @@ const HazardIssueListPage = lazy(() => import('@/features/observations/pages/Iss
 const HazardIssueDetailPage = lazy(() => import('@/features/observations/pages/IssueDetailPage'));
 const LeaguePage = lazy(() => import('@/features/observations/pages/LeaguePage'));
 const PITargetsPage = lazy(() => import('@/features/observations/pages/PITargetsPage'));
+const DocumentLibraryPage = lazy(() => import('@/features/documents/pages/LibraryPage'));
+const DocumentRegisterPage = lazy(() => import('@/features/documents/pages/RegisterPage'));
+const NewDocumentPage = lazy(() => import('@/features/documents/pages/NewDocumentPage'));
+const DocumentDetailPage = lazy(() => import('@/features/documents/pages/DocumentDetailPage'));
+const ChangeRequestsPage = lazy(() => import('@/features/documents/pages/ChangeRequestsPage'));
+const RecordsPage = lazy(() => import('@/features/documents/pages/RecordsPage'));
+const RetentionPage = lazy(() => import('@/features/documents/pages/RetentionPage'));
 const LegalRequirementDetailPage = lazy(() => import('@/features/legal/pages/LegalRequirementDetailPage'));
 
 export const router = createBrowserRouter([
@@ -242,6 +249,34 @@ export const router = createBrowserRouter([
       {
         path: 'legal/:id',
         element: <RequireCapability capability="registers.view"><LegalRequirementDetailPage /></RequireCapability>,
+      },
+      {
+        path: 'documents',
+        element: <DocumentLibraryPage />,
+      },
+      {
+        path: 'documents/register',
+        element: <RequireCapability capability={['registers.view', 'documents.maintain']}><DocumentRegisterPage /></RequireCapability>,
+      },
+      {
+        path: 'documents/new',
+        element: <RequireCapability capability="documents.maintain"><NewDocumentPage /></RequireCapability>,
+      },
+      {
+        path: 'documents/change-requests',
+        element: <ChangeRequestsPage />,
+      },
+      {
+        path: 'documents/records',
+        element: <RequireCapability capability="records.view_all"><RecordsPage /></RequireCapability>,
+      },
+      {
+        path: 'documents/retention',
+        element: <RequireCapability capability={['registers.view', 'documents.maintain']}><RetentionPage /></RequireCapability>,
+      },
+      {
+        path: 'documents/:id',
+        element: <DocumentDetailPage />,
       },
     ],
   },

@@ -24,6 +24,7 @@ from apps.accounts.capabilities import Capability
 from apps.accounts.models import Notification, NotificationType
 from apps.accounts.services import AccessService
 from apps.core.models import Organization
+from apps.core.numbering import next_reference
 from .constants import (
     ALLOWED_PHOTO_MIME_TYPES,
     Impact,
@@ -52,22 +53,6 @@ def month_start(day: date) -> date:
 
 def month_end(first: date) -> date:
     return (first.replace(day=28) + timedelta(days=4)).replace(day=1) - timedelta(days=1)
-
-
-def next_reference(model, organization_id, prefix: str) -> str:
-    """
-    Next per-organization reference (e.g. PI-2026-0007). The organization row is
-    locked so concurrent submissions in one tenant cannot draw the same number.
-    """
-    Organization.objects.select_for_update().filter(pk=organization_id).first()
-    year = timezone.now().year
-    stem = f"{prefix}-{year}-"
-    last = (
-        model.objects.filter(organization_id=organization_id, reference_number__startswith=stem)
-        .order_by('-reference_number').values_list('reference_number', flat=True).first()
-    )
-    seq = int(last.rsplit('-', 1)[-1]) + 1 if last else 1
-    return f"{stem}{seq:04d}"
 
 
 class PotentialIncidentService:

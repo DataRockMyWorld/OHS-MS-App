@@ -10,7 +10,7 @@ export interface NavItem {
 /**
  * Sidebar / mobile menu, in the GPS prototype's order. Only modules with a
  * working route are listed; prototype modules that don't exist yet (potential
- * incidents, training, PPE, documents, monthly reports) are added here when
+ * incidents, training, PPE, monthly reports) are added here when
  * their routes ship, never as placeholders.
  */
 export const NAV_ITEMS: NavItem[] = [
@@ -25,6 +25,7 @@ export const NAV_ITEMS: NavItem[] = [
   { label: 'HIRA', href: '/risk-assessments', capability: 'registers.view' },
   { label: 'Legal & other requirements', href: '/legal', capability: 'registers.view' },
   { label: 'Audits', href: '/audits', capability: 'registers.view' },
+  { label: 'Documents', href: '/documents' },
   { label: 'Reports', href: '/reports', capability: 'reports.view' },
   { label: 'Team', href: '/team', capability: 'team.view' },
   { label: 'PI league', href: '/pi-league' },
@@ -46,6 +47,7 @@ const OTHER_TITLES: Record<string, string> = {
   '/incidents/new': 'Report incident',
   '/potential-incidents/new': 'Report a PI',
   '/pi-targets': 'PI targets',
+  '/documents/new': 'Register document',
 };
 
 export function visibleItems(items: NavItem[], user: { capabilities?: string[] } | null | undefined): NavItem[] {

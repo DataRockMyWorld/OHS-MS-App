@@ -140,6 +140,25 @@ class PermissionMatrixTests(TestCase):
     def test_league_table_open_to_members(self):
         self.assertEqual(client_for(self.staff).get('/api/v1/objectives/league-table/').status_code, 200)
 
+    # ── Documents ───────────────────────────────────────────────────────────
+
+    def test_document_control_needs_documents_maintain(self):
+        officer = make_member(self.org, 'staff', 'hal-officer', extra=[Capability.DOCUMENTS_MAINTAIN])
+        expectations = {self.hse: 200, officer: 200, self.staff: 403, self.observer: 403, self.viewer: 403}
+        for user, code in expectations.items():
+            with self.subTest(user=user.username):
+                self.assertEqual(client_for(user).get('/api/v1/documents/attention/').status_code, code)
+                self.assertEqual(client_for(user).get('/api/v1/document-settings/').status_code, code)
+        # The library and change requests are open to every member.
+        for user in (self.staff, self.observer):
+            with self.subTest(user=user.username):
+                self.assertEqual(client_for(user).get('/api/v1/documents/').status_code, 200)
+                self.assertEqual(client_for(user).get('/api/v1/document-change-requests/').status_code, 200)
+        # Numbering and approvals stay with the HSE Manager.
+        self.assertEqual(
+            client_for(officer).patch('/api/v1/document-settings/', {'id_prefix': 'X'}, format='json').status_code, 403,
+        )
+
     # ── Records ─────────────────────────────────────────────────────────────
 
     def test_reporting_needs_incidents_report(self):

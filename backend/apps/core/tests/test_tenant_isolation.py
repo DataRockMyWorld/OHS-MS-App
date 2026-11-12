@@ -6,6 +6,7 @@ write endpoints, even when B knows (or guesses) the object's UUID.
 import uuid
 from datetime import date, timedelta
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.utils import timezone
 
@@ -13,6 +14,7 @@ from apps.audits.models import Audit
 from apps.context.models import ContextIssue, InterestedParty, RiskOrOpportunity
 from apps.corrective_actions.models import CorrectiveAction
 from apps.corrective_actions.services import CorrectiveActionService
+from apps.documents.services import ChangeRequestService, DocumentService, RecordService
 from apps.core.testing import (
     client_for, incident_payload, make_department, make_org, make_site, make_user, result_ids,
 )
@@ -84,6 +86,20 @@ class TenantIsolationTests(TestCase):
             organization_id=cls.org_a.id, created_by=cls.admin_a,
             data={'title': 'A issue', 'observation_type': 'unsafe_act'},
         )
+        cls.document_a = DocumentService.create(organization_id=cls.org_a.id, by=cls.admin_a, data={
+            'doc_number': 'A-HSP-750', 'title': 'A procedure', 'category': 'system_procedure',
+            'owner_role': 'HSE Manager',
+        })
+        cls.dcr_a = ChangeRequestService.submit(data={'document': cls.document_a, 'description': 'A only'},
+                                                by=cls.admin_a)
+        cls.record_class_a = RecordService.save_class(organization_id=cls.org_a.id, by=cls.admin_a, data={
+            'name': 'A permits', 'owner_role': 'HSE Manager', 'storage_location': 'App',
+            'retention_months': 60, 'retention_rule': '5 years', 'disposal_method': 'Shred',
+        })
+        cls.record_a = RecordService.create(organization_id=cls.org_a.id, by=cls.admin_a, data={
+            'record_class': cls.record_class_a, 'title': 'A permit', 'record_date': today,
+            'responsible_name': 'Alice',
+        }, file=SimpleUploadedFile('a.pdf', b'%PDF-1.4 synthetic', content_type='application/pdf'))
         cls.anon_a = AnonymousIncidentReport.objects.create(
             organization=cls.org_a, title='A anon', description='A only', date_of_incident=today,
         )
@@ -112,6 +128,11 @@ class TenantIsolationTests(TestCase):
             ('potential incident', '/api/v1/potential-incidents/',
              f'/api/v1/potential-incidents/{self.pi_a.id}/'),
             ('issue', '/api/v1/issues/', f'/api/v1/issues/{self.issue_obs_a.id}/'),
+            ('document', '/api/v1/documents/', f'/api/v1/documents/{self.document_a.id}/'),
+            ('document change request', '/api/v1/document-change-requests/',
+             f'/api/v1/document-change-requests/{self.dcr_a.id}/'),
+            ('record class', '/api/v1/record-classes/', f'/api/v1/record-classes/{self.record_class_a.id}/'),
+            ('record', '/api/v1/records/', f'/api/v1/records/{self.record_a.id}/'),
         ]
 
     def test_owner_organization_can_see_each_resource(self):
