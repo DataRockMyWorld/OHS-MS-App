@@ -3,7 +3,6 @@
 export interface LinkedModule {
   label: string;
   href: string;
-  available: boolean;
 }
 
 export interface ClauseItem {
@@ -206,7 +205,7 @@ export const ISO_45001: TopClause[] = [
           'When was the context last reviewed, and what changed as a result?',
         ],
         linkedModules: [
-          { label: 'Risk Assessments', href: '/risk-assessments', available: false },
+          { label: 'HIRA', href: '/risk-assessments' },
         ],
       },
       {
@@ -349,7 +348,7 @@ export const ISO_45001: TopClause[] = [
           'When was the policy last reviewed, and what prompted the review?',
         ],
         linkedModules: [
-          { label: 'Documents', href: '/documents', available: false },
+          { label: 'Documents', href: '/documents' },
         ],
       },
       {
@@ -435,7 +434,7 @@ export const ISO_45001: TopClause[] = [
           'Does the planning process explicitly connect context and stakeholder requirements to risk identification?',
         ],
         linkedModules: [
-          { label: 'Risk Assessments', href: '/risk-assessments', available: false },
+          { label: 'HIRA', href: '/risk-assessments' },
         ],
         children: [
           {
@@ -458,7 +457,7 @@ export const ISO_45001: TopClause[] = [
               'Are plans for addressing risks and opportunities integrated into operational processes?',
             ],
             linkedModules: [
-              { label: 'Risk Assessments', href: '/risk-assessments', available: false },
+              { label: 'HIRA', href: '/risk-assessments' },
             ],
           },
           {
@@ -487,8 +486,8 @@ export const ISO_45001: TopClause[] = [
               'Are OH&S opportunities (not just risks) identified and documented?',
             ],
             linkedModules: [
-              { label: 'Risk Assessments', href: '/risk-assessments', available: false },
-              { label: 'Incidents', href: '/incidents', available: true },
+              { label: 'HIRA', href: '/risk-assessments' },
+              { label: 'Incidents', href: '/incidents' },
             ],
           },
           {
@@ -515,7 +514,7 @@ export const ISO_45001: TopClause[] = [
               'How are changes to legal requirements communicated to relevant personnel?',
             ],
             linkedModules: [
-              { label: 'Documents', href: '/documents', available: false },
+              { label: 'Documents', href: '/documents' },
             ],
           },
           {
@@ -540,8 +539,8 @@ export const ISO_45001: TopClause[] = [
               'Are OH&S actions integrated into operational plans and budgets, or managed in isolation?',
             ],
             linkedModules: [
-              { label: 'Corrective Actions', href: '/corrective-actions', available: false },
-              { label: 'Risk Assessments', href: '/risk-assessments', available: false },
+              { label: 'Actions', href: '/corrective-actions' },
+              { label: 'HIRA', href: '/risk-assessments' },
             ],
           },
         ],
@@ -569,8 +568,8 @@ export const ISO_45001: TopClause[] = [
           'How were workers involved in setting OH&S objectives?',
         ],
         linkedModules: [
-          { label: 'Objectives & KPIs', href: '/objectives', available: false },
-          { label: 'Reports', href: '/reports', available: false },
+          { label: 'Objectives', href: '/objectives' },
+          { label: 'Reports', href: '/reports' },
         ],
         children: [
           {
@@ -597,7 +596,7 @@ export const ISO_45001: TopClause[] = [
               'Are objectives reviewed at management review meetings?',
             ],
             linkedModules: [
-              { label: 'Objectives & KPIs', href: '/objectives', available: false },
+              { label: 'Objectives', href: '/objectives' },
             ],
           },
           {
@@ -620,7 +619,7 @@ export const ISO_45001: TopClause[] = [
               'What happens when an objective is not achieved on time?',
             ],
             linkedModules: [
-              { label: 'Objectives & KPIs', href: '/objectives', available: false },
+              { label: 'Objectives', href: '/objectives' },
             ],
           },
         ],
@@ -776,7 +775,7 @@ export const ISO_45001: TopClause[] = [
               'How are changes to OH&S procedures communicated to affected workers before the change takes effect?',
             ],
             linkedModules: [
-              { label: 'Incidents', href: '/incidents', available: true },
+              { label: 'Incidents', href: '/incidents' },
             ],
           },
           {
@@ -799,7 +798,7 @@ export const ISO_45001: TopClause[] = [
               'Has the organization shared emergency response information with local emergency services?',
             ],
             linkedModules: [
-              { label: 'Incidents', href: '/incidents', available: true },
+              { label: 'Incidents', href: '/incidents' },
             ],
           },
         ],
@@ -827,7 +826,7 @@ export const ISO_45001: TopClause[] = [
           'How long are OH&S records retained, and is this consistent with legal requirements?',
         ],
         linkedModules: [
-          { label: 'Documents', href: '/documents', available: false },
+          { label: 'Documents', href: '/documents' },
         ],
         children: [
           {
@@ -849,7 +848,7 @@ export const ISO_45001: TopClause[] = [
               'Is the level of documentation proportionate to the organization\'s complexity and risk?',
             ],
             linkedModules: [
-              { label: 'Documents', href: '/documents', available: false },
+              { label: 'Documents', href: '/documents' },
             ],
           },
           {
@@ -872,7 +871,7 @@ export const ISO_45001: TopClause[] = [
               'How are employees prevented from using superseded versions?',
             ],
             linkedModules: [
-              { label: 'Documents', href: '/documents', available: false },
+              { label: 'Documents', href: '/documents' },
             ],
           },
           {
@@ -899,7 +898,7 @@ export const ISO_45001: TopClause[] = [
               'How is externally sourced documented information (e.g. regulations, SDSs) managed?',
             ],
             linkedModules: [
-              { label: 'Documents', href: '/documents', available: false },
+              { label: 'Documents', href: '/documents' },
             ],
           },
         ],
@@ -938,7 +937,7 @@ export const ISO_45001: TopClause[] = [
           'How does the organization verify that operational controls are being followed in practice?',
         ],
         linkedModules: [
-          { label: 'Risk Assessments', href: '/risk-assessments', available: false },
+          { label: 'HIRA', href: '/risk-assessments' },
         ],
         children: [
           {
@@ -963,8 +962,8 @@ export const ISO_45001: TopClause[] = [
               'How are ergonomic risks and mental health considerations addressed in work design?',
             ],
             linkedModules: [
-              { label: 'Risk Assessments', href: '/risk-assessments', available: false },
-              { label: 'Audits', href: '/audits', available: false },
+              { label: 'HIRA', href: '/risk-assessments' },
+              { label: 'Audits', href: '/audits' },
             ],
           },
           {
@@ -990,8 +989,8 @@ export const ISO_45001: TopClause[] = [
               'Are there examples of hazards that have been fully eliminated in recent periods?',
             ],
             linkedModules: [
-              { label: 'Risk Assessments', href: '/risk-assessments', available: false },
-              { label: 'Incidents', href: '/incidents', available: true },
+              { label: 'HIRA', href: '/risk-assessments' },
+              { label: 'Incidents', href: '/incidents' },
             ],
           },
           {
@@ -1017,7 +1016,7 @@ export const ISO_45001: TopClause[] = [
               'Are records maintained of all change assessments?',
             ],
             linkedModules: [
-              { label: 'Risk Assessments', href: '/risk-assessments', available: false },
+              { label: 'HIRA', href: '/risk-assessments' },
             ],
           },
           {
@@ -1086,7 +1085,7 @@ export const ISO_45001: TopClause[] = [
                   'Are contractor incident and near miss data captured and analysed?',
                 ],
                 linkedModules: [
-                  { label: 'Incidents', href: '/incidents', available: true },
+                  { label: 'Incidents', href: '/incidents' },
                 ],
               },
               {
@@ -1141,7 +1140,7 @@ export const ISO_45001: TopClause[] = [
           'Are first aid facilities and trained first aiders available and adequate for the hazard profile?',
         ],
         linkedModules: [
-          { label: 'Incidents', href: '/incidents', available: true },
+          { label: 'Incidents', href: '/incidents' },
         ],
       },
     ],
@@ -1179,7 +1178,7 @@ export const ISO_45001: TopClause[] = [
           'How is performance data analysed and communicated to management?',
         ],
         linkedModules: [
-          { label: 'Reports', href: '/reports', available: false },
+          { label: 'Reports', href: '/reports' },
         ],
         children: [
           {
@@ -1207,8 +1206,8 @@ export const ISO_45001: TopClause[] = [
               'What trend analysis is performed on OH&S data?',
             ],
             linkedModules: [
-              { label: 'Incidents', href: '/incidents', available: true },
-              { label: 'Reports', href: '/reports', available: false },
+              { label: 'Incidents', href: '/incidents' },
+              { label: 'Reports', href: '/reports' },
             ],
           },
           {
@@ -1234,8 +1233,8 @@ export const ISO_45001: TopClause[] = [
               'Is the compliance evaluation process independent enough to provide objective results?',
             ],
             linkedModules: [
-              { label: 'Audits', href: '/audits', available: false },
-              { label: 'Reports', href: '/reports', available: false },
+              { label: 'Audits', href: '/audits' },
+              { label: 'Reports', href: '/reports' },
             ],
           },
         ],
@@ -1262,7 +1261,7 @@ export const ISO_45001: TopClause[] = [
           'Are audit findings tracked to closure?',
         ],
         linkedModules: [
-          { label: 'Audits', href: '/audits', available: false },
+          { label: 'Audits', href: '/audits' },
         ],
         children: [
           {
@@ -1287,7 +1286,7 @@ export const ISO_45001: TopClause[] = [
               'Are audit findings used as inputs to management review (9.3)?',
             ],
             linkedModules: [
-              { label: 'Audits', href: '/audits', available: false },
+              { label: 'Audits', href: '/audits' },
             ],
           },
           {
@@ -1314,7 +1313,7 @@ export const ISO_45001: TopClause[] = [
               'What is the average time taken from audit finding to corrective action closure?',
             ],
             linkedModules: [
-              { label: 'Audits', href: '/audits', available: false },
+              { label: 'Audits', href: '/audits' },
             ],
           },
         ],
@@ -1343,8 +1342,8 @@ export const ISO_45001: TopClause[] = [
           'Does top management personally attend and engage in management reviews?',
         ],
         linkedModules: [
-          { label: 'Reports', href: '/reports', available: false },
-          { label: 'Objectives & KPIs', href: '/objectives', available: false },
+          { label: 'Reports', href: '/reports' },
+          { label: 'Objectives', href: '/objectives' },
         ],
       },
     ],
@@ -1381,8 +1380,8 @@ export const ISO_45001: TopClause[] = [
           'How does the organization prioritize improvement opportunities?',
         ],
         linkedModules: [
-          { label: 'Corrective Actions', href: '/corrective-actions', available: false },
-          { label: 'Objectives & KPIs', href: '/objectives', available: false },
+          { label: 'Actions', href: '/corrective-actions' },
+          { label: 'Objectives', href: '/objectives' },
         ],
       },
       {
@@ -1417,9 +1416,9 @@ export const ISO_45001: TopClause[] = [
           'Are workers actively involved and consulted in the investigation process?',
         ],
         linkedModules: [
-          { label: 'Incidents', href: '/incidents', available: true },
-          { label: 'Corrective Actions', href: '/corrective-actions', available: false },
-          { label: 'Investigations', href: '/investigations', available: false },
+          { label: 'Incidents', href: '/incidents' },
+          { label: 'Actions', href: '/corrective-actions' },
+          { label: 'Investigations', href: '/investigations' },
         ],
       },
       {
@@ -1446,9 +1445,9 @@ export const ISO_45001: TopClause[] = [
           'Is there evidence that management review outputs (9.3) have led to system improvements?',
         ],
         linkedModules: [
-          { label: 'Objectives & KPIs', href: '/objectives', available: false },
-          { label: 'Reports', href: '/reports', available: false },
-          { label: 'Incidents', href: '/incidents', available: true },
+          { label: 'Objectives', href: '/objectives' },
+          { label: 'Reports', href: '/reports' },
+          { label: 'Incidents', href: '/incidents' },
         ],
       },
     ],

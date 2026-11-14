@@ -12,6 +12,8 @@ import {
   ShieldCheckIcon,
 } from '@heroicons/react/24/outline';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/contexts/AuthContext';
+import { moduleStatus } from '@/components/layout/navigation';
 import {
   ISO_45001,
   findClauseById,
@@ -149,7 +151,16 @@ function SectionHeading({
 }
 
 function LinkedModulePill({ mod }: { mod: LinkedModule }) {
-  if (mod.available) {
+  const { user } = useAuth();
+  const status = moduleStatus(mod.href, user);
+  if (status === 'restricted') {
+    return (
+      <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-100 text-xs font-medium text-slate-500">
+        {mod.label}
+      </span>
+    );
+  }
+  if (status === 'open') {
     return (
       <Link
         to={mod.href}
@@ -222,7 +233,7 @@ function ClauseContent({ clause }: { clause: ClauseItem }) {
           <span className="font-mono text-xs text-slate-400 bg-slate-100 px-2 py-0.5 rounded-md">
             ISO 45001:2018 §{clause.number}
           </span>
-          {clause.linkedModules.some((m) => m.available) && (
+          {clause.linkedModules.some((m) => moduleStatus(m.href, null) !== 'planned') && (
             <span className="text-xs text-primary-600 font-medium bg-primary-50 px-2 py-0.5 rounded-md border border-primary-100">
               Module Available
             </span>
