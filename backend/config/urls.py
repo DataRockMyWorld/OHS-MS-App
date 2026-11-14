@@ -48,6 +48,9 @@ api_v1_urlpatterns = [
     # Documented information: controlled documents, external documents, records
     path('', include('apps.documents.urls')),
 
+    # Monthly OHS reports
+    path('', include('apps.monthly_reports.urls')),
+
     # Public (anonymous reporting — no auth required)
     path('', include('apps.incidents.public_urls')),
 ]

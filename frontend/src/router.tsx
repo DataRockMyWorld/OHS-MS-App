@@ -55,6 +55,8 @@ const DocumentDetailPage = lazy(() => import('@/features/documents/pages/Documen
 const ChangeRequestsPage = lazy(() => import('@/features/documents/pages/ChangeRequestsPage'));
 const RecordsPage = lazy(() => import('@/features/documents/pages/RecordsPage'));
 const RetentionPage = lazy(() => import('@/features/documents/pages/RetentionPage'));
+const MonthlyReportsPage = lazy(() => import('@/features/monthly_reports/pages/MonthlyReportsPage'));
+const MonthlyReportPage = lazy(() => import('@/features/monthly_reports/pages/MonthlyReportPage'));
 const LegalRequirementDetailPage = lazy(() => import('@/features/legal/pages/LegalRequirementDetailPage'));
 
 export const router = createBrowserRouter([
@@ -249,6 +251,14 @@ export const router = createBrowserRouter([
       {
         path: 'legal/:id',
         element: <RequireCapability capability="registers.view"><LegalRequirementDetailPage /></RequireCapability>,
+      },
+      {
+        path: 'monthly-reports',
+        element: <RequireCapability capability="reports.view"><MonthlyReportsPage /></RequireCapability>,
+      },
+      {
+        path: 'monthly-reports/:month',
+        element: <RequireCapability capability="reports.view"><MonthlyReportPage /></RequireCapability>,
       },
       {
         path: 'documents',

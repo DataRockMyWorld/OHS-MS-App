@@ -54,6 +54,8 @@ services:
     command: celery -A config.celery worker --loglevel=info
     volumes:
       - ./backend:/app
+      # Same media volume as the backend, so files written by tasks (report PDFs) are served.
+      - media_files:/app/media
     env_file:
       - ./backend/.env
     environment:
