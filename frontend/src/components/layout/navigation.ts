@@ -19,7 +19,7 @@ export interface NavGroup {
  * Sidebar / mobile menu. Grouped by the work people do, in Plan–Do–Check–Act
  * order, with ISO 45001 clauses as a secondary hint (connected work, such as
  * PI → issue → action, stays in one group). Only modules with a working route
- * are listed; new modules (training, PPE) join a group when
+ * are listed; new modules (PPE) join a group when
  * their routes ship, never as placeholders.
  */
 export const OVERVIEW_ITEM: NavItem = { label: 'Overview', href: '/dashboard' };
@@ -54,6 +54,7 @@ export const NAV_GROUPS: NavGroup[] = [
     clauses: '7',
     items: [
       { label: 'Documents', href: '/documents' },
+      { label: 'Training & competence', href: '/training' },
       { label: 'Team', href: '/team', capability: 'team.view' },
     ],
   },
@@ -90,6 +91,7 @@ const OTHER_TITLES: Record<string, string> = {
   '/potential-incidents/new': 'Report a PI',
   '/pi-targets': 'PI targets',
   '/documents/new': 'Register document',
+  '/training/me': 'My training',
 };
 
 /** Groups with only the items the member can open; empty groups are dropped. */

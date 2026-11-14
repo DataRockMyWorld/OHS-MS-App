@@ -51,6 +51,9 @@ api_v1_urlpatterns = [
     # Monthly OHS reports
     path('', include('apps.monthly_reports.urls')),
 
+    # Competence, training and awareness
+    path('', include('apps.training.urls')),
+
     # Public (anonymous reporting — no auth required)
     path('', include('apps.incidents.public_urls')),
 ]

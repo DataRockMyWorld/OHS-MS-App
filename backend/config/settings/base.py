@@ -49,6 +49,7 @@ LOCAL_APPS = [
     'apps.observations',
     'apps.documents',
     'apps.monthly_reports',
+    'apps.training',
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS

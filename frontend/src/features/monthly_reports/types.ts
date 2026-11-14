@@ -1,4 +1,4 @@
-export type FigureGroup = 'pis' | 'incidents' | 'rates' | 'actions' | 'investigations' | 'documents';
+export type FigureGroup = 'pis' | 'incidents' | 'rates' | 'actions' | 'investigations' | 'documents' | 'training';
 export type InputState = 'entered' | 'missing' | 'not_applicable';
 
 export const GROUP_LABELS: Record<FigureGroup, string> = {
@@ -8,6 +8,7 @@ export const GROUP_LABELS: Record<FigureGroup, string> = {
   actions: 'Actions',
   investigations: 'Investigations',
   documents: 'Documented information',
+  training: 'Competence and training',
 };
 
 export interface Figure {

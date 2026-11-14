@@ -24,6 +24,7 @@ GROUPS = [
     ('actions', 'Actions'),
     ('investigations', 'Investigations'),
     ('documents', 'Documented information'),
+    ('training', 'Competence and training'),
 ]
 
 

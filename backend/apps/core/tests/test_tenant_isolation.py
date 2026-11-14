@@ -15,6 +15,7 @@ from apps.context.models import ContextIssue, InterestedParty, RiskOrOpportunity
 from apps.corrective_actions.models import CorrectiveAction
 from apps.corrective_actions.services import CorrectiveActionService
 from apps.documents.services import ChangeRequestService, DocumentService, RecordService
+from apps.training.services import RequirementService, SessionService
 from apps.core.testing import (
     client_for, incident_payload, make_department, make_org, make_site, make_user, result_ids,
 )
@@ -100,6 +101,10 @@ class TenantIsolationTests(TestCase):
             'record_class': cls.record_class_a, 'title': 'A permit', 'record_date': today,
             'responsible_name': 'Alice',
         }, file=SimpleUploadedFile('a.pdf', b'%PDF-1.4 synthetic', content_type='application/pdf'))
+        cls.requirement_a = RequirementService.save(organization_id=cls.org_a.id, by=cls.admin_a, data={
+            'name': 'A induction', 'kind': 'induction'})
+        cls.session_a = SessionService.create(organization_id=cls.org_a.id, by=cls.admin_a, data={
+            'title': 'A session', 'requirements': [cls.requirement_a], 'planned_date': today})
         cls.anon_a = AnonymousIncidentReport.objects.create(
             organization=cls.org_a, title='A anon', description='A only', date_of_incident=today,
         )
@@ -133,6 +138,7 @@ class TenantIsolationTests(TestCase):
              f'/api/v1/document-change-requests/{self.dcr_a.id}/'),
             ('record class', '/api/v1/record-classes/', f'/api/v1/record-classes/{self.record_class_a.id}/'),
             ('record', '/api/v1/records/', f'/api/v1/records/{self.record_a.id}/'),
+            ('training session', '/api/v1/training/sessions/', f'/api/v1/training/sessions/{self.session_a.id}/'),
         ]
 
     def test_owner_organization_can_see_each_resource(self):

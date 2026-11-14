@@ -57,6 +57,11 @@ const RecordsPage = lazy(() => import('@/features/documents/pages/RecordsPage'))
 const RetentionPage = lazy(() => import('@/features/documents/pages/RetentionPage'));
 const MonthlyReportsPage = lazy(() => import('@/features/monthly_reports/pages/MonthlyReportsPage'));
 const MonthlyReportPage = lazy(() => import('@/features/monthly_reports/pages/MonthlyReportPage'));
+const TrainingMatrixPage = lazy(() => import('@/features/training/pages/MatrixPage'));
+const TrainingWorkerPage = lazy(() => import('@/features/training/pages/WorkerPage'));
+const TrainingSessionsPage = lazy(() => import('@/features/training/pages/SessionsPage'));
+const TrainingSessionPage = lazy(() => import('@/features/training/pages/SessionPage'));
+const TrainingRequirementsPage = lazy(() => import('@/features/training/pages/RequirementsPage'));
 const LegalRequirementDetailPage = lazy(() => import('@/features/legal/pages/LegalRequirementDetailPage'));
 
 export const router = createBrowserRouter([
@@ -251,6 +256,30 @@ export const router = createBrowserRouter([
       {
         path: 'legal/:id',
         element: <RequireCapability capability="registers.view"><LegalRequirementDetailPage /></RequireCapability>,
+      },
+      {
+        path: 'training',
+        element: <TrainingMatrixPage />,
+      },
+      {
+        path: 'training/me',
+        element: <TrainingWorkerPage />,
+      },
+      {
+        path: 'training/workers/:userId',
+        element: <RequireCapability capability={['team.view', 'training.maintain']}><TrainingWorkerPage /></RequireCapability>,
+      },
+      {
+        path: 'training/sessions',
+        element: <RequireCapability capability={['team.view', 'training.maintain']}><TrainingSessionsPage /></RequireCapability>,
+      },
+      {
+        path: 'training/sessions/:id',
+        element: <RequireCapability capability={['team.view', 'training.maintain']}><TrainingSessionPage /></RequireCapability>,
+      },
+      {
+        path: 'training/requirements',
+        element: <RequireCapability capability={['team.view', 'training.maintain']}><TrainingRequirementsPage /></RequireCapability>,
       },
       {
         path: 'monthly-reports',

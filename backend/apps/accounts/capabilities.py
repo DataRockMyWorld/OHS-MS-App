@@ -22,6 +22,7 @@ class Capability(models.TextChoices):
     REPORTS_VIEW = 'reports.view', 'View reports'
     TEAM_VIEW = 'team.view', 'View the team directory'
     DOCUMENTS_MAINTAIN = 'documents.maintain', 'Maintain the document register and distribution'
+    TRAINING_MAINTAIN = 'training.maintain', 'Keep training, assessment and authorization records'
     OHS_MANAGE = 'ohs.manage', 'Manage OHS (HSE Manager)'
     ORG_ADMINISTER = 'org.administer', 'Administer members and access'
 
@@ -45,6 +46,7 @@ IMPLIED: dict[str, frozenset[str]] = {
         Capability.REPORTS_VIEW,
         Capability.TEAM_VIEW,
         Capability.DOCUMENTS_MAINTAIN,
+        Capability.TRAINING_MAINTAIN,
     }),
 }
 

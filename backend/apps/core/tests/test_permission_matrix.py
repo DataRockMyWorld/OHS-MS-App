@@ -140,6 +140,17 @@ class PermissionMatrixTests(TestCase):
     def test_league_table_open_to_members(self):
         self.assertEqual(client_for(self.staff).get('/api/v1/objectives/league-table/').status_code, 200)
 
+    # ── Training ────────────────────────────────────────────────────────────
+
+    def test_training_records_need_training_maintain(self):
+        keeper = make_member(self.org, 'staff', 'kim-keeper', extra=[Capability.TRAINING_MAINTAIN])
+        expectations = {self.hse: 200, keeper: 200, self.staff: 403, self.observer: 403}
+        for user, code in expectations.items():
+            with self.subTest(user=user.username):
+                self.assertEqual(client_for(user).get('/api/v1/training/attention/').status_code, code)
+        # Everyone sees their own training record.
+        self.assertEqual(client_for(self.staff).get(f'/api/v1/training/workers/{self.staff.id}/').status_code, 200)
+
     # ── Documents ───────────────────────────────────────────────────────────
 
     def test_document_control_needs_documents_maintain(self):

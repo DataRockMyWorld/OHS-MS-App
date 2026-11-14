@@ -34,6 +34,8 @@ from apps.investigations.models import Investigation
 from apps.observations.constants import PIStatus
 from apps.observations.models import PotentialIncident
 from apps.observations.services import LeagueService, month_end, month_start
+from apps.training.models import SessionAttendee, TrainingSession
+from apps.training.services import gaps as training_gaps
 from .constants import DEFAULT_INPUTS, HOURS_WORKED, RATE_BASIS_HOURS, RECORDABLE_TYPES, ReportEvent, ReportStatus
 from .models import InputDefinition, MonthlyInput, MonthlyInputHistory, MonthlyReport, ReportHistory, ReportSnapshot
 
@@ -270,6 +272,21 @@ def compute(organization_id, first: date) -> dict:
         _figure('documents_change_requests', 'documents', 'Document change requests received',
                 DocumentChangeRequest.objects.filter(organization_id=organization_id,
                                                      created_at__date__range=(first, end)).count()),
+    ]
+
+    # Competence and training (HSP-720 §10: monthly progress review)
+    held = TrainingSession.objects.filter(organization_id=organization_id, status='held', actual_date__range=(first, end))
+    attendance = SessionAttendee.objects.filter(session__in=held).aggregate(
+        invited=Count('id'), attended=Count('id', filter=Q(attendance='attended')),
+    )
+    found = training_gaps(organization_id, as_of)
+    figures += [
+        _figure('training_sessions_held', 'training', 'Training sessions held', held.count()),
+        _figure('training_attendance_pct', 'training', 'Attendance', round(100 * attendance['attended'] / attendance['invited'])
+                if attendance['invited'] else None, 'percent', 'Attended ÷ invited, sessions held in the month'),
+        _figure('training_gaps', 'training', 'Competence gaps', len(found), 'count',
+                'Required and not met, as recorded when the report is prepared'),
+        _figure('training_critical_gaps', 'training', 'Critical competence gaps', sum(1 for _, r, _ in found if r.critical)),
     ]
 
     return {

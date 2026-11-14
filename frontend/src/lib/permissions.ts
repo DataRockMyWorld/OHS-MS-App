@@ -16,6 +16,7 @@ export const CAPABILITIES = {
   reportsView: 'reports.view',
   teamView: 'team.view',
   documentsMaintain: 'documents.maintain',
+  trainingMaintain: 'training.maintain',
   ohsManage: 'ohs.manage',
   orgAdminister: 'org.administer',
 } as const;
@@ -32,6 +33,7 @@ export const CAPABILITY_LABELS: Record<Capability, string> = {
   'reports.view': 'View reports',
   'team.view': 'View the team directory',
   'documents.maintain': 'Maintain the document register and distribution',
+  'training.maintain': 'Keep training, assessment and authorization records',
   'ohs.manage': 'Manage OHS (HSE Manager)',
   'org.administer': 'Administer members and access',
 };
@@ -54,7 +56,7 @@ export const PROFILE_CAPABILITIES: Record<AccessProfile, Capability[]> = {
 /** ohs.manage implies everything except org.administer — mirrors IMPLIED. */
 export const OHS_MANAGE_IMPLIES: Capability[] = [
   'incidents.report', 'records.view_all', 'investigations.contribute', 'actions.raise',
-  'registers.view', 'dashboard.view', 'reports.view', 'team.view', 'documents.maintain',
+  'registers.view', 'dashboard.view', 'reports.view', 'team.view', 'documents.maintain', 'training.maintain',
 ];
 
 export function profileCapabilities(profile: AccessProfile | '' | undefined): Set<Capability> {
@@ -103,6 +105,11 @@ export const can = {
   /** See the whole document register, not only documents in effect */
   viewDocumentRegister: (u?: HasCapabilities | null) =>
     hasCapability(u, 'registers.view') || hasCapability(u, 'documents.maintain'),
+  /** Record training, assessments, authorizations and sessions (HR / senior technicians) */
+  maintainTraining:     (u?: HasCapabilities | null) => hasCapability(u, 'training.maintain'),
+  /** See the whole training matrix, not only your own record */
+  viewTrainingMatrix:   (u?: HasCapabilities | null) =>
+    hasCapability(u, 'team.view') || hasCapability(u, 'training.maintain'),
   /** Invite and edit members, grant access */
   administerMembers:    (u?: HasCapabilities | null) => hasCapability(u, 'org.administer'),
 };

@@ -8,6 +8,7 @@ import DashboardPage from './DashboardPage';
 import ComplianceRing from '@/features/observations/components/ComplianceRing';
 import OutboxList from '@/features/observations/components/OutboxList';
 import { useLeague } from '@/features/observations/hooks/useObservations';
+import { useWorkerProfile } from '@/features/training/hooks/useTraining';
 
 function currentMonth(): string {
   const d = new Date();
@@ -35,6 +36,29 @@ function PICompliance() {
         <Link to="/potential-incidents" className="link">My PIs</Link>
         <Link to="/pi-league" className="link">Company league</Link>
       </div>
+    </Card>
+  );
+}
+
+/** The member's own training: gaps, expiring items and restrictions to know before work. */
+function MyTraining() {
+  const { user } = useAuth();
+  const { data } = useWorkerProfile(user?.id);
+  if (!data || data.requirements.length === 0) return null;
+  const notMet = data.requirements.filter((r) => r.cell.compliant === false);
+  const expiring = data.requirements.filter((r) => r.cell.expiring);
+  const restricted = data.requirements.filter((r) => r.cell.restrictions);
+  return (
+    <Card>
+      <p className="kicker mb-3">My training</p>
+      <p className="text-sm">
+        {notMet.length ? <b>{notMet.length} of {data.requirements.length} requirements not yet met</b> : 'All training requirements met.'}
+        {expiring.length > 0 && <span className="text-neutral-600"> · {expiring.length} expiring soon</span>}
+      </p>
+      {restricted.map((r) => (
+        <p key={r.requirement.id} className="mt-1 text-xs text-amber-800">{r.requirement.name}: {r.cell.restrictions}</p>
+      ))}
+      <Link to="/training/me" className="link mt-3 inline-block text-sm">My training record</Link>
     </Card>
   );
 }
@@ -75,6 +99,7 @@ function MyWorkPage() {
 
       <OutboxList />
       <PICompliance />
+      <MyTraining />
 
       <Card>
         <p className="kicker mb-3">Actions assigned to me</p>
