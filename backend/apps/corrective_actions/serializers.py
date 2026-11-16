@@ -53,6 +53,8 @@ def source_link(obj: CorrectiveAction) -> dict | None:
         return {'type': 'legal_evaluation', 'id': str(target.id), 'label': f'{target.requirement.title} · reviewed {target.review_date}', 'path': f'/legal/{target.requirement_id}'}
     if field == 'source_issue':
         return {'type': 'issue', 'id': str(target.id), 'label': f'{target.reference_number} {target.title}', 'path': f'/issues/{target.id}'}
+    if field == 'source_context_risk':
+        return {'type': 'context_risk', 'id': str(target.id), 'label': target.title, 'path': f'/context/risks/{target.id}'}
     if field == 'source_objective':
         return {'type': 'objective', 'id': str(target.id), 'label': target.title, 'path': f'/objectives/{target.id}'}
     return None

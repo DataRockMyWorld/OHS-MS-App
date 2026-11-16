@@ -43,6 +43,7 @@ export const NAV_GROUPS: NavGroup[] = [
     clauses: '4–6',
     items: [
       { label: 'Context & interested parties', href: '/context', capability: 'registers.view' },
+      { label: 'Risks & opportunities', href: '/context/risks', capability: 'registers.view' },
       { label: 'HIRA', href: '/risk-assessments', capability: 'registers.view' },
       { label: 'Legal & other requirements', href: '/legal', capability: 'registers.view' },
       { label: 'Objectives', href: '/objectives', capability: 'registers.view' },

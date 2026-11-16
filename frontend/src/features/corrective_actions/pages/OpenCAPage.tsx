@@ -29,6 +29,7 @@ const SOURCE_PARAMS: [string, CASource][] = [
   ['legal_review', 'legal_evaluation'],
   ['objective', 'objective'],
   ['issue', 'issue'],
+  ['context_risk', 'context_risk'],
 ];
 
 // ─── Schema ───────────────────────────────────────────────────────────────────

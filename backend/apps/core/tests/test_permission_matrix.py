@@ -6,6 +6,7 @@ frontend. GPS rules: HSE Manager manages OHS; Staff report and see their own
 records and assigned actions; Management Observers report and see dashboards
 and reports; anything else must be explicitly granted.
 """
+import uuid
 from datetime import date, timedelta
 
 from django.test import TestCase
@@ -39,16 +40,12 @@ class PermissionMatrixTests(TestCase):
         """(label, list URL, create payload, factory for an existing object → detail URL)."""
         org, hse = self.org, self.hse
         return [
-            ('context issue', '/api/v1/context/issues/',
-             {'title': 'Issue', 'description': 'd', 'category': 'internal', 'classification': 'risk',
-              'identified_date': TODAY.isoformat()},
-             lambda: f"/api/v1/context/issues/{ContextIssue.objects.create(organization=org, title='x', description='d', category='internal', classification='risk', identified_date=TODAY).id}/"),
-            ('interested party', '/api/v1/context/interested-parties/',
-             {'name': 'Party', 'needs_and_expectations': 'n'},
-             lambda: f"/api/v1/context/interested-parties/{InterestedParty.objects.create(organization=org, name='x', needs_and_expectations='n').id}/"),
-            ('risk/opportunity', '/api/v1/context/risks-and-opportunities/',
-             {'type': 'risk', 'title': 'Risk', 'description': 'd', 'severity_level': 'low'},
-             lambda: f"/api/v1/context/risks-and-opportunities/{RiskOrOpportunity.objects.create(organization=org, type='risk', title='x', description='d', severity_level='low').id}/"),
+            ('context issue', '/api/v1/context/issues/', {'scope': 'internal', 'description': 'Issue'},
+             lambda: f"/api/v1/context/issues/{ContextIssue.objects.create(organization=org, ref=f'INT-{uuid.uuid4().int % 10000}', scope='internal', description='x', created_by=hse).id}/"),
+            ('interested party', '/api/v1/context/parties/', {'scope': 'external', 'name': 'Party'},
+             lambda: f"/api/v1/context/parties/{InterestedParty.objects.create(organization=org, ref=f'IP-E-{uuid.uuid4().int % 10000}', scope='external', name='x', created_by=hse).id}/"),
+            ('risk/opportunity', '/api/v1/context/risks/', {'risk': 'Risk'},
+             lambda: f"/api/v1/context/risks/{RiskOrOpportunity.objects.create(organization=org, ref=f'RO-{uuid.uuid4().int % 10000}', risk='x', created_by=hse).id}/"),
             ('legal requirement', '/api/v1/legal/', {'title': 'Act'},
              lambda: f"/api/v1/legal/{LegalRequirement.objects.create(organization=org, title='x', created_by=hse).id}/"),
             ('HIRA', '/api/v1/risk-assessments/',

@@ -3,6 +3,7 @@ Cross-tenant related-field rejection on every register write serializer.
 Another organization's user, department, party or issue ID must be rejected
 exactly like an unknown ID, on create and on update.
 """
+import uuid
 from datetime import date
 
 from django.core.exceptions import ImproperlyConfigured
@@ -28,11 +29,11 @@ class RelatedFieldTenantTests(TestCase):
         cls.hse = make_member(cls.org, 'hse_manager', 'hse-rel')
         cls.foreign_user = make_user(cls.other, 'employee', 'foreign-rel')
         cls.foreign_dept = make_department(cls.other)
-        cls.foreign_party = InterestedParty.objects.create(organization=cls.other, name='p', needs_and_expectations='n')
-        cls.foreign_issue = ContextIssue.objects.create(
-            organization=cls.other, title='i', description='d', category='internal',
-            classification='risk', identified_date=TODAY,
-        )
+        other_hse = make_member(cls.other, 'hse_manager', 'hse-rel-b')
+        cls.foreign_party = InterestedParty.objects.create(organization=cls.other, ref='IP-E-01', scope='external',
+                                                           name='p', created_by=other_hse)
+        cls.foreign_issue = ContextIssue.objects.create(organization=cls.other, ref='INT-01', scope='internal',
+                                                        description='d', created_by=other_hse)
         cls.hira = HazardAssessment.objects.create(
             organization=cls.org, title='h', assessment_date=TODAY, assessed_by=cls.hse, created_by=cls.hse,
         )
@@ -45,15 +46,15 @@ class RelatedFieldTenantTests(TestCase):
         u, d = str(self.foreign_user.id), str(self.foreign_dept.id)
         org, hse = self.org, self.hse
         return [
-            ('context issue', '/api/v1/context/issues/',
-             {'title': 'i', 'description': 'd', 'category': 'internal', 'classification': 'risk',
-              'identified_date': TODAY.isoformat()},
-             lambda: f"/api/v1/context/issues/{ContextIssue.objects.create(organization=org, title='x', description='d', category='internal', classification='risk', identified_date=TODAY).id}/",
-             {'identified_by': u, 'interested_party': str(self.foreign_party.id)}),
-            ('risk/opportunity', '/api/v1/context/risks-and-opportunities/',
-             {'type': 'risk', 'title': 'r', 'description': 'd', 'severity_level': 'low'},
-             lambda: f"/api/v1/context/risks-and-opportunities/{RiskOrOpportunity.objects.create(organization=org, type='risk', title='x', description='d', severity_level='low').id}/",
-             {'owner': u, 'source_issue': str(self.foreign_issue.id)}),
+            ('context issue', '/api/v1/context/issues/', {'scope': 'internal', 'description': 'd'},
+             lambda: f"/api/v1/context/issues/{ContextIssue.objects.create(organization=org, ref=f'INT-{uuid.uuid4().int % 10000}', scope='internal', description='d', created_by=hse).id}/",
+             {'owner': u, 'lead_department': d, 'supporting_departments': [d]}),
+            ('interested party', '/api/v1/context/parties/', {'scope': 'external', 'name': 'p'},
+             lambda: f"/api/v1/context/parties/{InterestedParty.objects.create(organization=org, ref=f'IP-E-{uuid.uuid4().int % 10000}', scope='external', name='p', created_by=hse).id}/",
+             {'owner': u}),
+            ('risk/opportunity', '/api/v1/context/risks/', {'risk': 'r'},
+             lambda: f"/api/v1/context/risks/{RiskOrOpportunity.objects.create(organization=org, ref=f'RO-{uuid.uuid4().int % 10000}', risk='x', created_by=hse).id}/",
+             {'owner': u, 'source_issue': str(self.foreign_issue.id), 'source_party': str(self.foreign_party.id)}),
             ('legal requirement', '/api/v1/legal/', {'title': 'l'},
              lambda: f"/api/v1/legal/{LegalRequirement.objects.create(organization=org, title='x', created_by=hse).id}/",
              {'department': d, 'responsible_person': u}),

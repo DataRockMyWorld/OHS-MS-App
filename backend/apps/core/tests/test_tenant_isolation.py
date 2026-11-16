@@ -11,7 +11,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 from apps.audits.models import Audit
-from apps.context.models import ContextIssue, InterestedParty, RiskOrOpportunity
+from apps.context.models import ContextIssue, ImportBatch, InterestedParty, RiskOrOpportunity
 from apps.corrective_actions.models import CorrectiveAction
 from apps.corrective_actions.services import CorrectiveActionService
 from apps.documents.services import ChangeRequestService, DocumentService, RecordService
@@ -68,16 +68,17 @@ class TenantIsolationTests(TestCase):
             start_date=today, target_date=today + timedelta(days=90),
         )
         cls.issue_a = ContextIssue.objects.create(
-            organization=cls.org_a, title='A issue', description='A only',
-            category=ContextIssue.IssueCategory.INTERNAL,
-            classification=ContextIssue.Classification.RISK, identified_date=today,
+            organization=cls.org_a, ref='INT-01', scope='internal', description='A only', created_by=cls.admin_a,
         )
         cls.party_a = InterestedParty.objects.create(
-            organization=cls.org_a, name='A party', needs_and_expectations='A only',
+            organization=cls.org_a, ref='IP-E-01', scope='external', name='A party', created_by=cls.admin_a,
         )
         cls.ro_a = RiskOrOpportunity.objects.create(
-            organization=cls.org_a, type=RiskOrOpportunity.ROType.RISK, title='A risk',
-            description='A only', severity_level=RiskOrOpportunity.SeverityLevel.LOW,
+            organization=cls.org_a, ref='RO-01', risk='A only', created_by=cls.admin_a,
+        )
+        cls.context_import_a = ImportBatch.objects.create(
+            organization=cls.org_a, register='issues', file='a.xlsx', file_name='a.xlsx', sha256='0' * 64,
+            rows=[], preview={}, uploaded_by=cls.admin_a,
         )
         cls.pi_a, _ = PotentialIncidentService.submit(data={
             'client_submission_id': uuid.uuid4(), 'observation_type': 'unsafe_act', 'title': 'A PI',
@@ -123,10 +124,12 @@ class TenantIsolationTests(TestCase):
             ('objective', '/api/v1/objectives/', f'/api/v1/objectives/{self.objective_a.id}/'),
             ('context issue', '/api/v1/context/issues/',
              f'/api/v1/context/issues/{self.issue_a.id}/'),
-            ('interested party', '/api/v1/context/interested-parties/',
-             f'/api/v1/context/interested-parties/{self.party_a.id}/'),
-            ('risk/opportunity', '/api/v1/context/risks-and-opportunities/',
-             f'/api/v1/context/risks-and-opportunities/{self.ro_a.id}/'),
+            ('interested party', '/api/v1/context/parties/',
+             f'/api/v1/context/parties/{self.party_a.id}/'),
+            ('risk/opportunity', '/api/v1/context/risks/',
+             f'/api/v1/context/risks/{self.ro_a.id}/'),
+            ('context register import', '/api/v1/context/imports/',
+             f'/api/v1/context/imports/{self.context_import_a.id}/'),
             ('anonymous report', '/api/v1/anonymous-reports/',
              f'/api/v1/anonymous-reports/{self.anon_a.id}/'),
             ('team member', '/api/v1/team/', f'/api/v1/team/{self.admin_a.id}/'),
@@ -183,6 +186,9 @@ class TenantIsolationTests(TestCase):
         self.assertEqual(self.incident_a.title, 'A incident')
         self.assertFalse(CorrectiveAction.objects.get(id=self.ca_a.id).is_deleted)
         self.assertFalse(LegalRequirement.objects.get(id=self.legal_a.id).is_deleted)
+        self.assertEqual(client.delete(f'/api/v1/context/issues/{self.issue_a.id}/').status_code, 404)
+        self.assertEqual(client.post(f'/api/v1/context/imports/{self.context_import_a.id}/apply/').status_code, 404)
+        self.assertFalse(ContextIssue.objects.get(id=self.issue_a.id).is_deleted)
 
     def test_dashboard_counts_only_own_organization(self):
         IncidentService.create_incident(

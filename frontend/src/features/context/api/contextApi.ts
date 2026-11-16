@@ -1,85 +1,56 @@
-import api from '@/lib/axios';
+import apiClient from '@/lib/axios';
 import type {
-  ManagementSystemScope,
-  UpdateScopePayload,
-  ContextIssue,
-  InterestedParty,
-  RiskOrOpportunity,
-  IssueStats,
-  ROStats,
-  CreateIssuePayload,
-  CreateInterestedPartyPayload,
-  CreateROPayload,
-} from '../types/context.types';
+  ContextReview, ImportBatch, Issue, MatrixData, Party, Register, Risk, ScopeStatement, Summary, WithHistory,
+} from '../types';
 
-// ─── Scope (Clause 4.3) ───────────────────────────────────────────────────────
+type Params = Record<string, string | undefined>;
+const clean = (p?: Params) => Object.fromEntries(Object.entries(p ?? {}).filter(([, v]) => v));
 
-export function getScope() {
-  return api.get<ManagementSystemScope | null>('/context/scope/').then((r) => r.data);
+/** One register's endpoints (issues, parties and risks behave alike). */
+function register<T>(path: string) {
+  return {
+    list: (params?: Params) => apiClient.get<T[]>(`/context/${path}/`, { params: clean(params) }).then((r) => r.data),
+    get: (id: string) => apiClient.get<WithHistory<T>>(`/context/${path}/${id}/`).then((r) => r.data),
+    create: (data: Record<string, unknown>) => apiClient.post<T>(`/context/${path}/`, data).then((r) => r.data),
+    update: (id: string, data: Record<string, unknown>) =>
+      apiClient.patch<T>(`/context/${path}/${id}/`, data).then((r) => r.data),
+    remove: (id: string) => apiClient.delete(`/context/${path}/${id}/`),
+  };
 }
 
-export function updateScope(payload: UpdateScopePayload) {
-  return api.put<ManagementSystemScope>('/context/scope/', payload).then((r) => r.data);
-}
-
-// ─── Issues ───────────────────────────────────────────────────────────────────
-
-export function getIssues(params?: Record<string, string>) {
-  return api.get<ContextIssue[]>('/context/issues/', { params }).then((r) => r.data);
-}
-
-export function getIssue(id: string) {
-  return api.get<ContextIssue>(`/context/issues/${id}/`).then((r) => r.data);
-}
-
-export function createIssue(payload: CreateIssuePayload) {
-  return api.post<ContextIssue>('/context/issues/', payload).then((r) => r.data);
-}
-
-export function updateIssue(id: string, payload: Partial<CreateIssuePayload>) {
-  return api.patch<ContextIssue>(`/context/issues/${id}/`, payload).then((r) => r.data);
-}
-
-export function getIssueStats() {
-  return api.get<IssueStats>('/context/issues/stats/').then((r) => r.data);
-}
-
-// ─── Interested Parties ───────────────────────────────────────────────────────
-
-export function getInterestedParties() {
-  return api.get<InterestedParty[]>('/context/interested-parties/').then((r) => r.data);
-}
-
-export function getInterestedParty(id: string) {
-  return api.get<InterestedParty>(`/context/interested-parties/${id}/`).then((r) => r.data);
-}
-
-export function createInterestedParty(payload: CreateInterestedPartyPayload) {
-  return api.post<InterestedParty>('/context/interested-parties/', payload).then((r) => r.data);
-}
-
-export function updateInterestedParty(id: string, payload: Partial<CreateInterestedPartyPayload>) {
-  return api.patch<InterestedParty>(`/context/interested-parties/${id}/`, payload).then((r) => r.data);
-}
-
-// ─── Risks & Opportunities ────────────────────────────────────────────────────
-
-export function getRisksOpportunities(params?: Record<string, string>) {
-  return api.get<RiskOrOpportunity[]>('/context/risks-and-opportunities/', { params }).then((r) => r.data);
-}
-
-export function getRiskOpportunity(id: string) {
-  return api.get<RiskOrOpportunity>(`/context/risks-and-opportunities/${id}/`).then((r) => r.data);
-}
-
-export function createRiskOpportunity(payload: CreateROPayload) {
-  return api.post<RiskOrOpportunity>('/context/risks-and-opportunities/', payload).then((r) => r.data);
-}
-
-export function updateRiskOpportunity(id: string, payload: Partial<CreateROPayload>) {
-  return api.patch<RiskOrOpportunity>(`/context/risks-and-opportunities/${id}/`, payload).then((r) => r.data);
-}
-
-export function getRoStats() {
-  return api.get<ROStats>('/context/risks-and-opportunities/stats/').then((r) => r.data);
-}
+export const contextApi = {
+  issues: register<Issue>('issues'),
+  parties: register<Party>('parties'),
+  risks: register<Risk>('risks'),
+  quarter: (id: string, data: Record<string, unknown>) =>
+    apiClient.post<WithHistory<Risk>>(`/context/risks/${id}/quarter/`, data).then((r) => r.data),
+  residual: (id: string, data: Record<string, unknown>) =>
+    apiClient.post<WithHistory<Risk>>(`/context/risks/${id}/residual/`, data).then((r) => r.data),
+  summary: () => apiClient.get<Summary>('/context/summary/').then((r) => r.data),
+  matrix: () => apiClient.get<MatrixData>('/context/matrix/').then((r) => r.data),
+  saveMatrix: (cells: MatrixData['cells']) => apiClient.put<MatrixData>('/context/matrix/', { cells }).then((r) => r.data),
+  reviews: () => apiClient.get<ContextReview[]>('/context/reviews/').then((r) => r.data),
+  addReview: (data: Record<string, unknown>) => apiClient.post<ContextReview>('/context/reviews/', data).then((r) => r.data),
+  scope: () => apiClient.get<ScopeStatement | null>('/context/scope/').then((r) => r.data),
+  saveScope: (data: ScopeStatement) => apiClient.put<ScopeStatement>('/context/scope/', data).then((r) => r.data),
+  imports: () => apiClient.get<Omit<ImportBatch, 'preview' | 'result'>[]>('/context/imports/').then((r) => r.data),
+  importBatch: (id: string) => apiClient.get<ImportBatch>(`/context/imports/${id}/`).then((r) => r.data),
+  upload: (file: File, createDepartments: boolean) => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('create_departments', String(createDepartments));
+    return apiClient.post<ImportBatch>('/context/imports/', form, {
+      headers: { 'Content-Type': 'multipart/form-data' }, timeout: 120_000,
+    }).then((r) => r.data);
+  },
+  repreview: (id: string, createDepartments: boolean) =>
+    apiClient.post<ImportBatch>(`/context/imports/${id}/preview/`, { create_departments: createDepartments },
+      { timeout: 120_000 }).then((r) => r.data),
+  apply: (id: string) =>
+    apiClient.post<ImportBatch>(`/context/imports/${id}/apply/`, {}, { timeout: 120_000 }).then((r) => r.data),
+  discard: (id: string) => apiClient.post<ImportBatch>(`/context/imports/${id}/discard/`).then((r) => r.data),
+  /** The register as a GPS workbook (blank = template). */
+  exportFile: (reg: Register, blank = false) =>
+    apiClient.get<Blob>(`/context/export/${reg}/`, { params: blank ? { blank: '1' } : {}, responseType: 'blob', timeout: 120_000 })
+      .then((r) => r.data),
+};

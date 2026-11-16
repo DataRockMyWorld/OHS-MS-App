@@ -31,13 +31,10 @@ const ObjectiveListPage = lazy(() => import('@/features/objectives/pages/Objecti
 const ObjectiveDetailPage = lazy(() => import('@/features/objectives/pages/ObjectiveDetailPage'));
 const CreateObjectivePage = lazy(() => import('@/features/objectives/pages/CreateObjectivePage'));
 const LeagueTablePage = lazy(() => import('@/features/objectives/pages/LeagueTablePage'));
-const ContextRegisterPage = lazy(() => import('@/features/context/pages/ContextRegisterPage'));
-const CreateIssuePage = lazy(() => import('@/features/context/pages/CreateIssuePage'));
-const IssueDetailPage = lazy(() => import('@/features/context/pages/IssueDetailPage'));
-const CreateInterestedPartyPage = lazy(() => import('@/features/context/pages/CreateInterestedPartyPage'));
-const InterestedPartyDetailPage = lazy(() => import('@/features/context/pages/InterestedPartyDetailPage'));
-const CreateRiskOpportunityPage = lazy(() => import('@/features/context/pages/CreateRiskOpportunityPage'));
-const RiskOpportunityDetailPage = lazy(() => import('@/features/context/pages/RiskOpportunityDetailPage'));
+const ContextPage = lazy(() => import('@/features/context/pages/ContextPage'));
+const ContextEntryPage = lazy(() => import('@/features/context/pages/EntryPage'));
+const ContextRisksPage = lazy(() => import('@/features/context/pages/RisksPage'));
+const ContextImportPage = lazy(() => import('@/features/context/pages/ImportPage'));
 const AuditListPage = lazy(() => import('@/features/audits/pages/AuditListPage'));
 const CreateAuditPage = lazy(() => import('@/features/audits/pages/CreateAuditPage'));
 const AuditDetailPage = lazy(() => import('@/features/audits/pages/AuditDetailPage'));
@@ -159,31 +156,25 @@ export const router = createBrowserRouter([
       },
       {
         path: 'context',
-        element: <RequireCapability capability="registers.view"><ContextRegisterPage /></RequireCapability>,
+        element: <RequireCapability capability="registers.view"><ContextPage /></RequireCapability>,
+      },
+      ...(['issues', 'parties', 'risks'] as const).flatMap((register) => [
+        {
+          path: `context/${register}/new`,
+          element: <RequireCapability capability="ohs.manage"><ContextEntryPage key={`${register}-new`} register={register} /></RequireCapability>,
+        },
+        {
+          path: `context/${register}/:id`,
+          element: <RequireCapability capability="registers.view"><ContextEntryPage key={register} register={register} /></RequireCapability>,
+        },
+      ]),
+      {
+        path: 'context/risks',
+        element: <RequireCapability capability="registers.view"><ContextRisksPage /></RequireCapability>,
       },
       {
-        path: 'context/issues/new',
-        element: <RequireCapability capability="ohs.manage"><CreateIssuePage /></RequireCapability>,
-      },
-      {
-        path: 'context/issues/:id',
-        element: <RequireCapability capability="registers.view"><IssueDetailPage /></RequireCapability>,
-      },
-      {
-        path: 'context/interested-parties/new',
-        element: <RequireCapability capability="ohs.manage"><CreateInterestedPartyPage /></RequireCapability>,
-      },
-      {
-        path: 'context/interested-parties/:id',
-        element: <RequireCapability capability="registers.view"><InterestedPartyDetailPage /></RequireCapability>,
-      },
-      {
-        path: 'context/risks-and-opportunities/new',
-        element: <RequireCapability capability="ohs.manage"><CreateRiskOpportunityPage /></RequireCapability>,
-      },
-      {
-        path: 'context/risks-and-opportunities/:id',
-        element: <RequireCapability capability="registers.view"><RiskOpportunityDetailPage /></RequireCapability>,
+        path: 'context/import',
+        element: <RequireCapability capability="ohs.manage"><ContextImportPage /></RequireCapability>,
       },
       {
         path: 'objectives',

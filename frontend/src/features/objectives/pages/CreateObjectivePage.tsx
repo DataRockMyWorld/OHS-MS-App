@@ -10,7 +10,7 @@ import Textarea from '@/components/ui/Textarea';
 import { Card } from '@/components/ui/Card';
 import { useCreateObjective } from '../hooks/useObjectives';
 import { useOrgUsers } from '@/features/accounts/hooks/useOrgUsers';
-import { useRisksOpportunities } from '@/features/context/hooks/useRisksOpportunities';
+import { useRisksOpportunities } from '@/features/context/hooks/useContext';
 import type {
   ObjectiveScope,
   ObjectiveCategory,
@@ -529,7 +529,7 @@ export default function CreateObjectivePage() {
                     <span className="text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-100 px-2 py-0.5 rounded-full">Opportunity</span>
                   )}
                   <span className="text-sm text-slate-700">{selectedROData.title}</span>
-                  <span className="ml-auto text-xs text-slate-400 capitalize">{selectedROData.severity_level} severity</span>
+                  {selectedROData.rating && <span className="ml-auto text-xs text-slate-400">{selectedROData.rating.score} {selectedROData.rating.label}</span>}
                 </div>
               )}
             </div>

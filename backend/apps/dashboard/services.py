@@ -17,6 +17,7 @@ from django.db.models import Min
 from django.utils import timezone
 
 from apps.accounts.capabilities import Capability
+from apps.context.services import attention as context_attention
 from apps.corrective_actions.constants import CAStatus, EffectivenessRequirement
 from apps.corrective_actions.models import CorrectiveAction
 from apps.documents.services import attention as document_attention
@@ -170,6 +171,33 @@ def _training(org_id, today) -> list[Item]:
     return items
 
 
+def _context(org_id, today) -> list[Item]:
+    """Context and risk & opportunity registers (HSP-400 §10, HSP-610 §10)."""
+    counts = context_attention(org_id, today)
+    items = []
+    if counts['context_review_due']:
+        nxt = counts['context_review_next']
+        items.append(Item('context_review', 1, 'Annual context review due',
+                          f'Next review was due {nxt}' if nxt else 'No context review recorded yet',
+                          'Reviews', '/context?tab=reviews'))
+    if counts['quarter_reviews_due']:
+        n = counts['quarter_reviews_due']
+        items.append(Item('context_quarter_reviews', n, f"Risk & opportunity {_plural(n, 'entry', 'entries')} "
+                          f"without a {counts['quarter']} effectiveness review", 'HSP-610 quarterly review',
+                          'Register', '/context/risks?quarter_due=1'))
+    if counts['reviews_due']:
+        n = counts['reviews_due']
+        detail = f"{counts['reviews_overdue']} overdue" if counts['reviews_overdue'] else 'Within 30 days'
+        items.append(Item('context_reviews_due', n, f"Context register {_plural(n, 'entry', 'entries')} due for review",
+                          detail, 'Open', '/context?due=1'))
+    if counts['incomplete']:
+        n = counts['incomplete']
+        items.append(Item('context_incomplete', n, f"Register {_plural(n, 'entry', 'entries')} missing required details",
+                          'Owner, review date, monitoring method … (HSP-400 §5, §7)', 'Complete', '/context?incomplete=1',
+                          'watch'))
+    return items
+
+
 def _report(org_id, today) -> list[Item]:
     """Last month's report, once the month has ended and until it is approved."""
     last = month_start(month_start(today) - timedelta(days=1))
@@ -200,7 +228,7 @@ def attention(user, today: date | None = None) -> list[dict]:
     if user.has_capability(Capability.TRAINING_MAINTAIN):
         items += _training(org_id, today)
     if manager:
-        items += _report(org_id, today)
+        items += _context(org_id, today) + _report(org_id, today)
     # Decisions others are waiting on come first, then dated work.
     items.sort(key=lambda i: i.tone != 'review')
     return [asdict(i) for i in items]

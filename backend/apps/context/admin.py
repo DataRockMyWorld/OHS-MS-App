@@ -1,29 +1,60 @@
 from django.contrib import admin
-from .models import ManagementSystemScope, InterestedParty, ContextIssue, RiskOrOpportunity
+
+from .models import (
+    ContextEvent, ContextIssue, ContextReview, ImportBatch, InterestedParty, ManagementSystemScope,
+    RiskOrOpportunity,
+)
+
+
+class ReadOnlyAdmin(admin.ModelAdmin):
+    """Register changes go through the services so every change has a history entry."""
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(ManagementSystemScope)
-class ManagementSystemScopeAdmin(admin.ModelAdmin):
-    list_display = ['organization', 'updated_by', 'updated_at']
-    readonly_fields = ['updated_at', 'created_at']
-
-
-@admin.register(InterestedParty)
-class InterestedPartyAdmin(admin.ModelAdmin):
-    list_display = ['name', 'party_type', 'is_compliance_obligation', 'status', 'organization']
-    list_filter = ['party_type', 'status', 'is_compliance_obligation']
-    search_fields = ['name']
+class ManagementSystemScopeAdmin(ReadOnlyAdmin):
+    list_display = ['organization', 'approved_on', 'updated_by', 'updated_at']
 
 
 @admin.register(ContextIssue)
-class ContextIssueAdmin(admin.ModelAdmin):
-    list_display = ['title', 'category', 'analysis_tag', 'classification', 'status', 'organization']
-    list_filter = ['category', 'classification', 'status', 'analysis_tag']
-    search_fields = ['title']
+class ContextIssueAdmin(ReadOnlyAdmin):
+    list_display = ['ref', 'scope', 'swot', 'status', 'organization', 'is_deleted']
+    list_filter = ['scope', 'swot', 'status']
+    search_fields = ['ref', 'description']
+
+
+@admin.register(InterestedParty)
+class InterestedPartyAdmin(ReadOnlyAdmin):
+    list_display = ['ref', 'name', 'scope', 'priority', 'organization', 'is_deleted']
+    list_filter = ['scope', 'priority']
+    search_fields = ['ref', 'name']
 
 
 @admin.register(RiskOrOpportunity)
-class RiskOrOpportunityAdmin(admin.ModelAdmin):
-    list_display = ['title', 'type', 'severity_level', 'status', 'owner', 'organization']
-    list_filter = ['type', 'severity_level', 'status']
-    search_fields = ['title']
+class RiskOrOpportunityAdmin(ReadOnlyAdmin):
+    list_display = ['ref', 'status', 'organization', 'is_deleted']
+    list_filter = ['status']
+    search_fields = ['ref', 'risk', 'opportunity']
+
+
+@admin.register(ContextReview)
+class ContextReviewAdmin(ReadOnlyAdmin):
+    list_display = ['held_on', 'climate_relevant', 'organization']
+
+
+@admin.register(ImportBatch)
+class ImportBatchAdmin(ReadOnlyAdmin):
+    list_display = ['file_name', 'register', 'status', 'uploaded_by', 'created_at', 'organization']
+
+
+@admin.register(ContextEvent)
+class ContextEventAdmin(ReadOnlyAdmin):
+    list_display = ['ref', 'register', 'kind', 'actor', 'created_at', 'organization']

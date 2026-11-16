@@ -60,6 +60,7 @@ class CASource(models.TextChoices):
     LEGAL_EVALUATION  = 'legal_evaluation',   'Legal Compliance Evaluation'
     OBJECTIVE         = 'objective',          'Objective Programme'
     ISSUE             = 'issue',              'Issue (from potential incidents)'
+    CONTEXT_RISK      = 'context_risk',       'Risk & opportunity register'
     MANAGEMENT_REVIEW = 'management_review',  'Management Review'
     OTHER             = 'other',              'Other'
 
@@ -75,6 +76,7 @@ SOURCE_LINK_FIELDS: dict[str, str] = {
     CASource.LEGAL_EVALUATION: 'source_legal_review',
     CASource.OBJECTIVE:        'source_objective',
     CASource.ISSUE:            'source_issue',
+    CASource.CONTEXT_RISK:     'source_context_risk',
 }
 
 
