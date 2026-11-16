@@ -45,25 +45,27 @@ function NavSection({ group, open, onToggle, onNavigate }: {
 }) {
   const listId = `nav-group-${group.id}`;
   return (
-    <div className="mt-2.5">
+    // A rule above each group and an indented, left-ruled item list keep the
+    // PDCA headings visibly separate from the module links beneath them.
+    <div className="mt-2.5 border-t border-accent-900/10 pt-2.5">
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
         aria-controls={listId}
-        className="flex w-full items-center gap-1.5 rounded-md px-2.5 py-1.5 text-left text-[11px] font-semibold uppercase tracking-[0.08em] text-accent-800 hover:bg-white/40"
+        className="flex w-full items-center gap-1.5 rounded-md px-2.5 py-1 text-left text-[10.5px] font-bold uppercase tracking-[0.12em] text-accent-700 hover:bg-white/40"
       >
         <span className="min-w-0 flex-1">
           {group.label}
           {group.clauses && (
-            <span className="ml-1.5 font-normal normal-case tracking-normal text-accent-700/80" title="ISO 45001 clauses">
+            <span className="ml-1.5 font-normal normal-case tracking-normal text-accent-700/70" title="ISO 45001 clauses">
               · {group.clauses}
             </span>
           )}
         </span>
         <ChevronDownIcon className={cn('h-3.5 w-3.5 flex-none transition-transform', !open && '-rotate-90')} aria-hidden />
       </button>
-      <ul id={listId} hidden={!open} className="mt-0.5 flex flex-col gap-1">
+      <ul id={listId} hidden={!open} className="ml-2.5 mt-1 flex flex-col gap-1 border-l border-accent-900/15 pl-1.5">
         {group.items.map((item) => (
           <li key={item.href}><SidebarLink item={item} onNavigate={onNavigate} /></li>
         ))}
