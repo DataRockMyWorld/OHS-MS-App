@@ -1,15 +1,16 @@
-import { useQuery } from '@tanstack/react-query';
-import { getDashboard } from '../api/dashboardApi';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { getOverview } from '../api/dashboardApi';
 
 export const dashboardKeys = {
   all: ['dashboard'] as const,
-  data: () => [...dashboardKeys.all, 'data'] as const,
+  overview: (month: string) => [...dashboardKeys.all, 'overview', month] as const,
 };
 
-export function useDashboard() {
+export function useOverview(month: string) {
   return useQuery({
-    queryKey: dashboardKeys.data(),
-    queryFn: getDashboard,
-    staleTime: 60_000, // 1 minute — dashboard data is near-realtime but not live
+    queryKey: dashboardKeys.overview(month),
+    queryFn: () => getOverview(month),
+    placeholderData: keepPreviousData, // keep the page steady while switching months
+    staleTime: 60_000,
   });
 }

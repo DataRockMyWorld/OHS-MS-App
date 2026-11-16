@@ -1,7 +1,7 @@
 import apiClient from '@/lib/axios';
-import type { DashboardData } from '../types/dashboard.types';
+import type { Overview } from '../types/dashboard.types';
 
-export async function getDashboard(): Promise<DashboardData> {
-  const { data } = await apiClient.get<DashboardData>('/dashboard/');
+export async function getOverview(month: string): Promise<Overview> {
+  const { data } = await apiClient.get<Overview>('/dashboard/', { params: { month } });
   return data;
 }

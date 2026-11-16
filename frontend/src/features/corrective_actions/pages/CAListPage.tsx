@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   PlusIcon,
   MagnifyingGlassIcon,
@@ -68,8 +68,11 @@ function FilterSelect({
 export default function CAListPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  // Links (e.g. from the overview) can open the list filtered: ?status=, ?overdue=1.
+  const [params, setParams] = useSearchParams();
+  const overdue = params.get('overdue') === '1';
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState(params.get('status') ?? '');
   const [priorityFilter, setPriorityFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
   const [page, setPage] = useState(1);
@@ -80,6 +83,7 @@ export default function CAListPage() {
     status: statusFilter ? [statusFilter as CAStatus] : undefined,
     priority: priorityFilter ? [priorityFilter as CAPriority] : undefined,
     action_type: typeFilter ? [typeFilter as CAType] : undefined,
+    overdue: overdue || undefined,
   };
 
   const { data, isLoading } = useCorrectiveActions(filters);
@@ -89,9 +93,10 @@ export default function CAListPage() {
   const totalCount = data?.count ?? 0;
   const PAGE_SIZE = 25;
   const totalPages = Math.ceil(totalCount / PAGE_SIZE);
-  const hasFilters = !!(search || statusFilter || priorityFilter || typeFilter);
+  const hasFilters = !!(search || statusFilter || priorityFilter || typeFilter || overdue);
 
   function clearFilters() {
+    setParams({}, { replace: true });
     setSearch('');
     setStatusFilter('');
     setPriorityFilter('');
@@ -159,6 +164,12 @@ export default function CAListPage() {
             <FilterSelect label="All statuses"    value={statusFilter}   onChange={(v) => { setStatusFilter(v);   setPage(1); }} options={STATUS_OPTIONS}   />
             <FilterSelect label="All priorities"  value={priorityFilter} onChange={(v) => { setPriorityFilter(v); setPage(1); }} options={PRIORITY_OPTIONS} />
             <FilterSelect label="All types"       value={typeFilter}     onChange={(v) => { setTypeFilter(v);     setPage(1); }} options={TYPE_OPTIONS}     />
+
+            {overdue && (
+              <span className="inline-flex h-8 items-center rounded-lg bg-accent-100 px-2.5 text-xs text-accent-900">
+                Overdue: past target, not completed
+              </span>
+            )}
 
             {hasFilters && (
               <button

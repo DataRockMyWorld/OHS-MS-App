@@ -13,7 +13,10 @@ export default function PIListPage() {
   const { user } = useAuth();
   const [params] = useSearchParams();
   const reviewer = hasCapability(user, 'records.view_all');
-  const [filter, setFilter] = useState<Filter>(reviewer ? 'submitted' : 'mine');
+  const linked = params.get('status');
+  const [filter, setFilter] = useState<Filter>(
+    reviewer ? (linked === 'info_requested' ? 'info_requested' : 'submitted') : 'mine',
+  );
   const [page, setPage] = useState(1);
   const query = {
     ...(filter === 'submitted' || filter === 'info_requested' ? { status: filter } : {}),

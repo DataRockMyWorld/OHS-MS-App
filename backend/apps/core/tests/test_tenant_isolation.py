@@ -186,14 +186,16 @@ class TenantIsolationTests(TestCase):
 
     def test_dashboard_counts_only_own_organization(self):
         IncidentService.create_incident(
-            data={'title': 'B incident', 'incident_type': 'near_miss',
+            data={'title': 'B incident', 'incident_type': 'injury',
                   'date_of_incident': date.today(), 'description': 'B only'},
             reporter=self.admin_b,
         )
-        kpis_b = client_for(self.admin_b).get('/api/v1/dashboard/').json()['kpis']
-        kpis_a = client_for(self.admin_a).get('/api/v1/dashboard/').json()['kpis']
-        self.assertEqual(kpis_b['incidents_this_month'], 1)
-        self.assertEqual(kpis_a['incidents_this_month'], 1)
+
+        def recordable(user):
+            rows = client_for(user).get('/api/v1/dashboard/').json()['glance']['rows']
+            return next(r['value'] for r in rows if r['key'] == 'incidents_recordable')
+        self.assertEqual(recordable(self.admin_b), 1)
+        self.assertEqual(recordable(self.admin_a), 0)
 
     def test_org_user_lookup_excludes_other_organization(self):
         ids = result_ids(client_for(self.admin_b).get('/api/v1/users/'))

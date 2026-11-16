@@ -4,7 +4,7 @@ import { hasCapability } from '@/lib/permissions';
 import { Card } from '@/components/ui/Card';
 import { useIncidents } from '@/features/incidents/hooks/useIncidents';
 import { useCorrectiveActions } from '@/features/corrective_actions/hooks/useCorrectiveActions';
-import DashboardPage from './DashboardPage';
+import OverviewPage from './OverviewPage';
 import ComplianceRing from '@/features/observations/components/ComplianceRing';
 import OutboxList from '@/features/observations/components/OutboxList';
 import { useLeague } from '@/features/observations/hooks/useObservations';
@@ -69,7 +69,7 @@ function MyTraining() {
  */
 export default function HomePage() {
   const { user } = useAuth();
-  return hasCapability(user, 'dashboard.view') ? <DashboardPage /> : <MyWorkPage />;
+  return hasCapability(user, 'dashboard.view') ? <OverviewPage /> : <MyWorkPage />;
 }
 
 function MyWorkPage() {

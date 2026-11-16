@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { hasCapability } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
@@ -18,7 +18,9 @@ function monthLabel(month: string): string {
 /** Company PI league: accepted reports against each member's target for the month. */
 export default function LeaguePage() {
   const { user } = useAuth();
-  const [month, setMonth] = useState(thisMonth());
+  const [params] = useSearchParams();
+  const linked = params.get('month');
+  const [month, setMonth] = useState(linked && /^\d{4}-\d{2}$/.test(linked) && linked <= thisMonth() ? linked : thisMonth());
   const { data, isLoading } = useLeague(month);
 
   return (

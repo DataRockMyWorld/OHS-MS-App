@@ -6,6 +6,9 @@ const apiClient = axios.create({
     'Content-Type': 'application/json',
   },
   timeout: 30_000,
+  // Arrays as repeated keys (status=a&status=b), which django-filter reads;
+  // axios's default status[]=a is silently ignored by the API.
+  paramsSerializer: { indexes: null },
 });
 
 // Attach JWT access token to every request

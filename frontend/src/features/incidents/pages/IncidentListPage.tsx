@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   PlusIcon,
   MagnifyingGlassIcon,
@@ -79,9 +79,16 @@ function FilterSelect({
 
 export default function IncidentListPage() {
   const navigate = useNavigate();
+  // Links (e.g. from the overview) can open the list filtered: ?status=, one or
+  // more ?incident_type=, and a ?date_from=/?date_to= range on the incident date.
+  const [params, setParams] = useSearchParams();
+  const urlTypes = params.getAll('incident_type');
+  const linkedTypes = urlTypes.length > 1 ? (urlTypes as IncidentType[]) : [];
+  const dateFrom = params.get('date_from') ?? undefined;
+  const dateTo = params.get('date_to') ?? undefined;
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
-  const [typeFilter, setTypeFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState(params.get('status') ?? '');
+  const [typeFilter, setTypeFilter] = useState(urlTypes.length === 1 ? urlTypes[0] : '');
   const [severityFilter, setSeverityFilter] = useState('');
   const [page, setPage] = useState(1);
 
@@ -89,9 +96,12 @@ export default function IncidentListPage() {
     page,
     search: search || undefined,
     status: statusFilter ? [statusFilter as IncidentStatus] : undefined,
-    incident_type: typeFilter ? [typeFilter as IncidentType] : undefined,
+    incident_type: typeFilter ? [typeFilter as IncidentType] : linkedTypes.length ? linkedTypes : undefined,
     severity: severityFilter ? [severityFilter as IncidentSeverity] : undefined,
+    date_from: dateFrom,
+    date_to: dateTo,
   };
+  const linked = (!typeFilter && linkedTypes.length > 0) || dateFrom || dateTo;
 
   const { data, isLoading } = useIncidents(filters);
   const { user } = useAuth();
@@ -102,9 +112,10 @@ export default function IncidentListPage() {
   const PAGE_SIZE = 25;
   const totalPages = Math.ceil(totalCount / PAGE_SIZE);
 
-  const hasFilters = !!(search || statusFilter || typeFilter || severityFilter);
+  const hasFilters = !!(search || statusFilter || typeFilter || severityFilter || linked);
 
   function clearFilters() {
+    setParams({}, { replace: true });
     setSearch('');
     setStatusFilter('');
     setTypeFilter('');
@@ -186,6 +197,14 @@ export default function IncidentListPage() {
               onChange={(v) => { setSeverityFilter(v); setPage(1); }}
               options={SEVERITY_OPTIONS}
             />
+
+            {linked && (
+              <span className="inline-flex h-8 items-center rounded-lg bg-accent-100 px-2.5 text-xs text-accent-900">
+                {!typeFilter && linkedTypes.length > 0 && linkedTypes.map((t) => INCIDENT_TYPE_LABELS[t]).join(', ')}
+                {!typeFilter && linkedTypes.length > 0 && (dateFrom || dateTo) && ' · '}
+                {(dateFrom || dateTo) && `${dateFrom ? formatDate(dateFrom) : '…'} – ${dateTo ? formatDate(dateTo) : '…'}`}
+              </span>
+            )}
 
             {hasFilters && (
               <button

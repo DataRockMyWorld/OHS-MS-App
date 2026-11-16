@@ -1,81 +1,37 @@
-export interface DashboardKPIs {
-  incidents_this_month: number;
-  near_miss_this_month: number;
-  lti_count: number;
-  open_incidents: number;
-  critical_open: number;
-  open_investigations: number;
-  overdue_actions: number;
-  pending_reviews: number;
-}
-
-export interface TrendPoint {
-  period: string;
-  label: string;
-  total: number;
-  near_miss: number;
-  injury: number;
-}
-
-export interface IncidentByType {
-  type: string;
-  label: string;
+/** Work waiting on the viewer, counted from its source module (`apps/dashboard/services.py`). */
+export interface AttentionItem {
+  key: string;
   count: number;
-}
-
-export interface RecentOpenIncident {
-  id: string;
-  reference_number: string;
-  title: string;
-  severity: string;
-  status: string;
-  status_display: string;
-  date_of_incident: string;
-  reported_by: string;
-  days_open: number;
-}
-
-export interface OverdueAction {
-  id: string;
-  reference_number: string;
-  title: string;
-  priority: string;
-  status: string;
-  target_date: string;
-  days_overdue: number;
-  assigned_to: string | null;
-}
-
-export interface FunnelStage {
-  status: string;
   label: string;
-  count: number;
+  detail: string;
+  cta: string;
+  /** The source list, pre-filtered. */
+  to: string;
+  /** review: a decision others are waiting on; due: dated work. */
+  tone: 'review' | 'due' | 'watch';
 }
 
-export interface PipelineStage {
-  status: string;
+export interface GlanceRow {
+  key: string;
   label: string;
-  count: number;
+  /** null = not entered (or a rate without hours worked), never zero. */
+  value: number | null;
+  unit: 'count' | 'ratio' | 'rate' | 'not_applicable';
+  /** The list the figure was counted from; null when the viewer can't open it. */
+  to: string | null;
+  note: string;
+  /** Denominator for ratios (PI target). */
+  of: number | null;
 }
 
-export interface OpenInvestigation {
-  id: string;
-  reference_number: string;
-  title: string;
-  status: string;
-  status_display: string;
-  lead_investigator: string | null;
-  days_open: number;
-  is_overdue: boolean;
+export interface ReportStatus {
+  month: string;
+  state: 'approved' | 'not_approved' | 'in_progress';
+  approved: { revision: number; approved_at: string } | null;
+  link: string | null;
 }
 
-export interface DashboardData {
-  kpis: DashboardKPIs;
-  incident_trend: TrendPoint[];
-  incidents_by_type: IncidentByType[];
-  recent_open_incidents: RecentOpenIncident[];
-  overdue_actions: OverdueAction[];
-  investigation_funnel: FunnelStage[];
-  ca_pipeline: PipelineStage[];
-  open_investigations_list: OpenInvestigation[];
+export interface Overview {
+  attention: AttentionItem[];
+  glance: { month: string; rows: GlanceRow[]; report: ReportStatus };
 }

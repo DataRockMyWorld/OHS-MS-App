@@ -23,10 +23,13 @@ class CAFilter(django_filters.FilterSet):
     def filter_overdue(self, queryset, name, value):
         from django.utils import timezone
         today = timezone.now().date()
+        # Same rule as CorrectiveAction.is_overdue: past target and not yet
+        # completed (completed work awaiting HSE verification is not overdue).
         if value:
             return queryset.filter(
                 target_date__lt=today,
-            ).exclude(status=CAStatus.CLOSED)
+                status__in=[CAStatus.OPEN, CAStatus.IN_PROGRESS, CAStatus.REOPENED],
+            )
         return queryset
 
     def filter_search(self, queryset, name, value):

@@ -242,7 +242,11 @@ def compute(organization_id, first: date) -> dict:
         _figure('actions_raised', 'actions', 'Actions raised', actions.filter(created_at__date__range=(first, end)).count()),
         _figure('actions_closed', 'actions', 'Actions closed', actions.filter(closed_at__date__range=(first, end)).count()),
         _figure('actions_open', 'actions', 'Actions open at month end', open_at_end.count()),
-        _figure('actions_overdue', 'actions', 'Actions overdue at month end', open_at_end.filter(target_date__lt=end).count()),
+        # Past target and not completed, as of month end (for the month in
+        # progress, as of today). Completed work awaiting verification isn't overdue.
+        _figure('actions_overdue', 'actions', 'Actions overdue at month end', open_at_end.filter(
+            Q(completed_at__isnull=True) | Q(completed_at__date__gt=as_of), target_date__lt=as_of,
+        ).count()),
     ]
 
     # Investigations

@@ -1,0 +1,275 @@
+"""
+Overview (prototype wireframe 1a): work first, figures second.
+
+- The attention queue lists what is waiting on the viewer, each item counted
+  from its source module and linked to that module's list, pre-filtered. An
+  item appears only to members who can act on it, and only when its count is
+  above zero.
+- "At a glance" is the month's figures, live from the records. They come from
+  the monthly report's ``compute()``, so the overview and the report never
+  disagree. A missing monthly input stays ``None`` ("not entered"), never 0.
+- Nothing here is stored.
+"""
+from dataclasses import asdict, dataclass
+from datetime import date, timedelta
+
+from django.db.models import Min
+from django.utils import timezone
+
+from apps.accounts.capabilities import Capability
+from apps.corrective_actions.constants import CAStatus, EffectivenessRequirement
+from apps.corrective_actions.models import CorrectiveAction
+from apps.documents.services import attention as document_attention
+from apps.incidents.constants import IncidentStatus
+from apps.incidents.models import Incident
+from apps.investigations.constants import InvestigationStatus
+from apps.investigations.models import Investigation
+from apps.monthly_reports.constants import RECORDABLE_TYPES, ReportStatus
+from apps.monthly_reports.models import MonthlyReport, ReportSnapshot
+from apps.monthly_reports.services import InputService, compute, readiness
+from apps.observations.constants import PIStatus
+from apps.observations.models import PotentialIncident
+from apps.observations.services import month_end, month_start
+from apps.training.services import attention as training_attention
+
+OPEN_ACTION = [CAStatus.OPEN, CAStatus.IN_PROGRESS, CAStatus.REOPENED]
+OPEN_INVESTIGATION = [
+    InvestigationStatus.INITIATED, InvestigationStatus.IN_PROGRESS,
+    InvestigationStatus.FINDINGS_RECORDED, InvestigationStatus.RECOMMENDATIONS_ISSUED,
+]
+
+
+@dataclass
+class Item:
+    key: str
+    count: int
+    label: str
+    detail: str
+    cta: str
+    to: str
+    # 'review' (a queue waiting on a decision), 'due' (dated work) or 'watch'.
+    tone: str = 'due'
+
+
+def _plural(n: int, one: str, many: str | None = None) -> str:
+    return one if n == 1 else (many or f'{one}s')
+
+
+def _days_ago(moment, today: date) -> str:
+    days = (today - timezone.localtime(moment).date()).days
+    return 'today' if days == 0 else f"{days} {_plural(days, 'day')} ago"
+
+
+def _ref(obj) -> str:
+    return f'{obj.reference_number} {obj.title}'
+
+
+def _pis(org_id, today) -> list[Item]:
+    queue = PotentialIncident.objects.filter(organization_id=org_id, status=PIStatus.SUBMITTED)
+    n = queue.count()
+    if not n:
+        return []
+    oldest = queue.aggregate(oldest=Min('submitted_at'))['oldest']
+    return [Item('pis_to_review', n, f"{_plural(n, 'PI')} awaiting review",
+                 f'Oldest submitted {_days_ago(oldest, today)}', 'Review queue',
+                 '/potential-incidents?status=submitted', 'review')]
+
+
+def _incidents(org_id, today) -> list[Item]:
+    queue = Incident.objects.filter(organization_id=org_id, is_deleted=False, status=IncidentStatus.REPORTED)
+    n = queue.count()
+    if not n:
+        return []
+    oldest = queue.order_by('created_at').first()
+    return [Item('incidents_to_review', n, f"{_plural(n, 'Incident report')} to review",
+                 f'Oldest reported {_days_ago(oldest.created_at, today)}', 'Review',
+                 '/incidents?status=reported', 'review')]
+
+
+def _actions(org_id, today, manager: bool) -> list[Item]:
+    actions = CorrectiveAction.objects.filter(organization_id=org_id, is_deleted=False)
+    items = []
+    if manager:
+        to_verify = actions.filter(status=CAStatus.IMPLEMENTED).order_by('completed_at')
+        n = to_verify.count()
+        if n:
+            items.append(Item('actions_to_verify', n, f"{_plural(n, 'Action')} with completion evidence to verify",
+                              f'Includes {_ref(to_verify.first())}', 'Verify',
+                              '/corrective-actions?status=implemented', 'review'))
+        reviews = actions.filter(status=CAStatus.VERIFIED,
+                                 effectiveness_requirement=EffectivenessRequirement.REQUIRED).order_by('verified_at')
+        n = reviews.count()
+        if n:
+            items.append(Item('effectiveness_reviews', n, f"Effectiveness {_plural(n, 'review')} to record",
+                              f'Verified longest ago: {_ref(reviews.first())}', 'Open',
+                              '/corrective-actions?status=verified'))
+    overdue = actions.filter(status__in=OPEN_ACTION, target_date__lt=today).order_by('target_date')
+    n = overdue.count()
+    if n:
+        first = overdue.first()
+        late = (today - first.target_date).days
+        items.append(Item('actions_overdue', n, f"Overdue {_plural(n, 'action')}",
+                          f"Most overdue: {first.reference_number}, {late} {_plural(late, 'day')} late",
+                          'Open', '/corrective-actions?overdue=1'))
+    return items
+
+
+def _investigations(org_id, today) -> list[Item]:
+    overdue = Investigation.objects.filter(
+        organization_id=org_id, is_deleted=False, status__in=OPEN_INVESTIGATION, target_completion_date__lt=today,
+    ).order_by('target_completion_date')
+    n = overdue.count()
+    if not n:
+        return []
+    return [Item('investigations_overdue', n, f"{_plural(n, 'Investigation')} past target date",
+                 f'Includes {_ref(overdue.first())}', 'Open', '/investigations')]
+
+
+def _documents(org_id, today) -> list[Item]:
+    counts = document_attention(org_id, today)
+    items = []
+    if counts['reviews_due']:
+        n = counts['reviews_due']
+        detail = f"{counts['reviews_overdue']} overdue" if counts['reviews_overdue'] else 'None overdue yet'
+        items.append(Item('document_reviews', n, f"{_plural(n, 'Document')} due for review within 30 days",
+                          detail, 'Register', '/documents/register?state=review_due'))
+    if counts['awaiting_release']:
+        n = counts['awaiting_release']
+        items.append(Item('documents_to_release', n, f"Approved {_plural(n, 'revision')} ready to release",
+                          'Release sets the effective date and notifies distribution', 'Register',
+                          '/documents/register?state=in_preparation', 'review'))
+    if counts['change_requests']:
+        n = counts['change_requests']
+        items.append(Item('change_requests', n, f"Document change {_plural(n, 'request')} to decide",
+                          'Submitted and not yet accepted or declined', 'Open', '/documents/change-requests', 'review'))
+    return items
+
+
+def _training(org_id, today) -> list[Item]:
+    counts = training_attention(org_id, today)
+    items = []
+    if counts['gaps']:
+        n = counts['gaps']
+        parts = [f"{counts['critical_gaps']} critical"] if counts['critical_gaps'] else []
+        if counts['expired']:
+            parts.append(f"{counts['expired']} expired")
+        items.append(Item('training_gaps', n, f"Competence {_plural(n, 'gap')}",
+                          ' · '.join(parts) or 'Required and not met', 'Matrix', '/training'))
+    if counts['assessments_pending']:
+        n = counts['assessments_pending']
+        items.append(Item('assessments_pending', n, f"Competence {_plural(n, 'assessment')} pending",
+                          'Trained, competence not yet assessed', 'Matrix', '/training'))
+    if counts['evaluations_due']:
+        n = counts['evaluations_due']
+        items.append(Item('training_evaluations', n, f"Training {_plural(n, 'evaluation')} due",
+                          'Effectiveness at work, after the follow-up date', 'Sessions', '/training/sessions'))
+    if counts['sessions_overdue']:
+        n = counts['sessions_overdue']
+        items.append(Item('sessions_overdue', n, f"Planned {_plural(n, 'session')} past {_plural(n, 'its', 'their')} date",
+                          'Mark held, or reschedule', 'Sessions', '/training/sessions'))
+    return items
+
+
+def _report(org_id, today) -> list[Item]:
+    """Last month's report, once the month has ended and until it is approved."""
+    last = month_start(month_start(today) - timedelta(days=1))
+    report = MonthlyReport.objects.filter(organization_id=org_id, month=last).first()
+    if report and report.status == ReportStatus.APPROVED:
+        return []
+    inputs = InputService.for_month(org_id, last)
+    missing = [c['label'] for c in readiness(org_id, last, report, inputs) if not c['ok']]
+    label = f'{last:%B %Y} report to approve'
+    detail = f"Still needed: {', '.join(missing).lower()}" if missing else 'Ready to approve'
+    if report and report.revision_number > 1:
+        label = f'{last:%B %Y} report: Rev {report.revision_number} correction to approve'
+    return [Item('monthly_report', 1, label, detail, 'Open', f'/monthly-reports/{last:%Y-%m}', 'review')]
+
+
+def attention(user, today: date | None = None) -> list[dict]:
+    """What is waiting on this member, in the order they should look at it."""
+    today = today or timezone.localdate()
+    org_id = user.organization_id
+    manager = user.has_capability(Capability.OHS_MANAGE)
+    items: list[Item] = []
+    if manager:
+        items += _pis(org_id, today) + _incidents(org_id, today)
+    if user.has_capability(Capability.RECORDS_VIEW_ALL):
+        items += _actions(org_id, today, manager) + _investigations(org_id, today)
+    if user.has_capability(Capability.DOCUMENTS_MAINTAIN):
+        items += _documents(org_id, today)
+    if user.has_capability(Capability.TRAINING_MAINTAIN):
+        items += _training(org_id, today)
+    if manager:
+        items += _report(org_id, today)
+    # Decisions others are waiting on come first, then dated work.
+    items.sort(key=lambda i: i.tone != 'review')
+    return [asdict(i) for i in items]
+
+
+# ── At a glance ─────────────────────────────────────────────────────────────────
+
+def _month_query(first: date) -> str:
+    return f'date_from={first:%Y-%m-%d}&date_to={month_end(first):%Y-%m-%d}'
+
+
+def glance(user, first: date) -> dict:
+    """The month's figures, live, each with the list it was counted from (when the viewer can open it)."""
+    data = compute(user.organization_id, first)
+    figures = {f['key']: f for f in data['figures']}
+    league = data['league']['summary']
+    manager = user.has_capability(Capability.OHS_MANAGE)
+    sees_records = user.has_capability(Capability.RECORDS_VIEW_ALL)
+    sees_training = user.has_capability(Capability.TEAM_VIEW) or user.has_capability(Capability.TRAINING_MAINTAIN)
+    month = f'{first:%Y-%m}'
+    report_link = f'/monthly-reports/{month}' if manager else None
+    recordable = '&'.join(f'incident_type={t}' for t in RECORDABLE_TYPES)
+
+    def row(key, label, value, unit='count', to=None, note='', of=None):
+        return {'key': key, 'label': label, 'value': value, 'unit': unit, 'to': to, 'note': note, 'of': of}
+
+    target = league['total_target']
+    rows = [
+        row('pi_accepted', 'Accepted PIs / target', league['accepted'], 'ratio', f'/pi-league?month={month}',
+            note='' if target else 'No PI targets set', of=target or None),
+        row('pi_unique_issues', 'Unique issues', league['unique_issues'],
+            to='/issues' if sees_records else f'/pi-league?month={month}'),
+        row('actions_overdue', 'Overdue actions', figures['actions_overdue']['value'],
+            to='/corrective-actions?overdue=1' if sees_records else None,
+            note='Open and past target date' if first == month_start(timezone.localdate()) else 'At month end'),
+        row('training_gaps', 'Training gaps', figures['training_gaps']['value'],
+            to='/training' if sees_training else None,
+            note=f"{figures['training_critical_gaps']['value']} critical" if figures['training_critical_gaps']['value'] else ''),
+        row('incidents_recordable', 'Recordable incidents', figures['incidents_recordable']['value'],
+            to=f'/incidents?{recordable}&{_month_query(first)}' if sees_records else None,
+            note='First aid excluded'),
+        row('incidents_lti', 'Lost-time injuries', figures['incidents_lti']['value'],
+            to=f'/incidents?incident_type=lost_time_injury&{_month_query(first)}' if sees_records else None),
+    ]
+    # Monthly inputs other than hours worked (which only feeds the rates).
+    for i in data['inputs']:
+        if i['code'] == 'hours_worked':
+            continue
+        rows.append(row(f"input:{i['code']}", i['label'], i['value'] if i['state'] == 'entered' else None,
+                        'not_applicable' if i['state'] == 'not_applicable' else 'count', report_link,
+                        i['na_reason'] if i['state'] == 'not_applicable' else ''))
+    rows.append(row('ltifr', 'LTIFR', figures['ltifr']['value'], 'rate', report_link, figures['ltifr']['note']))
+    return {'month': month, 'rows': rows, 'report': report_status(user, first)}
+
+
+def report_status(user, first: date) -> dict:
+    """Where the month's report stands; observers see approved revisions only."""
+    today = timezone.localdate()
+    snapshot = (ReportSnapshot.objects.filter(organization_id=user.organization_id, report__month=first)
+                .order_by('-revision_number').first())
+    status = {
+        'month': f'{first:%Y-%m}',
+        'approved': None,
+        'state': 'in_progress' if month_end(first) >= today else 'not_approved',
+        'link': None,
+    }
+    if snapshot:
+        status['approved'] = {'revision': snapshot.revision_number, 'approved_at': snapshot.approved_at.isoformat()}
+        status['state'] = 'approved'
+    if user.has_capability(Capability.OHS_MANAGE) or (snapshot and user.has_capability(Capability.REPORTS_VIEW)):
+        status['link'] = f'/monthly-reports/{first:%Y-%m}'
+    return status
