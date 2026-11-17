@@ -14,6 +14,7 @@ class Register(models.TextChoices):
     PARTIES = 'parties', 'Interested parties (GPS-OHS-420-001)'
     RISKS = 'risks', 'Risks & opportunities (GPS-OHS-610-001)'
     HIRA = 'hira', 'Hazard identification and risk assessment (GPS HIRA)'
+    LEGAL = 'legal', 'Legal and other requirements (GPS-HSF-615-01)'
 
 
 REGISTER_DOCUMENT_NUMBERS = {
@@ -21,6 +22,7 @@ REGISTER_DOCUMENT_NUMBERS = {
     Register.PARTIES: 'GPS-OHS-420-001',
     Register.RISKS: 'GPS-OHS-610-001',
     Register.HIRA: 'GPS HIRA',
+    Register.LEGAL: 'GPS-HSF-615-01',
 }
 
 
@@ -78,6 +80,8 @@ class EventKind(models.TextChoices):
     IMPORTED = 'imported', 'Imported from Excel'
     QUARTER = 'quarter', 'Quarterly effectiveness review'
     RESIDUAL = 'residual', 'Residual risk verified'
+    EVALUATED = 'evaluated', 'Compliance evaluated'
+    AI = 'ai', 'AI suggestion accepted'
 
 
 class ImportStatus(models.TextChoices):

@@ -29,7 +29,7 @@ export default function HiraMatrix({ matrix, counts, unscored, which, onWhich, s
     return matrix.bands.find((b) => b.code === code);
   };
   return (
-    <section className="card space-y-3" aria-labelledby="matrix-heading">
+    <section className="card p-4 sm:p-5 space-y-3" aria-labelledby="matrix-heading">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 id="matrix-heading" className="font-heading text-lg font-semibold text-ink">GPS OH&S risk matrix (5 × 5)</h2>
         <div className="flex rounded border border-divider text-xs" role="group" aria-label="Count hazards by">

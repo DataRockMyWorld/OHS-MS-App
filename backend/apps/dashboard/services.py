@@ -18,6 +18,7 @@ from django.utils import timezone
 
 from apps.accounts.capabilities import Capability
 from apps.context.services import attention as context_attention
+from apps.legal.services import attention as legal_attention
 from apps.risk_assessments.services import attention as hira_attention
 from apps.corrective_actions.constants import CAStatus, EffectivenessRequirement
 from apps.corrective_actions.models import CorrectiveAction
@@ -224,6 +225,41 @@ def _hira(org_id, today) -> list[Item]:
     return items
 
 
+def _legal(org_id, today) -> list[Item]:
+    """Legal and other requirements (HSP-613): expiries first, then gaps, evaluations and the reviews."""
+    c = legal_attention(org_id, today)
+    items = []
+    if c['renewals_expired']:
+        n = c['renewals_expired']
+        items.append(Item('legal_expired', n, f"Expired {_plural(n, 'licence or certificate', 'licences or certificates')}",
+                          'Restrict affected activities until renewed (HSP-613)', 'Renewals',
+                          '/legal?tab=renewals&alert=expired', 'review'))
+    if c['renewals_due']:
+        n = c['renewals_due']
+        items.append(Item('legal_renewals', n, f"{_plural(n, 'Renewal')} due within 60 days",
+                          'Start the renewal before it lapses', 'Renewals', '/legal?tab=renewals&alert=due'))
+    if c['gaps']:
+        n = c['gaps']
+        items.append(Item('legal_gaps', n, f"Legal or other {_plural(n, 'requirement')} not met",
+                          'Noncompliant or partially compliant: contain, raise actions, re-evaluate',
+                          'Legal register', '/legal?gap=1', 'review'))
+    if c['evaluations_due']:
+        n = c['evaluations_due']
+        items.append(Item('legal_due', n, f"Compliance {_plural(n, 'evaluation')} due",
+                          'Evaluate against current evidence', 'Legal register', '/legal?due=1'))
+    if c['not_assessed']:
+        n = c['not_assessed']
+        items.append(Item('legal_not_assessed', n, f"Legal or other {_plural(n, 'requirement')} not yet evaluated",
+                          'A blank or unverified field is never compliant', 'Legal register',
+                          '/legal?status=not_assessed'))
+    if c['quarterly_due']:
+        nxt = c['quarterly_next']
+        items.append(Item('legal_quarterly', 1, 'Quarterly legal change and action check due',
+                          f'Next check was due {nxt}' if nxt else 'No quarterly check recorded yet', 'Reviews',
+                          '/legal?tab=reviews'))
+    return items
+
+
 def _report(org_id, today) -> list[Item]:
     """Last month's report, once the month has ended and until it is approved."""
     last = month_start(month_start(today) - timedelta(days=1))
@@ -254,7 +290,8 @@ def attention(user, today: date | None = None) -> list[dict]:
     if user.has_capability(Capability.TRAINING_MAINTAIN):
         items += _training(org_id, today)
     if manager:
-        items += _context(org_id, today) + _hira(org_id, today) + _report(org_id, today)
+        items += (_context(org_id, today) + _hira(org_id, today) + _legal(org_id, today)
+                  + _report(org_id, today))
     # Decisions others are waiting on come first, then dated work.
     items.sort(key=lambda i: i.tone != 'review')
     return [asdict(i) for i in items]

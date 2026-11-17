@@ -31,7 +31,7 @@ function SourcePicker({ values, onChange }: { values: Values; onChange: (name: s
   const { data: parties = [] } = useRegister('parties');
   const kind = values.source_issue ? 'issue' : values.source_party ? 'party' : (values._source_kind as string) ?? '';
   return (
-    <section className="card grid gap-3 sm:grid-cols-2">
+    <section className="card p-4 sm:p-5 grid gap-3 sm:grid-cols-2">
       <p className="kicker sm:col-span-2">Source (4.1 issue or 4.2 interested party)</p>
       <div>
         <label className={label} htmlFor="src-kind">Comes from</label>
@@ -71,7 +71,7 @@ function Quarters({ entry, manager }: { entry: Risk; manager: boolean }) {
   const [form, setForm] = useState<{ quarter: number; rating: string; evidence: string; reviewed_on: string } | null>(null);
   const byKey = new Map(entry.quarters.map((q) => [`${q.year}-${q.quarter}`, q]));
   return (
-    <section className="card space-y-3">
+    <section className="card p-4 sm:p-5 space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="kicker">Evaluation of actions for effectiveness (HSP-610 §10)</p>
         <select className={cn(input, 'w-auto py-1')} value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label="Year">
@@ -130,7 +130,7 @@ function Residual({ entry, manager }: { entry: Risk; manager: boolean }) {
   const save = useRecordResidual(entry.id);
   const [form, setForm] = useState<{ probability: string; effect: string; basis: string; assessed_on: string } | null>(null);
   return (
-    <section className="card space-y-2 text-sm">
+    <section className="card p-4 sm:p-5 space-y-2 text-sm">
       <div className="flex items-baseline justify-between gap-2">
         <p className="kicker">Verified residual risk (HSP-610 §7)</p>
         {manager && !form && entry.risk && (
@@ -285,7 +285,7 @@ export default function EntryPage({ register }: { register: ContextRegister }) {
         <>
           <Quarters entry={risk} manager={manager} />
           <Residual entry={risk} manager={manager} />
-          <section className="card space-y-2 text-sm">
+          <section className="card p-4 sm:p-5 space-y-2 text-sm">
             <div className="flex items-baseline justify-between gap-2">
               <p className="kicker">Tracked actions</p>
               {hasCapability(user, 'actions.raise') && (

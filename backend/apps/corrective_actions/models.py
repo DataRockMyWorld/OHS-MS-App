@@ -82,7 +82,7 @@ class CorrectiveAction(models.Model):
         related_name='corrective_actions',
     )
     source_legal_review = models.ForeignKey(
-        'legal.LegalComplianceReview',
+        'legal.Requirement',
         null=True, blank=True,
         on_delete=models.SET_NULL,
         related_name='corrective_actions',
@@ -99,6 +99,8 @@ class CorrectiveAction(models.Model):
         on_delete=models.SET_NULL,
         related_name='corrective_actions',
     )
+    # The ID the action had in the register it came from (e.g. ACT-LEG-001), so a re-import matches it.
+    source_reference = models.CharField(max_length=40, blank=True, default='')
     source_context_risk = models.ForeignKey(
         'context.RiskOrOpportunity',
         null=True, blank=True,

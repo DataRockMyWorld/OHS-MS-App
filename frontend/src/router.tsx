@@ -38,8 +38,9 @@ const AuditListPage = lazy(() => import('@/features/audits/pages/AuditListPage')
 const CreateAuditPage = lazy(() => import('@/features/audits/pages/CreateAuditPage'));
 const AuditDetailPage = lazy(() => import('@/features/audits/pages/AuditDetailPage'));
 const AnonymousReportPage = lazy(() => import('@/pages/AnonymousReportPage'));
-const LegalRegisterPage = lazy(() => import('@/features/legal/pages/LegalRegisterPage'));
-const CreateLegalRequirementPage = lazy(() => import('@/features/legal/pages/CreateLegalRequirementPage'));
+const LegalPage = lazy(() => import('@/features/legal/pages/LegalPage'));
+const LegalRequirementPage = lazy(() => import('@/features/legal/pages/RequirementPage'));
+const LegalRecordPage = lazy(() => import('@/features/legal/pages/RecordPage'));
 const HazardIssueListPage = lazy(() => import('@/features/observations/pages/IssueListPage'));
 const HazardIssueDetailPage = lazy(() => import('@/features/observations/pages/IssueDetailPage'));
 const LeaguePage = lazy(() => import('@/features/observations/pages/LeaguePage'));
@@ -58,7 +59,6 @@ const TrainingWorkerPage = lazy(() => import('@/features/training/pages/WorkerPa
 const TrainingSessionsPage = lazy(() => import('@/features/training/pages/SessionsPage'));
 const TrainingSessionPage = lazy(() => import('@/features/training/pages/SessionPage'));
 const TrainingRequirementsPage = lazy(() => import('@/features/training/pages/RequirementsPage'));
-const LegalRequirementDetailPage = lazy(() => import('@/features/legal/pages/LegalRequirementDetailPage'));
 
 export const router = createBrowserRouter([
   // ── Public routes ────────────────────────────────────────────────────────
@@ -239,15 +239,39 @@ export const router = createBrowserRouter([
       },
       {
         path: 'legal',
-        element: <RequireCapability capability="registers.view"><LegalRegisterPage /></RequireCapability>,
+        element: <RequireCapability capability="registers.view"><LegalPage /></RequireCapability>,
       },
       {
         path: 'legal/new',
-        element: <RequireCapability capability="ohs.manage"><CreateLegalRequirementPage /></RequireCapability>,
+        element: <RequireCapability capability="ohs.manage"><LegalRequirementPage /></RequireCapability>,
+      },
+      {
+        path: 'legal/sources/new',
+        element: <RequireCapability capability="ohs.manage"><LegalRecordPage key="sources-new" table="sources" /></RequireCapability>,
+      },
+      {
+        path: 'legal/sources/:id',
+        element: <RequireCapability capability="registers.view"><LegalRecordPage key="sources" table="sources" /></RequireCapability>,
+      },
+      {
+        path: 'legal/renewals/new',
+        element: <RequireCapability capability="ohs.manage"><LegalRecordPage key="renewals-new" table="renewals" /></RequireCapability>,
+      },
+      {
+        path: 'legal/renewals/:id',
+        element: <RequireCapability capability="registers.view"><LegalRecordPage key="renewals" table="renewals" /></RequireCapability>,
+      },
+      {
+        path: 'legal/decisions/new',
+        element: <RequireCapability capability="ohs.manage"><LegalRecordPage key="decisions-new" table="decisions" /></RequireCapability>,
+      },
+      {
+        path: 'legal/decisions/:id',
+        element: <RequireCapability capability="registers.view"><LegalRecordPage key="decisions" table="decisions" /></RequireCapability>,
       },
       {
         path: 'legal/:id',
-        element: <RequireCapability capability="registers.view"><LegalRequirementDetailPage /></RequireCapability>,
+        element: <RequireCapability capability="registers.view"><LegalRequirementPage /></RequireCapability>,
       },
       {
         path: 'training',

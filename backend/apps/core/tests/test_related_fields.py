@@ -14,7 +14,7 @@ from apps.audits.models import Audit
 from apps.context.models import ContextIssue, InterestedParty, RiskOrOpportunity
 from apps.core.serializers import TenantScopedSerializerMixin
 from apps.core.testing import client_for, make_department, make_member, make_org, make_user
-from apps.legal.models import LegalRequirement
+from apps.legal.models import LegalSource, Requirement
 from apps.objectives.models import KPIMeasurement
 from apps.risk_assessments.models import Hazard, HazardAssessment
 
@@ -37,6 +37,8 @@ class RelatedFieldTenantTests(TestCase):
                                                         description='d', created_by=other_hse)
         cls.hira = HazardAssessment.objects.create(organization=cls.org, code='HO', title='h', created_by=cls.hse)
         cls.foreign_area = HazardAssessment.objects.create(organization=cls.other, code='HO', title='h', created_by=other_hse)
+        cls.law = LegalSource.objects.create(organization=cls.org, code='LAW01', title='Act', created_by=cls.hse)
+        cls.foreign_law = LegalSource.objects.create(organization=cls.other, code='LAW01', title='Act', created_by=other_hse)
 
     def cases(self):
         """(label, create URL, base payload, existing-object URL, {field: foreign id})."""
@@ -52,9 +54,9 @@ class RelatedFieldTenantTests(TestCase):
             ('risk/opportunity', '/api/v1/context/risks/', {'risk': 'r'},
              lambda: f"/api/v1/context/risks/{RiskOrOpportunity.objects.create(organization=org, ref=f'RO-{uuid.uuid4().int % 10000}', risk='x', created_by=hse).id}/",
              {'owner': u, 'source_issue': str(self.foreign_issue.id), 'source_party': str(self.foreign_party.id)}),
-            ('legal requirement', '/api/v1/legal/', {'title': 'l'},
-             lambda: f"/api/v1/legal/{LegalRequirement.objects.create(organization=org, title='x', created_by=hse).id}/",
-             {'department': d, 'responsible_person': u}),
+            ('legal requirement', '/api/v1/legal/requirements/', {'source': str(self.law.id), 'requirement': 'l'},
+             lambda: f"/api/v1/legal/requirements/{Requirement.objects.create(organization=org, ref=f'GPS-LR-{uuid.uuid4().int % 10000}', source=self.law, requirement='x', created_by=hse).id}/",
+             {'source': str(self.foreign_law.id), 'owner': u}),
             ('HIRA hazard', '/api/v1/hira/hazards/', {'assessment': str(self.hira.id), 'hazard': 'h'},
              lambda: f"/api/v1/hira/hazards/{Hazard.objects.create(organization=org, assessment=self.hira, ref=f'HO-{uuid.uuid4().int % 10000}', hazard='h', created_by=hse).id}/",
              {'assessment': str(self.foreign_area.id), 'owner': u}),
@@ -78,9 +80,8 @@ class RelatedFieldTenantTests(TestCase):
                     self.assertIn(field, response.json())
 
     def test_own_ids_accepted(self):
-        own_dept = make_department(self.org)
-        response = client_for(self.hse).post('/api/v1/legal/', {
-            'title': 'l', 'department': str(own_dept.id), 'responsible_person': str(self.hse.id),
+        response = client_for(self.hse).post('/api/v1/legal/requirements/', {
+            'source': str(self.law.id), 'requirement': 'l', 'owner': str(self.hse.id),
         }, format='json')
         self.assertEqual(response.status_code, 201, response.content)
 

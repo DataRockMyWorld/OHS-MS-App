@@ -220,6 +220,11 @@ def read_workbook(file) -> Parsed:
         rows, meta = hira.read(wb)
         return Parsed(register=Register.HIRA, document_number=meta['document_number'], revision=meta['revision'],
                       rows=rows, sheets=[a['sheet'] for a in meta['assessments']], meta=meta)
+    from apps.legal import importer as legal  # and so has the legal register workbook
+    if legal.is_legal(wb):
+        rows, meta = legal.read(wb)
+        return Parsed(register=Register.LEGAL, document_number=meta['document_number'], revision=meta['revision'],
+                      rows=rows, sheets=[t['sheet'] for t in meta['tables']], meta=meta)
     found: Parsed | None = None
     doc_numbers, revisions = [], []
     for ws in wb.worksheets:
@@ -557,6 +562,8 @@ def upload(*, organization_id, file, by, year: int | None = None, create_departm
     file.seek(0)
     parsed = read_workbook(file)
     file.seek(0)
+    if not parsed.revision and (m := re.search(r'Rev\.?\s*(\d{1,3})', file.name or '', re.I)):
+        parsed.revision = m.group(1)
     batch = ImportBatch(organization_id=organization_id, register=parsed.register, file_name=file.name[:255],
                         sha256=digest.hexdigest(), document_number=parsed.document_number,
                         revision=parsed.revision, rows=parsed.rows, uploaded_by=by,
@@ -601,6 +608,10 @@ def _execute(batch: ImportBatch, by, settings_: dict) -> dict:
         from apps.risk_assessments import importer as hira
         return hira.run(organization_id=batch.organization_id, rows=batch.rows, by=by, batch=batch,
                         meta=settings_.get('meta') or {})
+    if batch.register == Register.LEGAL:
+        from apps.legal import importer as legal
+        return legal.run(organization_id=batch.organization_id, rows=batch.rows, by=by, batch=batch,
+                         meta=settings_.get('meta') or {})
     return _run(organization_id=batch.organization_id, rows=batch.rows, by=by, batch=batch, register=batch.register,
                 year=settings_['year'], create_departments=settings_['create_departments'])
 

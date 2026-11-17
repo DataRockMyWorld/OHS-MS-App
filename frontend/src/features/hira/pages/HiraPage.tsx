@@ -72,7 +72,7 @@ function Reviews({ manager }: { manager: boolean }) {
   const add = useAddHiraReview();
   const [form, setForm] = useState<{ held_on: string; reviewers: string; worker_input: string; outcome: string; next_review_due: string } | null>(null);
   return (
-    <section className="card max-w-3xl space-y-3">
+    <section className="card p-4 sm:p-5 max-w-3xl space-y-3">
       <div className="flex items-baseline justify-between gap-2">
         <p className="kicker">Formal HIRA reviews — at least every six months (HSP-612 §10)</p>
         {manager && !form && (

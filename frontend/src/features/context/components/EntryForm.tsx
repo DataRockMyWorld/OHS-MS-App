@@ -77,7 +77,7 @@ export function EntryFields({ groups, entry, values, onChange, editing }: {
   return (
     <>
       {groups.map((g) => (
-        <section key={g.title} className="card space-y-3">
+        <section key={g.title} className="card p-4 sm:p-5 space-y-3">
           <div>
             <p className="kicker">{g.title}</p>
             {g.note && <p className="mt-1 text-xs text-neutral-600">{g.note}</p>}

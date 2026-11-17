@@ -173,7 +173,7 @@ function ScopeCard({ manager }: { manager: boolean }) {
   ];
   if (isLoading) return null;
   return (
-    <section className="card space-y-3">
+    <section className="card p-4 sm:p-5 space-y-3">
       <div className="flex items-baseline justify-between gap-3">
         <p className="kicker">OH&S management system scope (4.3)</p>
         {manager && !draft && <button type="button" className="link text-sm" onClick={() => setDraft({ ...blank, ...(scope ?? {}) })}>Edit</button>}
@@ -226,7 +226,7 @@ function Reviews({ manager }: { manager: boolean }) {
       next_review_due: form.next_review_due || null }, { onSuccess: () => setOpen(false) });
   };
   return (
-    <section className="card space-y-3">
+    <section className="card p-4 sm:p-5 space-y-3">
       <div className="flex items-baseline justify-between gap-3">
         <p className="kicker">Annual context reviews (HSP-400 §5, §10)</p>
         {manager && !open && <button type="button" className="link text-sm" onClick={() => setOpen(true)}>Record a review</button>}

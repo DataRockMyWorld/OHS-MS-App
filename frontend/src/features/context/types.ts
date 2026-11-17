@@ -8,8 +8,8 @@ export type OpportunityPriority = 'high' | 'medium' | 'low';
 export type OpportunityDecision = 'pursue' | 'defer' | 'decline';
 export type Effectiveness = 'effective' | 'partially_effective' | 'not_effective';
 export type ContextRegister = 'issues' | 'parties' | 'risks';
-/** Registers that import and export as Excel (the context registers and the HIRA). */
-export type Register = ContextRegister | 'hira';
+/** Registers that import and export as Excel (the context registers, the HIRA and the legal register). */
+export type Register = ContextRegister | 'hira' | 'legal';
 
 export interface Ref { id: string; name: string }
 export interface Person { id: string; full_name: string }
@@ -237,6 +237,7 @@ export const REGISTER_LABELS: Record<Register, { title: string; number: string }
   parties: { title: 'Interested parties', number: 'GPS-OHS-420-001' },
   risks: { title: 'Risks & opportunities', number: 'GPS-OHS-610-001' },
   hira: { title: 'HIRA (hazard identification and risk assessment)', number: 'GPS HIRA' },
+  legal: { title: 'Legal and other requirements', number: 'GPS-HSF-615-01' },
 };
 export const PROBABILITY_LABELS = ['', 'Rare', 'Unlikely', 'Possible', 'Likely', 'Almost certain'];
 export const EFFECT_LABELS = ['', 'Insignificant', 'Minor', 'Moderate', 'Major', 'Catastrophic'];

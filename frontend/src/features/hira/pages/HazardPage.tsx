@@ -28,7 +28,7 @@ function Verification({ hazard, manager }: { hazard: HazardDetail; manager: bool
   const verify = useVerifyControls(hazard.id);
   const [form, setForm] = useState<{ evidence: string; verified_on: string } | null>(null);
   return (
-    <section className="card space-y-2 text-sm">
+    <section className="card p-4 sm:p-5 space-y-2 text-sm">
       <div className="flex items-baseline justify-between gap-2">
         <p className="kicker">Control verification (HSP-612 §6)</p>
         {manager && !form && hazard.residual && (
@@ -126,7 +126,7 @@ export default function HazardPage() {
       {hazard && <Missing items={hazard.missing} procedure="GPS-HSP-612" />}
 
       {hazard && !editing && (
-        <div className="card flex flex-wrap gap-x-8 gap-y-3">
+        <div className="card p-4 sm:p-5 flex flex-wrap gap-x-8 gap-y-3">
           <div><p className="text-xs text-neutral-600">Initial rating</p><RatingCell rating={hazard.initial} size="lg" /></div>
           <div><p className="text-xs text-neutral-600">Residual rating {hazard.controls_verified_on ? '(controls verified)' : '(indicative)'}</p>
             <RatingCell rating={hazard.residual} size="lg" /></div>
@@ -155,7 +155,7 @@ export default function HazardPage() {
       {hazard && !editing && (
         <>
           <Verification hazard={hazard} manager={manager} />
-          <section className="card space-y-2 text-sm">
+          <section className="card p-4 sm:p-5 space-y-2 text-sm">
             <div className="flex items-baseline justify-between gap-2">
               <p className="kicker">Tracked actions</p>
               {hasCapability(user, 'actions.raise') && (

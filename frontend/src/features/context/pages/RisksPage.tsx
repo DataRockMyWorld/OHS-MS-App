@@ -27,7 +27,7 @@ function Matrix({ manager }: { manager: boolean }) {
       ? { ...c, band: codes[(codes.indexOf(c.band) + 1) % codes.length] } : c));
   };
   return (
-    <details className="card text-sm">
+    <details className="card p-4 sm:p-5 text-sm">
       <summary className="cursor-pointer font-semibold text-ink">Risk matrix (5 × 5)</summary>
       <p className="mt-2 text-xs text-neutral-600">
         The band comes from the cell, not from a score threshold. Seeded from the GPS HIRA Operations Rev02 matrix.

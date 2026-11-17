@@ -351,10 +351,13 @@ class ExportView(APIView):
         if register not in Register.values:
             return Response({'detail': 'Unknown register.'}, status=status.HTTP_404_NOT_FOUND)
         year = request.query_params.get('year')
-        if register == Register.HIRA:
-            from apps.risk_assessments import exporter as hira_exporter
-            content, name = hira_exporter.export(organization=request.user.organization, by=request.user,
-                                                 blank=request.query_params.get('blank') == '1')
+        if register in (Register.HIRA, Register.LEGAL):
+            if register == Register.HIRA:
+                from apps.risk_assessments import exporter as own_exporter
+            else:
+                from apps.legal import exporter as own_exporter
+            content, name = own_exporter.export(organization=request.user.organization, by=request.user,
+                                                blank=request.query_params.get('blank') == '1')
             response = HttpResponse(content, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
             response['Content-Disposition'] = f'attachment; filename="{name}"'
             return response

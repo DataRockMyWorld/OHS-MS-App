@@ -22,7 +22,7 @@ from apps.core.testing import (
 from apps.incidents.models import AnonymousIncidentReport, Incident
 from apps.incidents.services import IncidentService
 from apps.investigations.services import InvestigationService
-from apps.legal.models import LegalRequirement
+from apps.legal.models import LegalSource, Requirement
 from apps.objectives.models import Objective
 from apps.observations.services import IssueService, PotentialIncidentService
 from apps.risk_assessments.models import Hazard, HazardAssessment
@@ -61,8 +61,10 @@ class TenantIsolationTests(TestCase):
         cls.audit_a = Audit.objects.create(
             organization=cls.org_a, title='A audit', planned_date=today, created_by=cls.admin_a,
         )
-        cls.legal_a = LegalRequirement.objects.create(
-            organization=cls.org_a, title='A requirement', created_by=cls.admin_a,
+        cls.law_a = LegalSource.objects.create(organization=cls.org_a, code='LAW01', title='A act', created_by=cls.admin_a)
+        cls.legal_a = Requirement.objects.create(
+            organization=cls.org_a, ref='GPS-LR-001', source=cls.law_a, requirement='A requirement',
+            created_by=cls.admin_a,
         )
         cls.objective_a = Objective.objects.create(
             organization=cls.org_a, title='A objective', unit='count',
@@ -122,7 +124,8 @@ class TenantIsolationTests(TestCase):
              f'/api/v1/corrective-actions/{self.ca_a.id}/'),
             ('HIRA hazard', '/api/v1/hira/hazards/', f'/api/v1/hira/hazards/{self.hazard_a.id}/'),
             ('audit', '/api/v1/audits/', f'/api/v1/audits/{self.audit_a.id}/'),
-            ('legal requirement', '/api/v1/legal/', f'/api/v1/legal/{self.legal_a.id}/'),
+            ('legal requirement', '/api/v1/legal/requirements/', f'/api/v1/legal/requirements/{self.legal_a.id}/'),
+            ('legal source', '/api/v1/legal/sources/', f'/api/v1/legal/sources/{self.law_a.id}/'),
             ('objective', '/api/v1/objectives/', f'/api/v1/objectives/{self.objective_a.id}/'),
             ('context issue', '/api/v1/context/issues/',
              f'/api/v1/context/issues/{self.issue_a.id}/'),
@@ -177,7 +180,7 @@ class TenantIsolationTests(TestCase):
         )
         self.assertEqual(patch.status_code, 404)
         self.assertEqual(client.delete(f'/api/v1/corrective-actions/{self.ca_a.id}/').status_code, 404)
-        self.assertEqual(client.delete(f'/api/v1/legal/{self.legal_a.id}/').status_code, 404)
+        self.assertEqual(client.delete(f'/api/v1/legal/requirements/{self.legal_a.id}/').status_code, 404)
         transition = client.post(
             f'/api/v1/incidents/{self.incident_a.id}/transition/',
             {'new_status': 'reported'}, format='json',
@@ -187,7 +190,7 @@ class TenantIsolationTests(TestCase):
         self.incident_a.refresh_from_db()
         self.assertEqual(self.incident_a.title, 'A incident')
         self.assertFalse(CorrectiveAction.objects.get(id=self.ca_a.id).is_deleted)
-        self.assertFalse(LegalRequirement.objects.get(id=self.legal_a.id).is_deleted)
+        self.assertFalse(Requirement.objects.get(id=self.legal_a.id).is_deleted)
         self.assertEqual(client.delete(f'/api/v1/context/issues/{self.issue_a.id}/').status_code, 404)
         self.assertEqual(client.post(f'/api/v1/context/imports/{self.context_import_a.id}/apply/').status_code, 404)
         self.assertFalse(ContextIssue.objects.get(id=self.issue_a.id).is_deleted)

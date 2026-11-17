@@ -250,3 +250,8 @@ LOGGING = {
         },
     },
 }
+
+# AI assistant for the legal register (search and proposed updates). Off unless a key is set;
+# suggestions are proposals that HSE accepts one by one.
+ANTHROPIC_API_KEY = config('ANTHROPIC_API_KEY', default='')
+LEGAL_AI_MODEL = config('LEGAL_AI_MODEL', default='claude-opus-5-5')

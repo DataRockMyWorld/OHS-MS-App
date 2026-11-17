@@ -73,7 +73,7 @@ export default function RegisterTable<T extends { id: string }>({
     return sections ? sections(rows) : [{ label: '', rows }];
   }, [rows, sortColumn, dir, sections]);
 
-  if (!rows.length) return <p className="card text-sm text-neutral-600">{empty}</p>;
+  if (!rows.length) return <p className="card p-4 sm:p-5 text-sm text-neutral-600">{empty}</p>;
   const total = columns.reduce((n, c) => n + c.width, 0);
 
   return (

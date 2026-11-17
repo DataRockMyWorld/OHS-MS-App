@@ -62,7 +62,7 @@ export const CA_SOURCE_LABELS: Record<CASource, string> = {
   incident:          'Incident',
   audit:             'Audit Finding',
   risk_assessment:   'HIRA',
-  legal_evaluation:  'Legal Compliance Evaluation',
+  legal_evaluation:  'Legal & Other Requirement',
   objective:         'Objective Programme',
   issue:             'Issue (from potential incidents)',
   context_risk:      'Risk & opportunity register',

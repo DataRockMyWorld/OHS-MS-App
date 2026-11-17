@@ -16,7 +16,7 @@ from apps.audits.models import Audit
 from apps.context.models import ContextIssue, InterestedParty, RiskOrOpportunity
 from apps.core.testing import client_for, incident_payload, make_member, make_org, make_user, result_ids
 from apps.corrective_actions.services import CorrectiveActionService
-from apps.legal.models import LegalRequirement
+from apps.legal.models import LegalSource, Requirement
 from apps.objectives.models import Objective
 from apps.risk_assessments.models import Hazard, HazardAssessment
 
@@ -34,6 +34,7 @@ class PermissionMatrixTests(TestCase):
         cls.viewer = make_member(cls.org, 'staff', 'vic-viewer', extra=[Capability.REGISTERS_VIEW])
         cls.supervisor = make_user(cls.org, 'supervisor', 'sue-legacy')  # legacy role, mapped by signal
         cls.area = HazardAssessment.objects.create(organization=cls.org, code='HO', title='Head office', created_by=cls.hse)
+        cls.law = LegalSource.objects.create(organization=cls.org, code='LAW01', title='Act', created_by=cls.hse)
 
     # ── Registers ────────────────────────────────────────────────────────────
 
@@ -47,8 +48,8 @@ class PermissionMatrixTests(TestCase):
              lambda: f"/api/v1/context/parties/{InterestedParty.objects.create(organization=org, ref=f'IP-E-{uuid.uuid4().int % 10000}', scope='external', name='x', created_by=hse).id}/"),
             ('risk/opportunity', '/api/v1/context/risks/', {'risk': 'Risk'},
              lambda: f"/api/v1/context/risks/{RiskOrOpportunity.objects.create(organization=org, ref=f'RO-{uuid.uuid4().int % 10000}', risk='x', created_by=hse).id}/"),
-            ('legal requirement', '/api/v1/legal/', {'title': 'Act'},
-             lambda: f"/api/v1/legal/{LegalRequirement.objects.create(organization=org, title='x', created_by=hse).id}/"),
+            ('legal requirement', '/api/v1/legal/requirements/', {'source': str(self.law.id), 'requirement': 'Duty'},
+             lambda: f"/api/v1/legal/requirements/{Requirement.objects.create(organization=org, ref=f'GPS-LR-{uuid.uuid4().int % 10000}', source=self.law, requirement='x', created_by=hse).id}/"),
             ('HIRA hazard', '/api/v1/hira/hazards/', {'assessment': str(self.area.id), 'hazard': 'Hazard'},
              lambda: f"/api/v1/hira/hazards/{Hazard.objects.create(organization=org, assessment=self.area, ref=f'HO-{uuid.uuid4().int % 10000}', hazard='x', created_by=hse).id}/"),
             ('audit', '/api/v1/audits/', {'title': 'Audit', 'planned_date': TODAY.isoformat()},
@@ -94,13 +95,19 @@ class PermissionMatrixTests(TestCase):
 
     def test_register_sub_resources_follow_the_register(self):
         audit = Audit.objects.create(organization=self.org, title='x', planned_date=TODAY, created_by=self.hse)
-        legal = LegalRequirement.objects.create(organization=self.org, title='x', created_by=self.hse)
+        legal = Requirement.objects.create(organization=self.org, ref='GPS-LR-900', source=self.law, requirement='x',
+                                           created_by=self.hse)
         writes = [
             ('/api/v1/hira/assessments/', {'title': 'Stores'}),
             ('/api/v1/hira/reviews/', {'held_on': TODAY.isoformat(), 'reviewers': 'HSE'}),
             (f'/api/v1/audits/{audit.id}/findings/', {'title': 'f', 'description': 'd'}),
             (f'/api/v1/audits/{audit.id}/complete/', {}),
-            (f'/api/v1/legal/{legal.id}/reviews/', {'review_date': TODAY.isoformat(), 'compliance_status': 'compliant'}),
+            (f'/api/v1/legal/requirements/{legal.id}/evaluate/',
+             {'evaluated_on': TODAY.isoformat(), 'status': 'non_compliant', 'finding': 'x'}),
+            ('/api/v1/legal/sources/', {'title': 'Act'}),
+            ('/api/v1/legal/renewals/', {'document_type': 'Certificate'}),
+            ('/api/v1/legal/decisions/', {'question': 'Applies?'}),
+            ('/api/v1/legal/reviews/', {'kind': 'quarterly', 'held_on': TODAY.isoformat(), 'participants': 'HSE'}),
             ('/api/v1/context/scope/', {'scope_statement': 's'}),
         ]
         for url, payload in writes:

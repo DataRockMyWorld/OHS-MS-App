@@ -57,7 +57,7 @@ class CASource(models.TextChoices):
     INCIDENT          = 'incident',           'Incident'
     AUDIT             = 'audit',              'Audit Finding'
     RISK_ASSESSMENT   = 'risk_assessment',    'HIRA'
-    LEGAL_EVALUATION  = 'legal_evaluation',   'Legal Compliance Evaluation'
+    LEGAL_EVALUATION  = 'legal_evaluation',   'Legal & Other Requirement'
     OBJECTIVE         = 'objective',          'Objective Programme'
     ISSUE             = 'issue',              'Issue (from potential incidents)'
     CONTEXT_RISK      = 'context_risk',       'Risk & opportunity register'

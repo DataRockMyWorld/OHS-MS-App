@@ -9,7 +9,7 @@ import { RegisterTabs } from '../components/parts';
 import { REGISTER_LABELS, type ImportBatch, type ImportPlan, type ImportRow, type Register } from '../types';
 
 const ORDER: Register[] = ['issues', 'risks', 'parties'];
-const EXPORTS: Register[] = ['issues', 'parties', 'risks', 'hira'];
+const EXPORTS: Register[] = ['issues', 'parties', 'risks', 'hira', 'legal'];
 const STATUS_TEXT: Record<ImportRow['status'], string> = { new: 'New', changed: 'Changed', unchanged: 'Unchanged', error: 'Not imported' };
 const STATUS_TONE: Record<ImportRow['status'], string> = {
   new: 'border-accent-400 bg-accent-100 text-accent-900', changed: 'border-amber-500 bg-amber-50 text-amber-900',
@@ -38,7 +38,7 @@ function Exports() {
     }
   };
   return (
-    <section className="card space-y-3">
+    <section className="card p-4 sm:p-5 space-y-3">
       <p className="kicker">Export</p>
       <p className="text-sm text-neutral-600">
         The registers in the GPS workbook layout: same sheets and columns, drop-downs and rating formulas. The app’s extra
@@ -65,7 +65,7 @@ function Upload({ onDone }: { onDone: (b: ImportBatch) => void }) {
   const upload = useUpload();
   const [file, setFile] = useState<File | null>(null);
   return (
-    <section className="card space-y-3">
+    <section className="card p-4 sm:p-5 space-y-3">
       <p className="kicker">Import a register workbook</p>
       <ol className="list-decimal space-y-1 pl-5 text-sm text-neutral-700">
         {ORDER.map((reg) => (
@@ -75,7 +75,7 @@ function Upload({ onDone }: { onDone: (b: ImportBatch) => void }) {
           </li>
         ))}
       </ol>
-      <p className="text-sm text-neutral-700">The <b>GPS HIRA</b> workbook imports here too; it is recognised by its sheets (Head Office, Pre-work, Field Work …).</p>
+      <p className="text-sm text-neutral-700">The <b>GPS HIRA</b> and the <b>legal and other requirements register</b> import here too; each is recognised by its sheets (Head Office, Field Work … / Compliance Register, Legal Sources …).</p>
       <p className="text-xs text-neutral-600">
         Nothing changes until you apply the preview. Rows are matched on REF NO.; only the columns in the file change, and
         rows missing from the file are listed, never deleted.
@@ -146,9 +146,9 @@ function Preview({ batch, onChange }: { batch: ImportBatch; onChange: (b: Import
   const act = useImportAction();
   const applied = batch.status === 'applied';
   const plan = (applied ? batch.result : batch.preview) ?? batch.preview;
-  const target = batch.register === 'hira' ? '/hira' : batch.register === 'risks' ? '/context/risks' : `/context?tab=${batch.register}`;
+  const target = batch.register === 'hira' ? '/hira' : batch.register === 'legal' ? '/legal' : batch.register === 'risks' ? '/context/risks' : `/context?tab=${batch.register}`;
   return (
-    <section className="card space-y-3">
+    <section className="card p-4 sm:p-5 space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="kicker">{applied ? 'Imported' : batch.status === 'discarded' ? 'Discarded' : 'Preview'}</p>
         <button type="button" className="link text-sm" onClick={() => onChange(null)}>Close</button>
@@ -211,7 +211,7 @@ export default function ImportPage() {
       {batch ? <Preview batch={batch} onChange={choose} /> : <Upload onDone={choose} />}
       <Exports />
       {recent.length > 0 && (
-        <section className="card space-y-2 text-sm">
+        <section className="card p-4 sm:p-5 space-y-2 text-sm">
           <p className="kicker">Recent imports</p>
           <ul className="divide-y divide-divider">
             {recent.map((b) => (

@@ -84,7 +84,7 @@ function show(value: unknown): string {
 export function History({ events }: { events: HistoryEvent[] }) {
   if (!events.length) return null;
   return (
-    <section className="card space-y-3 text-sm">
+    <section className="card p-4 sm:p-5 space-y-3 text-sm">
       <p className="kicker">History</p>
       <ol className="space-y-3">
         {events.map((e) => (
