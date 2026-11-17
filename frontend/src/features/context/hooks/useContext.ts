@@ -1,20 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { contextApi } from '../api/contextApi';
-import type { Issue, MatrixData, Party, Register, Risk, ScopeStatement, WithHistory } from '../types';
+import type { Issue, MatrixData, Party, ContextRegister, Risk, ScopeStatement, WithHistory } from '../types';
 
 type Params = Record<string, string | undefined>;
 
 export const contextKeys = {
   all: ['context'] as const,
-  list: (reg: Register, params?: Params) => [...contextKeys.all, reg, 'list', params ?? {}] as const,
-  entry: (reg: Register, id: string) => [...contextKeys.all, reg, 'entry', id] as const,
+  list: (reg: ContextRegister, params?: Params) => [...contextKeys.all, reg, 'list', params ?? {}] as const,
+  entry: (reg: ContextRegister, id: string) => [...contextKeys.all, reg, 'entry', id] as const,
 };
 
 type EntryOf = { issues: Issue; parties: Party; risks: Risk };
 
 const apis = { issues: contextApi.issues, parties: contextApi.parties, risks: contextApi.risks };
 
-export function useRegister<R extends Register>(reg: R, params?: Params, enabled = true) {
+export function useRegister<R extends ContextRegister>(reg: R, params?: Params, enabled = true) {
   return useQuery<EntryOf[R][]>({
     queryKey: contextKeys.list(reg, params),
     queryFn: () => apis[reg].list(params) as unknown as Promise<EntryOf[R][]>,
@@ -23,7 +23,7 @@ export function useRegister<R extends Register>(reg: R, params?: Params, enabled
   });
 }
 
-export function useEntry<R extends Register>(reg: R, id: string | undefined) {
+export function useEntry<R extends ContextRegister>(reg: R, id: string | undefined) {
   return useQuery<WithHistory<EntryOf[R]>>({
     queryKey: contextKeys.entry(reg, id ?? ''),
     queryFn: () => apis[reg].get(id!) as unknown as Promise<WithHistory<EntryOf[R]>>,
@@ -43,12 +43,12 @@ function useContextMutation<A, T>(fn: (args: A) => Promise<T>) {
   });
 }
 
-export function useSaveEntry(reg: Register) {
+export function useSaveEntry(reg: ContextRegister) {
   return useContextMutation(({ id, data }: { id?: string; data: Record<string, unknown> }): Promise<{ id: string }> =>
     id ? apis[reg].update(id, data) : apis[reg].create(data));
 }
 
-export function useDeleteEntry(reg: Register) {
+export function useDeleteEntry(reg: ContextRegister) {
   return useContextMutation((id: string) => apis[reg].remove(id));
 }
 

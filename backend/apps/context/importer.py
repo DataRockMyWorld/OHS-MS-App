@@ -162,6 +162,7 @@ class Parsed:
     revision: str = ''
     rows: list = field(default_factory=list)
     sheets: list = field(default_factory=list)
+    meta: dict = field(default_factory=dict)
 
 
 def _cell_text(value) -> str:
@@ -214,6 +215,11 @@ def read_workbook(file) -> Parsed:
         wb = openpyxl.load_workbook(file, data_only=True, read_only=False)
     except Exception:
         raise ImportError_('This file could not be opened as an Excel workbook (.xlsx).')
+    from apps.risk_assessments import importer as hira  # the HIRA workbook has its own layout
+    if hira.is_hira(wb):
+        rows, meta = hira.read(wb)
+        return Parsed(register=Register.HIRA, document_number=meta['document_number'], revision=meta['revision'],
+                      rows=rows, sheets=[a['sheet'] for a in meta['assessments']], meta=meta)
     found: Parsed | None = None
     doc_numbers, revisions = [], []
     for ws in wb.worksheets:
@@ -555,7 +561,7 @@ def upload(*, organization_id, file, by, year: int | None = None, create_departm
                         sha256=digest.hexdigest(), document_number=parsed.document_number,
                         revision=parsed.revision, rows=parsed.rows, uploaded_by=by,
                         preview={'year': year or timezone.localdate().year, 'sheets': parsed.sheets,
-                                 'create_departments': create_departments})
+                                 'create_departments': create_departments, 'meta': parsed.meta})
     batch.file.save(file.name, file, save=False)
     batch.save()
     return preview(batch, by=by)
@@ -567,13 +573,10 @@ def preview(batch: ImportBatch, *, by, create_departments: bool | None = None) -
         raise ContextServiceError('This import has already been applied or discarded.')
     if create_departments is not None:
         batch.preview['create_departments'] = create_departments
-    settings_ = dict(batch.preview)
+    settings_ = {k: batch.preview[k] for k in ('year', 'sheets', 'create_departments', 'meta') if k in batch.preview}
     try:
         with transaction.atomic():
-            plan = _run(organization_id=batch.organization_id, rows=batch.rows, by=by, batch=batch,
-                        register=batch.register, year=settings_['year'],
-                        create_departments=settings_['create_departments'])
-            raise _DryRun(plan)
+            raise _DryRun(_execute(batch, by, settings_))
     except _DryRun as dry:
         plan = dry.plan
     batch.preview = {**settings_, **plan}
@@ -587,12 +590,19 @@ def apply(batch: ImportBatch, *, by) -> ImportBatch:
     batch = ImportBatch.objects.select_for_update().get(pk=batch.pk)
     if batch.status != ImportStatus.PREVIEWED:
         raise ContextServiceError('This import has already been applied or discarded.')
-    result = _run(organization_id=batch.organization_id, rows=batch.rows, by=by, batch=batch,
-                  register=batch.register, year=batch.preview['year'],
-                  create_departments=batch.preview['create_departments'])
+    result = _execute(batch, by, batch.preview)
     batch.status, batch.applied_by, batch.applied_at, batch.result = ImportStatus.APPLIED, by, timezone.now(), result
     batch.save()
     return batch
+
+
+def _execute(batch: ImportBatch, by, settings_: dict) -> dict:
+    if batch.register == Register.HIRA:
+        from apps.risk_assessments import importer as hira
+        return hira.run(organization_id=batch.organization_id, rows=batch.rows, by=by, batch=batch,
+                        meta=settings_.get('meta') or {})
+    return _run(organization_id=batch.organization_id, rows=batch.rows, by=by, batch=batch, register=batch.register,
+                year=settings_['year'], create_departments=settings_['create_departments'])
 
 
 def discard(batch: ImportBatch, *, by) -> ImportBatch:

@@ -10,9 +10,9 @@ import {
 import { EntryFields } from '../components/EntryForm';
 import { ISSUE_GROUPS, PARTY_GROUPS, riskGroups, toPayload, toValues, type Values } from '../components/fields';
 import { History, Missing, RatingChip, RegisterTabs } from '../components/parts';
-import { EFFECTIVENESS_LABELS, EFFECT_LABELS, PROBABILITY_LABELS, type Rating, type Register, type Risk } from '../types';
+import { EFFECTIVENESS_LABELS, EFFECT_LABELS, PROBABILITY_LABELS, type Rating, type ContextRegister, type Risk } from '../types';
 
-const TITLES: Record<Register, string> = { issues: 'Issue', parties: 'Interested party', risks: 'Risk & opportunity entry' };
+const TITLES: Record<ContextRegister, string> = { issues: 'Issue', parties: 'Interested party', risks: 'Risk & opportunity entry' };
 
 /** Live band for a pair of scores, from the organization's matrix. */
 function useRatingFor() {
@@ -170,7 +170,7 @@ function Residual({ entry, manager }: { entry: Risk; manager: boolean }) {
 }
 
 /** One register entry: read, edit (HSE), and for risk entries the effectiveness reviews and actions. */
-export default function EntryPage({ register }: { register: Register }) {
+export default function EntryPage({ register }: { register: ContextRegister }) {
   const { id } = useParams();
   const [search] = useSearchParams();
   const creating = !id;

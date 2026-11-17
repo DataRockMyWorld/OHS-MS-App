@@ -25,7 +25,7 @@ from apps.investigations.services import InvestigationService
 from apps.legal.models import LegalRequirement
 from apps.objectives.models import Objective
 from apps.observations.services import IssueService, PotentialIncidentService
-from apps.risk_assessments.models import HazardAssessment
+from apps.risk_assessments.models import Hazard, HazardAssessment
 
 
 class TenantIsolationTests(TestCase):
@@ -53,8 +53,10 @@ class TenantIsolationTests(TestCase):
             data={'title': 'A action'}, created_by=cls.admin_a,
         )
         cls.hira_a = HazardAssessment.objects.create(
-            organization=cls.org_a, title='A HIRA', assessed_by=cls.admin_a,
-            assessment_date=today, created_by=cls.admin_a,
+            organization=cls.org_a, code='HO', title='A head office', created_by=cls.admin_a,
+        )
+        cls.hazard_a = Hazard.objects.create(
+            organization=cls.org_a, assessment=cls.hira_a, ref='HO-001', hazard='A only', created_by=cls.admin_a,
         )
         cls.audit_a = Audit.objects.create(
             organization=cls.org_a, title='A audit', planned_date=today, created_by=cls.admin_a,
@@ -118,7 +120,7 @@ class TenantIsolationTests(TestCase):
              f'/api/v1/investigations/{self.investigation_a.id}/'),
             ('corrective action', '/api/v1/corrective-actions/',
              f'/api/v1/corrective-actions/{self.ca_a.id}/'),
-            ('HIRA', '/api/v1/risk-assessments/', f'/api/v1/risk-assessments/{self.hira_a.id}/'),
+            ('HIRA hazard', '/api/v1/hira/hazards/', f'/api/v1/hira/hazards/{self.hazard_a.id}/'),
             ('audit', '/api/v1/audits/', f'/api/v1/audits/{self.audit_a.id}/'),
             ('legal requirement', '/api/v1/legal/', f'/api/v1/legal/{self.legal_a.id}/'),
             ('objective', '/api/v1/objectives/', f'/api/v1/objectives/{self.objective_a.id}/'),
@@ -291,16 +293,15 @@ class ReferenceNumberTests(TestCase):
         self.assertEqual(second_a.json()['reference_number'], f'INC-{year}-0002')
 
     def test_investigation_and_hira_sequences_are_per_organization(self):
+        from apps.risk_assessments.services import save_assessment, save_hazard
         today = date.today()
         refs = []
         for user in (self.user_a, self.user_b):
             investigation = InvestigationService.create_investigation(
                 data={'title': 'Investigation', 'lead_investigator': user}, created_by=user,
             )
-            hira = HazardAssessment.objects.create(
-                organization=user.organization, title='HIRA', assessed_by=user,
-                assessment_date=today, created_by=user,
-            )
-            refs.append((investigation.reference_number, hira.reference_number))
+            area = save_assessment(organization_id=user.organization_id, by=user, data={'title': 'Stores', 'code': 'ST'})
+            hazard = save_hazard(organization_id=user.organization_id, by=user, data={'assessment': area, 'hazard': 'h'})
+            refs.append((investigation.reference_number, hazard.ref))
         self.assertEqual(refs[0], refs[1])
-        self.assertEqual(refs[0], (f'INV-{today.year}-0001', f'HIRA-{today.year}-0001'))
+        self.assertEqual(refs[0], (f'INV-{today.year}-0001', 'ST-001'))

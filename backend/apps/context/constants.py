@@ -13,12 +13,14 @@ class Register(models.TextChoices):
     ISSUES = 'issues', 'Internal & external issues (GPS-OHS-410-001)'
     PARTIES = 'parties', 'Interested parties (GPS-OHS-420-001)'
     RISKS = 'risks', 'Risks & opportunities (GPS-OHS-610-001)'
+    HIRA = 'hira', 'Hazard identification and risk assessment (GPS HIRA)'
 
 
 REGISTER_DOCUMENT_NUMBERS = {
     Register.ISSUES: 'GPS-OHS-410-001',
     Register.PARTIES: 'GPS-OHS-420-001',
     Register.RISKS: 'GPS-OHS-610-001',
+    Register.HIRA: 'GPS HIRA',
 }
 
 

@@ -1,16 +1,14 @@
-from django.urls import path
-from .views import (
-    HazardAssessmentListView,
-    HazardAssessmentDetailView,
-    AssessmentStatusView,
-    HazardListCreateView,
-    HazardDetailView,
-)
+from django.urls import include, path
+from rest_framework.routers import DefaultRouter
+
+from . import views
+
+router = DefaultRouter()
+router.register('hira/assessments', views.AssessmentViewSet, basename='hira-assessment')
+router.register('hira/hazards', views.HazardViewSet, basename='hira-hazard')
+router.register('hira/reviews', views.ReviewViewSet, basename='hira-review')
 
 urlpatterns = [
-    path('risk-assessments/', HazardAssessmentListView.as_view(), name='risk-assessment-list'),
-    path('risk-assessments/<uuid:pk>/', HazardAssessmentDetailView.as_view(), name='risk-assessment-detail'),
-    path('risk-assessments/<uuid:pk>/status/', AssessmentStatusView.as_view(), name='risk-assessment-status'),
-    path('risk-assessments/<uuid:assessment_pk>/hazards/', HazardListCreateView.as_view(), name='hazard-list'),
-    path('risk-assessments/<uuid:assessment_pk>/hazards/<uuid:hazard_pk>/', HazardDetailView.as_view(), name='hazard-detail'),
+    path('hira/summary/', views.SummaryView.as_view(), name='hira-summary'),
+    path('', include(router.urls)),
 ]

@@ -13,9 +13,8 @@ import PIDetailPage from '@/features/observations/pages/PIDetailPage';
 const TeamPage = lazy(() => import('@/features/accounts/pages/TeamPage'));
 const ProfilePage = lazy(() => import('@/features/accounts/pages/ProfilePage'));
 const ReportsPage = lazy(() => import('@/features/reports/pages/ReportsPage'));
-const RiskAssessmentListPage = lazy(() => import('@/features/risk_assessments/pages/RiskAssessmentListPage'));
-const CreateRiskAssessmentPage = lazy(() => import('@/features/risk_assessments/pages/CreateRiskAssessmentPage'));
-const RiskAssessmentDetailPage = lazy(() => import('@/features/risk_assessments/pages/RiskAssessmentDetailPage'));
+const HiraPage = lazy(() => import('@/features/hira/pages/HiraPage'));
+const HazardPage = lazy(() => import('@/features/hira/pages/HazardPage'));
 const IncidentListPage = lazy(() => import('@/features/incidents/pages/IncidentListPage'));
 const ReportIncidentPage = lazy(() => import('@/features/incidents/pages/ReportIncidentPage'));
 const IncidentDetailPage = lazy(() => import('@/features/incidents/pages/IncidentDetailPage'));
@@ -213,17 +212,19 @@ export const router = createBrowserRouter([
         element: <RequireCapability capability="reports.view"><ReportsPage /></RequireCapability>,
       },
       {
-        path: 'risk-assessments',
-        element: <RequireCapability capability="registers.view"><RiskAssessmentListPage /></RequireCapability>,
+        path: 'hira',
+        element: <RequireCapability capability="registers.view"><HiraPage /></RequireCapability>,
       },
       {
-        path: 'risk-assessments/new',
-        element: <RequireCapability capability="ohs.manage"><CreateRiskAssessmentPage /></RequireCapability>,
+        path: 'hira/hazards/new',
+        element: <RequireCapability capability="ohs.manage"><HazardPage key="new" /></RequireCapability>,
       },
       {
-        path: 'risk-assessments/:id',
-        element: <RequireCapability capability="registers.view"><RiskAssessmentDetailPage /></RequireCapability>,
+        path: 'hira/hazards/:id',
+        element: <RequireCapability capability="registers.view"><HazardPage key="existing" /></RequireCapability>,
       },
+      // Old HIRA links
+      { path: 'risk-assessments/*', element: <Navigate to="/hira" replace /> },
       {
         path: 'audits',
         element: <RequireCapability capability="registers.view"><AuditListPage /></RequireCapability>,

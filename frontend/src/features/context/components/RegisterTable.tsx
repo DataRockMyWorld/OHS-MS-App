@@ -15,6 +15,8 @@ export interface Column<T> {
   long?: boolean;
   /** One of the app's columns (after the workbook ones): headed in a lighter shade, as on export. */
   app?: boolean;
+  /** Extra classes for the cell, e.g. the workbook's rating fill. */
+  cellClass?: (row: T) => string | undefined;
 }
 
 export interface Section<T> { label: string; rows: T[] }
@@ -116,7 +118,8 @@ export default function RegisterTable<T extends { id: string }>({
                 {columns.map((c, i) => (
                   <td key={c.key}
                       className={cn('border-b border-r border-divider px-2.5 py-2 align-top group-hover:bg-accent-100',
-                        i === 0 ? 'sticky left-0 bg-paper font-semibold tabular-nums text-accent-800' : 'bg-paper')}>
+                        i === 0 ? 'sticky left-0 bg-paper font-semibold tabular-nums text-accent-800' : 'bg-paper',
+                        c.cellClass?.(row))}>
                     {c.long && !fullText ? <div className="line-clamp-3">{c.render(row)}</div> : c.render(row)}
                   </td>
                 ))}

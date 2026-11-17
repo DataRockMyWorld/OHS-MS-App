@@ -1,93 +1,71 @@
+"""Write serializers check shape and tenant ownership; rules live in services.py."""
 from rest_framework import serializers
+
+from apps.context.serializers import _person
+from apps.context.services import rating
 from apps.core.serializers import TenantScopedSerializerMixin
-from apps.accounts.serializers import UserMinimalSerializer
-from .models import HazardAssessment, Hazard
+from .models import Hazard, HazardAssessment, HiraReview
+from .services import HAZARD_FIELDS, missing_detail
 
 
-class HazardSerializer(TenantScopedSerializerMixin, serializers.ModelSerializer):
-    responsible_person_detail = UserMinimalSerializer(source='responsible_person', read_only=True)
-    hazard_category_display = serializers.CharField(source='get_hazard_category_display', read_only=True)
-    risk_level_before_display = serializers.CharField(source='get_risk_level_before_display', read_only=True)
-    risk_level_after_display = serializers.SerializerMethodField()
-
+class HazardWriteSerializer(TenantScopedSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = Hazard
-        fields = [
-            'id',
-            'hazard_description', 'hazard_category', 'hazard_category_display',
-            'who_is_at_risk', 'existing_controls',
-            'likelihood_before', 'consequence_before',
-            'risk_rating_before', 'risk_level_before', 'risk_level_before_display',
-            'additional_controls', 'responsible_person', 'responsible_person_detail',
-            'target_date',
-            'likelihood_after', 'consequence_after',
-            'risk_rating_after', 'risk_level_after', 'risk_level_after_display',
-            'created_at', 'updated_at',
-        ]
-        read_only_fields = [
-            'id', 'risk_rating_before', 'risk_level_before', 'risk_level_before_display',
-            'risk_rating_after', 'risk_level_after', 'risk_level_after_display',
-            'responsible_person_detail', 'hazard_category_display', 'created_at', 'updated_at',
-        ]
-
-    def get_risk_level_after_display(self, obj):
-        if obj.risk_level_after:
-            return obj.get_risk_level_after_display()
-        return None
+        fields = HAZARD_FIELDS
+        extra_kwargs = {'ref': {'required': False, 'allow_blank': True}, 'hazard': {'required': False},
+                        'position': {'required': False}}
+        validators = []
 
 
-class HazardAssessmentListSerializer(serializers.ModelSerializer):
-    assessed_by_detail = UserMinimalSerializer(source='assessed_by', read_only=True)
-    reviewed_by_detail = UserMinimalSerializer(source='reviewed_by', read_only=True)
-    department_name = serializers.CharField(source='department.name', read_only=True, default=None)
-    status_display = serializers.CharField(source='get_status_display', read_only=True)
-    hazard_count = serializers.IntegerField(read_only=True)
-    critical_hazard_count = serializers.IntegerField(read_only=True)
-    high_hazard_count = serializers.IntegerField(read_only=True)
-
+class AssessmentWriteSerializer(serializers.ModelSerializer):
     class Meta:
         model = HazardAssessment
-        fields = [
-            'id', 'reference_number', 'title', 'work_area', 'department_name',
-            'status', 'status_display',
-            'assessment_date', 'next_review_date',
-            'assessed_by_detail', 'reviewed_by_detail',
-            'hazard_count', 'critical_hazard_count', 'high_hazard_count',
-            'created_at',
-        ]
-        read_only_fields = fields
+        fields = ['code', 'title', 'note']
+        extra_kwargs = {'code': {'required': False, 'allow_blank': True}, 'title': {'required': False}}
+        validators = []
 
 
-class HazardAssessmentDetailSerializer(TenantScopedSerializerMixin, serializers.ModelSerializer):
-    assessed_by_detail = UserMinimalSerializer(source='assessed_by', read_only=True)
-    reviewed_by_detail = UserMinimalSerializer(source='reviewed_by', read_only=True)
-    department_name = serializers.CharField(source='department.name', read_only=True, default=None)
-    status_display = serializers.CharField(source='get_status_display', read_only=True)
-    hazards = HazardSerializer(many=True, read_only=True)
-
+class ReviewSerializer(serializers.ModelSerializer):
     class Meta:
-        model = HazardAssessment
-        fields = [
-            'id', 'reference_number', 'title', 'description', 'work_area',
-            'department', 'department_name', 'status', 'status_display',
-            'assessment_date', 'next_review_date',
-            'assessed_by', 'assessed_by_detail',
-            'reviewed_by', 'reviewed_by_detail',
-            'hazards',
-            'created_at', 'updated_at',
-        ]
-        read_only_fields = [
-            'id', 'reference_number', 'status_display',
-            'assessed_by_detail', 'reviewed_by_detail', 'department_name',
-            'hazards', 'created_at', 'updated_at',
-        ]
+        model = HiraReview
+        fields = ['held_on', 'reviewers', 'worker_input', 'outcome', 'next_review_due']
+        extra_kwargs = {f: {'required': False} for f in fields}
 
 
-class HazardAssessmentCreateSerializer(TenantScopedSerializerMixin, serializers.ModelSerializer):
-    class Meta:
-        model = HazardAssessment
-        fields = [
-            'title', 'description', 'work_area', 'department',
-            'assessment_date', 'next_review_date',
-            'assessed_by', 'reviewed_by',
-        ]
+class VerifySerializer(serializers.Serializer):
+    evidence = serializers.CharField(allow_blank=True)
+    verified_on = serializers.DateField()
+
+
+def assessment_data(a: HazardAssessment, count: int | None = None) -> dict:
+    return {'id': str(a.id), 'code': a.code, 'title': a.title, 'note': a.note, 'position': a.position,
+            'hazards': count}
+
+
+def hazard_data(h: Hazard, lookup: dict) -> dict:
+    return {
+        'id': str(h.id), 'ref': h.ref, 'position': h.position,
+        'assessment': {'id': str(h.assessment_id), 'code': h.assessment.code, 'title': h.assessment.title},
+        'source_ref': h.source_ref, 'activity': h.activity, 'hazard': h.hazard, 'hazardous_event': h.hazardous_event,
+        'causes': h.causes, 'consequences': h.consequences, 'persons_exposed': h.persons_exposed,
+        'initial_probability': h.initial_probability, 'initial_effect': h.initial_effect,
+        'initial': rating(lookup, h.initial_probability, h.initial_effect),
+        'preventive_controls': h.preventive_controls, 'protective_controls': h.protective_controls,
+        'residual_probability': h.residual_probability, 'residual_effect': h.residual_effect,
+        'residual': rating(lookup, h.residual_probability, h.residual_effect),
+        'severity_basis': h.severity_basis, 'further_controls': h.further_controls,
+        'responsible_function': h.responsible_function, 'review_status': h.review_status,
+        'controls_verified_on': h.controls_verified_on,
+        'controls_verified_by': h.controls_verified_by.full_name if h.controls_verified_by else None,
+        'verification_evidence': h.verification_evidence,
+        'acceptance': h.acceptance, 'acceptance_display': h.get_acceptance_display() if h.acceptance else '',
+        'acceptance_note': h.acceptance_note, 'accepted_on': h.accepted_on,
+        'accepted_by': h.accepted_by.full_name if h.accepted_by else None,
+        'owner': _person(h.owner), 'review_due': h.review_due, 'missing': missing_detail(h),
+        'updated_at': h.updated_at, 'updated_by': h.updated_by.full_name if h.updated_by else None,
+    }
+
+
+def review_data(r: HiraReview) -> dict:
+    return {'id': str(r.id), 'held_on': r.held_on, 'reviewers': r.reviewers, 'worker_input': r.worker_input,
+            'outcome': r.outcome, 'next_review_due': r.next_review_due, 'recorded_by': r.recorded_by.full_name}

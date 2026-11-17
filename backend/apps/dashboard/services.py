@@ -18,6 +18,7 @@ from django.utils import timezone
 
 from apps.accounts.capabilities import Capability
 from apps.context.services import attention as context_attention
+from apps.risk_assessments.services import attention as hira_attention
 from apps.corrective_actions.constants import CAStatus, EffectivenessRequirement
 from apps.corrective_actions.models import CorrectiveAction
 from apps.documents.services import attention as document_attention
@@ -198,6 +199,31 @@ def _context(org_id, today) -> list[Item]:
     return items
 
 
+def _hira(org_id, today) -> list[Item]:
+    """The HIRA (HSP-612 §7, §10)."""
+    counts = hira_attention(org_id, today)
+    items = []
+    if counts['high_residual']:
+        n = counts['high_residual']
+        items.append(Item('hira_high_residual', n, f"High residual {_plural(n, 'risk')} in the HIRA",
+                          'No uncontrolled work: add controls and reassess before work', 'HIRA',
+                          '/hira?band=high', 'review'))
+    if counts['awaiting_acceptance']:
+        n = counts['awaiting_acceptance']
+        items.append(Item('hira_acceptance', n, f"HIRA {_plural(n, 'entry', 'entries')} without an acceptance decision",
+                          'HSE and Operations decide on each residual risk', 'HIRA', '/hira?acceptance=missing'))
+    if counts['unscored']:
+        n = counts['unscored']
+        items.append(Item('hira_unscored', n, f"HIRA {_plural(n, 'entry', 'entries')} not scored",
+                          'Missing ratings mean unassessed, never zero', 'HIRA', '/hira?unscored=1'))
+    if counts['hira_review_due']:
+        nxt = counts['hira_review_next']
+        items.append(Item('hira_review', 1, 'Six-monthly HIRA review due',
+                          f'Next review was due {nxt}' if nxt else 'No HIRA review recorded yet', 'Reviews',
+                          '/hira?tab=reviews'))
+    return items
+
+
 def _report(org_id, today) -> list[Item]:
     """Last month's report, once the month has ended and until it is approved."""
     last = month_start(month_start(today) - timedelta(days=1))
@@ -228,7 +254,7 @@ def attention(user, today: date | None = None) -> list[dict]:
     if user.has_capability(Capability.TRAINING_MAINTAIN):
         items += _training(org_id, today)
     if manager:
-        items += _context(org_id, today) + _report(org_id, today)
+        items += _context(org_id, today) + _hira(org_id, today) + _report(org_id, today)
     # Decisions others are waiting on come first, then dated work.
     items.sort(key=lambda i: i.tone != 'review')
     return [asdict(i) for i in items]

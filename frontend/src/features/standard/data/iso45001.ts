@@ -205,7 +205,7 @@ export const ISO_45001: TopClause[] = [
           'When was the context last reviewed, and what changed as a result?',
         ],
         linkedModules: [
-          { label: 'HIRA', href: '/risk-assessments' },
+          { label: 'HIRA', href: '/hira' },
         ],
       },
       {
@@ -434,7 +434,7 @@ export const ISO_45001: TopClause[] = [
           'Does the planning process explicitly connect context and stakeholder requirements to risk identification?',
         ],
         linkedModules: [
-          { label: 'HIRA', href: '/risk-assessments' },
+          { label: 'HIRA', href: '/hira' },
         ],
         children: [
           {
@@ -457,7 +457,7 @@ export const ISO_45001: TopClause[] = [
               'Are plans for addressing risks and opportunities integrated into operational processes?',
             ],
             linkedModules: [
-              { label: 'HIRA', href: '/risk-assessments' },
+              { label: 'HIRA', href: '/hira' },
             ],
           },
           {
@@ -486,7 +486,7 @@ export const ISO_45001: TopClause[] = [
               'Are OH&S opportunities (not just risks) identified and documented?',
             ],
             linkedModules: [
-              { label: 'HIRA', href: '/risk-assessments' },
+              { label: 'HIRA', href: '/hira' },
               { label: 'Incidents', href: '/incidents' },
             ],
           },
@@ -540,7 +540,7 @@ export const ISO_45001: TopClause[] = [
             ],
             linkedModules: [
               { label: 'Actions', href: '/corrective-actions' },
-              { label: 'HIRA', href: '/risk-assessments' },
+              { label: 'HIRA', href: '/hira' },
             ],
           },
         ],
@@ -937,7 +937,7 @@ export const ISO_45001: TopClause[] = [
           'How does the organization verify that operational controls are being followed in practice?',
         ],
         linkedModules: [
-          { label: 'HIRA', href: '/risk-assessments' },
+          { label: 'HIRA', href: '/hira' },
         ],
         children: [
           {
@@ -962,7 +962,7 @@ export const ISO_45001: TopClause[] = [
               'How are ergonomic risks and mental health considerations addressed in work design?',
             ],
             linkedModules: [
-              { label: 'HIRA', href: '/risk-assessments' },
+              { label: 'HIRA', href: '/hira' },
               { label: 'Audits', href: '/audits' },
             ],
           },
@@ -989,7 +989,7 @@ export const ISO_45001: TopClause[] = [
               'Are there examples of hazards that have been fully eliminated in recent periods?',
             ],
             linkedModules: [
-              { label: 'HIRA', href: '/risk-assessments' },
+              { label: 'HIRA', href: '/hira' },
               { label: 'Incidents', href: '/incidents' },
             ],
           },
@@ -1016,7 +1016,7 @@ export const ISO_45001: TopClause[] = [
               'Are records maintained of all change assessments?',
             ],
             linkedModules: [
-              { label: 'HIRA', href: '/risk-assessments' },
+              { label: 'HIRA', href: '/hira' },
             ],
           },
           {

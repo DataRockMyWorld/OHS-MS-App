@@ -74,8 +74,9 @@ class CorrectiveAction(models.Model):
         on_delete=models.SET_NULL,
         related_name='source_for_actions',
     )
+    # A HIRA row (GPS-HSP-612); the field name is kept from the original workflow.
     source_risk_assessment = models.ForeignKey(
-        'risk_assessments.HazardAssessment',
+        'risk_assessments.Hazard',
         null=True, blank=True,
         on_delete=models.SET_NULL,
         related_name='corrective_actions',

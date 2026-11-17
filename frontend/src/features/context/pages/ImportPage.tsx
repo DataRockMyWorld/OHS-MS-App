@@ -9,6 +9,7 @@ import { RegisterTabs } from '../components/parts';
 import { REGISTER_LABELS, type ImportBatch, type ImportPlan, type ImportRow, type Register } from '../types';
 
 const ORDER: Register[] = ['issues', 'risks', 'parties'];
+const EXPORTS: Register[] = ['issues', 'parties', 'risks', 'hira'];
 const STATUS_TEXT: Record<ImportRow['status'], string> = { new: 'New', changed: 'Changed', unchanged: 'Unchanged', error: 'Not imported' };
 const STATUS_TONE: Record<ImportRow['status'], string> = {
   new: 'border-accent-400 bg-accent-100 text-accent-900', changed: 'border-amber-500 bg-amber-50 text-amber-900',
@@ -44,7 +45,7 @@ function Exports() {
         columns (owner, review date, HSP-400 details) follow the GPS columns, so an exported file imports back unchanged.
       </p>
       <ul className="divide-y divide-divider text-sm">
-        {(['issues', 'parties', 'risks'] as Register[]).map((reg) => (
+        {EXPORTS.map((reg) => (
           <li key={reg} className="flex flex-wrap items-center justify-between gap-2 py-2">
             <span><b>{REGISTER_LABELS[reg].title}</b> <span className="text-neutral-600">{REGISTER_LABELS[reg].number}</span></span>
             <span className="flex gap-2">
@@ -74,6 +75,7 @@ function Upload({ onDone }: { onDone: (b: ImportBatch) => void }) {
           </li>
         ))}
       </ol>
+      <p className="text-sm text-neutral-700">The <b>GPS HIRA</b> workbook imports here too; it is recognised by its sheets (Head Office, Pre-work, Field Work …).</p>
       <p className="text-xs text-neutral-600">
         Nothing changes until you apply the preview. Rows are matched on REF NO.; only the columns in the file change, and
         rows missing from the file are listed, never deleted.
@@ -144,7 +146,7 @@ function Preview({ batch, onChange }: { batch: ImportBatch; onChange: (b: Import
   const act = useImportAction();
   const applied = batch.status === 'applied';
   const plan = (applied ? batch.result : batch.preview) ?? batch.preview;
-  const target = batch.register === 'risks' ? '/context/risks' : `/context?tab=${batch.register}`;
+  const target = batch.register === 'hira' ? '/hira' : batch.register === 'risks' ? '/context/risks' : `/context?tab=${batch.register}`;
   return (
     <section className="card space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">

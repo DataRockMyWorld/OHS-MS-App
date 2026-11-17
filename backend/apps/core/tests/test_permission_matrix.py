@@ -18,7 +18,7 @@ from apps.core.testing import client_for, incident_payload, make_member, make_or
 from apps.corrective_actions.services import CorrectiveActionService
 from apps.legal.models import LegalRequirement
 from apps.objectives.models import Objective
-from apps.risk_assessments.models import HazardAssessment
+from apps.risk_assessments.models import Hazard, HazardAssessment
 
 TODAY = date.today()
 
@@ -33,6 +33,7 @@ class PermissionMatrixTests(TestCase):
         cls.observer = make_member(cls.org, 'management_observer', 'olu-observer')
         cls.viewer = make_member(cls.org, 'staff', 'vic-viewer', extra=[Capability.REGISTERS_VIEW])
         cls.supervisor = make_user(cls.org, 'supervisor', 'sue-legacy')  # legacy role, mapped by signal
+        cls.area = HazardAssessment.objects.create(organization=cls.org, code='HO', title='Head office', created_by=cls.hse)
 
     # ── Registers ────────────────────────────────────────────────────────────
 
@@ -48,9 +49,8 @@ class PermissionMatrixTests(TestCase):
              lambda: f"/api/v1/context/risks/{RiskOrOpportunity.objects.create(organization=org, ref=f'RO-{uuid.uuid4().int % 10000}', risk='x', created_by=hse).id}/"),
             ('legal requirement', '/api/v1/legal/', {'title': 'Act'},
              lambda: f"/api/v1/legal/{LegalRequirement.objects.create(organization=org, title='x', created_by=hse).id}/"),
-            ('HIRA', '/api/v1/risk-assessments/',
-             {'title': 'HIRA', 'assessment_date': TODAY.isoformat(), 'assessed_by': str(hse.id)},
-             lambda: f"/api/v1/risk-assessments/{HazardAssessment.objects.create(organization=org, title='x', assessment_date=TODAY, assessed_by=hse, created_by=hse).id}/"),
+            ('HIRA hazard', '/api/v1/hira/hazards/', {'assessment': str(self.area.id), 'hazard': 'Hazard'},
+             lambda: f"/api/v1/hira/hazards/{Hazard.objects.create(organization=org, assessment=self.area, ref=f'HO-{uuid.uuid4().int % 10000}', hazard='x', created_by=hse).id}/"),
             ('audit', '/api/v1/audits/', {'title': 'Audit', 'planned_date': TODAY.isoformat()},
              lambda: f"/api/v1/audits/{Audit.objects.create(organization=org, title='x', planned_date=TODAY, created_by=hse).id}/"),
             ('objective', '/api/v1/objectives/',
@@ -93,12 +93,11 @@ class PermissionMatrixTests(TestCase):
                 self.assertEqual(client.delete(detail).status_code, 204)
 
     def test_register_sub_resources_follow_the_register(self):
-        hira = HazardAssessment.objects.create(organization=self.org, title='x', assessment_date=TODAY, assessed_by=self.hse, created_by=self.hse)
         audit = Audit.objects.create(organization=self.org, title='x', planned_date=TODAY, created_by=self.hse)
         legal = LegalRequirement.objects.create(organization=self.org, title='x', created_by=self.hse)
         writes = [
-            (f'/api/v1/risk-assessments/{hira.id}/hazards/', {'hazard_description': 'h'}),
-            (f'/api/v1/risk-assessments/{hira.id}/status/', {'status': 'active'}),
+            ('/api/v1/hira/assessments/', {'title': 'Stores'}),
+            ('/api/v1/hira/reviews/', {'held_on': TODAY.isoformat(), 'reviewers': 'HSE'}),
             (f'/api/v1/audits/{audit.id}/findings/', {'title': 'f', 'description': 'd'}),
             (f'/api/v1/audits/{audit.id}/complete/', {}),
             (f'/api/v1/legal/{legal.id}/reviews/', {'review_date': TODAY.isoformat(), 'compliance_status': 'compliant'}),

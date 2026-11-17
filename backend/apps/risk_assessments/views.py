@@ -1,181 +1,174 @@
+from datetime import timedelta
+
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
-from rest_framework import generics, status
+from django.utils import timezone
+from rest_framework import status, viewsets
+from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import HazardAssessment, Hazard
-from .serializers import (
-    HazardAssessmentListSerializer,
-    HazardAssessmentDetailSerializer,
-    HazardAssessmentCreateSerializer,
-    HazardSerializer,
-)
-from .constants import AssessmentStatus
-
 from apps.accounts.capabilities import Capability
+from apps.context.models import ContextEvent
+from apps.context.serializers import event_data
+from apps.context.services import matrix
+from apps.context.views import RegisterPermission, service_call
 from apps.core.permissions import requires
+from .constants import REVIEW_DUE_SOON_DAYS
+from .models import Hazard, HazardAssessment, HiraReview
+from .serializers import (
+    AssessmentWriteSerializer, HazardWriteSerializer, ReviewSerializer, VerifySerializer, assessment_data, hazard_data,
+    review_data,
+)
+from .services import (
+    attention, delete_hazard, incomplete_q, live_hazards, save_assessment, save_hazard, save_review, verify_controls,
+)
 
-# Read: registers.view. Create, edit, transition and delete: HSE Manager.
-RegisterPermission = requires(read=Capability.REGISTERS_VIEW, write=Capability.OHS_MANAGE)
 
-
-class HazardAssessmentListView(generics.ListCreateAPIView):
+class AssessmentViewSet(viewsets.GenericViewSet):
+    """Assessment areas (the workbook's sheets)."""
     permission_classes = [RegisterPermission]
     pagination_class = None
 
-    def get_serializer_class(self):
-        if self.request.method == 'POST':
-            return HazardAssessmentCreateSerializer
-        return HazardAssessmentListSerializer
+    def get_queryset(self):
+        return HazardAssessment.objects.filter(organization_id=self.request.user.organization_id, is_deleted=False)
+
+    def list(self, request):
+        # Aggregation drops Meta.ordering, so order explicitly (workbook sheet order).
+        counted = (self.get_queryset().annotate(n=Count('hazards', filter=Q(hazards__is_deleted=False)))
+                   .order_by('position', 'title'))
+        return Response([assessment_data(a, a.n) for a in counted])
+
+    def _write(self, request, area=None):
+        s = AssessmentWriteSerializer(data=request.data, partial=area is not None)
+        s.is_valid(raise_exception=True)
+        saved, error = service_call(lambda: save_assessment(organization_id=request.user.organization_id,
+                                                            data=dict(s.validated_data), by=request.user, assessment=area))
+        return error or Response(assessment_data(saved), status=status.HTTP_201_CREATED if area is None else 200)
+
+    def create(self, request):
+        return self._write(request)
+
+    def partial_update(self, request, pk=None):
+        return self._write(request, get_object_or_404(self.get_queryset(), pk=pk))
+
+
+class HazardViewSet(viewsets.GenericViewSet):
+    permission_classes = [RegisterPermission]
+    pagination_class = None
 
     def get_queryset(self):
-        org_id = self.request.user.organization_id
-        qs = HazardAssessment.objects.filter(
-            organization_id=org_id, is_deleted=False
-        ).select_related('assessed_by', 'reviewed_by', 'department')
+        return (live_hazards(self.request.user.organization_id)
+                .select_related('assessment', 'owner', 'updated_by', 'accepted_by', 'controls_verified_by'))
 
-        status_param = self.request.query_params.get('status')
-        if status_param:
-            qs = qs.filter(status=status_param)
+    def list(self, request):
+        lookup = matrix(request.user.organization_id)
+        qs, p = self.get_queryset(), request.query_params
+        if p.get('assessment'):
+            qs = qs.filter(assessment_id=p['assessment'])
+        if q := p.get('q', '').strip():
+            qs = qs.filter(Q(ref__icontains=q) | Q(source_ref__icontains=q) | Q(activity__icontains=q)
+                           | Q(hazard__icontains=q) | Q(hazardous_event__icontains=q) | Q(consequences__icontains=q))
+        if p.get('unscored') == '1':
+            qs = qs.filter(Q(initial_probability__isnull=True) | Q(residual_probability__isnull=True))
+        if p.get('acceptance') == 'missing':
+            qs = qs.filter(residual_probability__isnull=False, acceptance='')
+        if p.get('incomplete') == '1':
+            qs = qs.filter(incomplete_q())
+        if p.get('due') == '1':
+            qs = qs.filter(review_due__lte=timezone.localdate() + timedelta(days=REVIEW_DUE_SOON_DAYS))
+        if p.get('unverified') == '1':
+            qs = qs.filter(residual_probability__isnull=False, controls_verified_on__isnull=True)
+        rows = list(qs)
+        # Matrix filters: a band, or one cell (?cell=4-5) of the initial or residual rating.
+        which = 'initial' if p.get('which') == 'initial' else 'residual'
+        if band := p.get('band'):
+            rows = [h for h in rows if (pe := _pair(h, which))[0] and lookup[pe].code == band]
+        if cell := p.get('cell'):
+            want = tuple(int(x) for x in cell.split('-'))
+            rows = [h for h in rows if _pair(h, which) == want]
+        return Response([hazard_data(h, lookup) for h in rows])
 
-        work_area = self.request.query_params.get('work_area')
-        if work_area:
-            qs = qs.filter(work_area__icontains=work_area)
+    def retrieve(self, request, pk=None):
+        from apps.corrective_actions.models import CorrectiveAction
+        h = get_object_or_404(self.get_queryset(), pk=pk)
+        events = ContextEvent.objects.filter(entry_id=h.pk).select_related('actor', 'import_batch')
+        actions = CorrectiveAction.objects.filter(source_risk_assessment=h, is_deleted=False)
+        return Response({**hazard_data(h, matrix(request.user.organization_id)),
+                         'history': [event_data(e) for e in events],
+                         'actions': [{'id': str(a.id), 'reference_number': a.reference_number, 'title': a.title,
+                                      'status': a.status, 'status_display': a.get_status_display(),
+                                      'target_date': a.target_date} for a in actions]})
 
-        search = self.request.query_params.get('search')
-        if search:
-            qs = qs.filter(title__icontains=search)
+    def _write(self, request, hazard=None):
+        s = HazardWriteSerializer(data=request.data, partial=hazard is not None, context={'request': request})
+        s.is_valid(raise_exception=True)
+        saved, error = service_call(lambda: save_hazard(organization_id=request.user.organization_id,
+                                                        data=dict(s.validated_data), by=request.user, hazard=hazard))
+        if error:
+            return error
+        fresh = self.get_queryset().get(pk=saved.pk)
+        return Response(hazard_data(fresh, matrix(request.user.organization_id)),
+                        status=status.HTTP_201_CREATED if hazard is None else 200)
 
-        return qs
+    def create(self, request):
+        return self._write(request)
 
-    def perform_create(self, serializer):
-        assessment = serializer.save(
-            organization=self.request.user.organization,
-            created_by=self.request.user,
-            status=AssessmentStatus.DRAFT,
-        )
-        # Return full detail on create
-        return assessment
+    def partial_update(self, request, pk=None):
+        return self._write(request, get_object_or_404(self.get_queryset(), pk=pk))
 
-    def create(self, request, *args, **kwargs):
-        serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        assessment = serializer.save(
-            organization=request.user.organization,
-            created_by=request.user,
-            status=AssessmentStatus.DRAFT,
-        )
-        return Response(
-            HazardAssessmentDetailSerializer(assessment, context=self.get_serializer_context()).data,
-            status=status.HTTP_201_CREATED,
-        )
+    def destroy(self, request, pk=None):
+        h = get_object_or_404(self.get_queryset(), pk=pk)
+        _, error = service_call(lambda: delete_hazard(h, by=request.user))
+        return error or Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=True, methods=['post'])
+    def verify(self, request, pk=None):
+        h = get_object_or_404(self.get_queryset(), pk=pk)
+        s = VerifySerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        _, error = service_call(lambda: verify_controls(hazard=h, by=request.user, **s.validated_data))
+        return error or self.retrieve(request, pk)
 
 
-class HazardAssessmentDetailView(generics.RetrieveUpdateDestroyAPIView):
+def _pair(h: Hazard, which: str):
+    return (h.initial_probability, h.initial_effect) if which == 'initial' else (h.residual_probability, h.residual_effect)
+
+
+class ReviewViewSet(viewsets.GenericViewSet):
+    """Six-monthly formal HIRA reviews (HSP-612 §10)."""
     permission_classes = [RegisterPermission]
+    pagination_class = None
 
     def get_queryset(self):
-        return HazardAssessment.objects.filter(
-            organization_id=self.request.user.organization_id,
-            is_deleted=False,
-        ).select_related('assessed_by', 'reviewed_by', 'department').prefetch_related('hazards__responsible_person')
+        return HiraReview.objects.filter(organization_id=self.request.user.organization_id).select_related('recorded_by')
 
-    def get_serializer_class(self):
-        if self.request.method in ('PATCH', 'PUT'):
-            return HazardAssessmentCreateSerializer
-        return HazardAssessmentDetailSerializer
+    def list(self, request):
+        return Response([review_data(r) for r in self.get_queryset()])
 
-    def partial_update(self, request, *args, **kwargs):
-        instance = self.get_object()
-        serializer = self.get_serializer(instance, data=request.data, partial=True)
-        serializer.is_valid(raise_exception=True)
-        serializer.save()
-        instance.refresh_from_db()
-        return Response(
-            HazardAssessmentDetailSerializer(instance, context=self.get_serializer_context()).data
-        )
-
-    def perform_destroy(self, instance):
-        instance.is_deleted = True
-        instance.save(update_fields=['is_deleted'])
+    def create(self, request):
+        s = ReviewSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        review, error = service_call(lambda: save_review(organization_id=request.user.organization_id,
+                                                         data=dict(s.validated_data), by=request.user))
+        return error or Response(review_data(review), status=status.HTTP_201_CREATED)
 
 
-class AssessmentStatusView(APIView):
-    """Transition assessment status (draft → active → under_review → archived)."""
-    permission_classes = [RegisterPermission]
+class SummaryView(APIView):
+    """Attention counts and the matrix heat map: hazards per cell, initial and residual."""
+    permission_classes = [requires(read=Capability.REGISTERS_VIEW)]
 
-    VALID_TRANSITIONS = {
-        AssessmentStatus.DRAFT: [AssessmentStatus.ACTIVE],
-        AssessmentStatus.ACTIVE: [AssessmentStatus.UNDER_REVIEW, AssessmentStatus.ARCHIVED],
-        AssessmentStatus.UNDER_REVIEW: [AssessmentStatus.ACTIVE, AssessmentStatus.ARCHIVED],
-        AssessmentStatus.ARCHIVED: [AssessmentStatus.ACTIVE],
-    }
-
-    def post(self, request, pk):
-        assessment = get_object_or_404(
-            HazardAssessment,
-            pk=pk,
-            organization_id=request.user.organization_id,
-            is_deleted=False,
-        )
-        new_status = request.data.get('status')
-        allowed = self.VALID_TRANSITIONS.get(assessment.status, [])
-        if new_status not in allowed:
-            return Response(
-                {'detail': f'Cannot transition from {assessment.status} to {new_status}.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        assessment.status = new_status
-        assessment.save(update_fields=['status'])
-        return Response(
-            HazardAssessmentDetailSerializer(assessment, context={'request': request}).data
-        )
-
-
-class HazardListCreateView(APIView):
-    permission_classes = [RegisterPermission]
-
-    def _get_assessment(self, request, assessment_pk):
-        return get_object_or_404(
-            HazardAssessment,
-            pk=assessment_pk,
-            organization_id=request.user.organization_id,
-            is_deleted=False,
-        )
-
-    def get(self, request, assessment_pk):
-        assessment = self._get_assessment(request, assessment_pk)
-        hazards = assessment.hazards.select_related('responsible_person').all()
-        return Response(HazardSerializer(hazards, many=True).data)
-
-    def post(self, request, assessment_pk):
-        assessment = self._get_assessment(request, assessment_pk)
-        serializer = HazardSerializer(data=request.data, context={'request': request})
-        serializer.is_valid(raise_exception=True)
-        hazard = serializer.save(assessment=assessment)
-        return Response(HazardSerializer(hazard).data, status=status.HTTP_201_CREATED)
-
-
-class HazardDetailView(APIView):
-    permission_classes = [RegisterPermission]
-
-    def _get_hazard(self, request, assessment_pk, hazard_pk):
-        return get_object_or_404(
-            Hazard,
-            pk=hazard_pk,
-            assessment__pk=assessment_pk,
-            assessment__organization_id=request.user.organization_id,
-            assessment__is_deleted=False,
-        )
-
-    def patch(self, request, assessment_pk, hazard_pk):
-        hazard = self._get_hazard(request, assessment_pk, hazard_pk)
-        serializer = HazardSerializer(hazard, data=request.data, partial=True, context={'request': request})
-        serializer.is_valid(raise_exception=True)
-        serializer.save()
-        return Response(HazardSerializer(hazard).data)
-
-    def delete(self, request, assessment_pk, hazard_pk):
-        hazard = self._get_hazard(request, assessment_pk, hazard_pk)
-        hazard.delete()
-        return Response(status=status.HTTP_204_NO_CONTENT)
+    def get(self, request):
+        org_id = request.user.organization_id
+        heat = {'initial': {}, 'residual': {}}
+        qs = live_hazards(org_id)
+        if request.query_params.get('assessment'):
+            qs = qs.filter(assessment_id=request.query_params['assessment'])
+        for h in qs.only('initial_probability', 'initial_effect', 'residual_probability', 'residual_effect'):
+            for which in ('initial', 'residual'):
+                p, e = _pair(h, which)
+                key = f'{p}-{e}' if p and e else 'unscored'
+                heat[which][key] = heat[which].get(key, 0) + 1
+        latest = HiraReview.objects.filter(organization_id=org_id).select_related('recorded_by').first()
+        return Response({'attention': attention(org_id), 'heat': heat,
+                         'last_review': review_data(latest) if latest else None})
