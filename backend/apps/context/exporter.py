@@ -1,5 +1,5 @@
 """
-Export of the registers in the GPS workbook layout (GPS-OHS-410-001, -420-001,
+Export of the registers in the GPS workbook layout (GPS-HSF-410-001, -420-001,
 -610-001): cover page, the same data sheets and column headings, section rows,
 status and score drop-downs, and the rating formulas. Columns the app adds
 (HSP-400 details, owner, review date …) follow the GPS columns under their own
@@ -7,6 +7,8 @@ heading, so an exported file imports back unchanged. With no rows it is a blank
 template.
 """
 import io
+
+from datetime import date
 
 from django.utils import timezone
 from openpyxl import Workbook
@@ -64,28 +66,61 @@ def _label(choices, value) -> str:
 
 
 def _cover(wb, register: str, org, by, batch: ImportBatch | None):
+    """The GPS cover layout, from the register's document control, so it imports back unchanged."""
+    from .control import controls
+    c = controls(org.id)[register] if register in (Register.ISSUES, Register.PARTIES, Register.RISKS) else {}
+    number = c.get('document_number') or (batch.document_number if batch and batch.document_number
+                                          else REGISTER_DOCUMENT_NUMBERS[register])
+    revision = c.get('revision') or (batch.revision if batch and batch.revision else '')
+    dmy = lambda d: date.fromisoformat(d).strftime('%d.%m.%Y') if d else 'not recorded'  # noqa: E731
     ws = wb.active
     ws.title = 'Cover Page'
     ws['C4'] = org.name.upper()
     ws['C4'].font = Font(bold=True, size=16, color=NAVY)
-    ws['C8'] = 'DOCUMENT TITLE:'
-    ws['C9'] = TITLES[register]
-    ws['C9'].font = Font(bold=True, size=14, color=NAVY)
-    ws['C11'] = f'DOCUMENT NUMBER: {batch.document_number if batch and batch.document_number else REGISTER_DOCUMENT_NUMBERS[register]}'
-    ws['C12'] = 'DOCUMENT TYPE: OH&S REGISTER'
-    ws['C14'] = f'Revision: {batch.revision if batch and batch.revision else "—"} | Exported from GPS OHS'
-    ws['C15'] = f'Exported {timezone.localtime():%d.%m.%Y %H:%M} by {by.full_name}'
-    ws['C17'] = ('The app is the master copy of this register. Edit in the app, or edit this file and import it: '
+    history = (c.get('revisions') or [])[-5:]
+    for i, h in enumerate(history, start=18 - len(history)):
+        for col, key in zip('CDEFGH', ('rev', 'reason', 'date', 'prepared', 'checked', 'approved')):
+            value = h.get(key, '')
+            if key == 'date' and value and value[:4].isdigit():
+                value = dmy(value)
+            ws[f'{col}{i}'] = value
+    for col, text in zip('CDEFGH', ('Rev', 'Reason of Issue', 'Date', 'Prepared', 'Checked', 'Approved')):
+        ws[f'{col}18'] = text
+        ws[f'{col}18'].font = Font(bold=True)
+    ws['C19'] = 'DOCUMENT TITLE:'
+    ws['C23'] = TITLES[register]
+    ws['C23'].font = Font(bold=True, size=14, color=NAVY)
+    ws['C25'] = f'DOCUMENT NUMBER: {number}'
+    ws['C26'] = 'DOCUMENT TYPE: OH&S REGISTER'
+    if revision:
+        state = 'Final — approved' if c.get('status') == 'approved' else 'Draft — not approved'
+        ws['C31'] = f'Revision: {revision} | {state}'
+    for col, (name, function) in zip('EGH', (('Prepared By', 'prepared'), ('Checked By', 'checked'),
+                                            ('Approved by', 'approved'))):
+        person = c.get({'prepared': 'prepared_by', 'checked': 'checked_by', 'approved': 'approved_by_name'}[function])
+        role = c.get({'prepared': 'prepared_function', 'checked': 'checked_function', 'approved': 'approver_function'}[function])
+        if person:
+            ws[f'{col}31'] = f'{name}: {person}'
+        if role:
+            ws[f'{col}33'] = f'Function: {role}'
+    if c.get('recorded'):
+        ws['C32'] = f"Revision Date: {dmy(c.get('revision_date'))}"
+        ws['C33'] = f"Approval date: {dmy(c.get('approved_on'))}" if c.get('approved_on') or not c.get('approval_note') \
+            else c['approval_note']
+    ws['C35'] = f'Exported {timezone.localtime():%d.%m.%Y %H:%M} by {by.full_name}'
+    ws['C36'] = ('The app is the master copy of this register. Edit in the app, or edit this file and import it: '
                  'rows are matched on REF NO.; only the columns present change; rows missing from the file are not deleted.')
-    ws['C17'].alignment = WRAP
-    ws.column_dimensions['C'].width = 110
+    ws['C36'].alignment = WRAP
+    ws.column_dimensions['C'].width = 60
+    for col in 'DEFGH':
+        ws.column_dimensions[col].width = 26
 
 
 def _sheet(wb, title: str, heading: str, register: str, gps: list[tuple[str, int]], app: list[tuple[str, int]]):
     ws = wb.create_sheet(title)
     ws['B2'] = heading
     ws['B2'].font = Font(bold=True, size=14, color=NAVY)
-    ws['B4'] = REGISTER_DOCUMENT_NUMBERS[register]
+    ws['B4'] = (wb['Cover Page']['C25'].value or '').replace('DOCUMENT NUMBER: ', '') or REGISTER_DOCUMENT_NUMBERS[register]
     ws['C4'] = f'{timezone.localdate():%d %b %Y}'
     ws['D4'] = CLAUSE[register]
     for i, (name, width) in enumerate(gps + app, start=2):
@@ -243,7 +278,8 @@ def _risks(wb, org_id, year: int, blank: bool):
     for title, heading, belongs, lead in sheets:
         gps = lead + [('RISKS', 36), ('Probability', 11), ('Likely Effect', 11), ('Risk Rating', 10)] + RISK_TAIL
         ws = _sheet(wb, title, heading, Register.RISKS, gps, RISK_APP)
-        ws['B3'] = f'Doc. Number: {REGISTER_DOCUMENT_NUMBERS[Register.RISKS]} | Q1–Q4 for {year}'
+        number = (wb['Cover Page']['C25'].value or '').replace('DOCUMENT NUMBER: ', '') or REGISTER_DOCUMENT_NUMBERS[Register.RISKS]
+        ws['B3'] = f'Doc. Number: {number} | Q1–Q4 for {year}'
         base = 2 + len(lead)  # column of RISKS
         p1, e1, r1 = base + 1, base + 2, base + 3
         p2, e2, r2 = base + 5, base + 6, base + 7

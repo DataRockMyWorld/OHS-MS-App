@@ -2,26 +2,26 @@
 Context of the organization (GPS-HSP-400) and risks and opportunities (GPS-HSP-610).
 
 The three registers mirror the GPS workbooks:
-- GPS-OHS-410-001 internal and external issues (clause 4.1)
-- GPS-OHS-420-001 needs and expectations of interested parties (clause 4.2)
-- GPS-OHS-610-001 risks and opportunities on issues and interested parties (clause 6.1)
+- GPS-HSF-410-001 internal and external issues (clause 4.1)
+- GPS-HSF-420-001 needs and expectations of interested parties (clause 4.2)
+- GPS-HSF-610-001 risks and opportunities on issues and interested parties (clause 6.1)
 """
 from django.db import models
 
 
 class Register(models.TextChoices):
-    ISSUES = 'issues', 'Internal & external issues (GPS-OHS-410-001)'
-    PARTIES = 'parties', 'Interested parties (GPS-OHS-420-001)'
-    RISKS = 'risks', 'Risks & opportunities (GPS-OHS-610-001)'
+    ISSUES = 'issues', 'Internal & external issues (GPS-HSF-410-001)'
+    PARTIES = 'parties', 'Interested parties (GPS-HSF-420-001)'
+    RISKS = 'risks', 'Risks & opportunities (GPS-HSF-610-001)'
     HIRA = 'hira', 'Hazard identification and risk assessment (GPS HIRA)'
     LEGAL = 'legal', 'Legal and other requirements (GPS-HSF-615-01)'
     OBJECTIVES = 'objectives', 'Objectives, targets and programmes (GPS-HSF-620)'
 
 
 REGISTER_DOCUMENT_NUMBERS = {
-    Register.ISSUES: 'GPS-OHS-410-001',
-    Register.PARTIES: 'GPS-OHS-420-001',
-    Register.RISKS: 'GPS-OHS-610-001',
+    Register.ISSUES: 'GPS-HSF-410-001',
+    Register.PARTIES: 'GPS-HSF-420-001',
+    Register.RISKS: 'GPS-HSF-610-001',
     Register.HIRA: 'GPS HIRA',
     Register.LEGAL: 'GPS-HSF-615-01',
     Register.OBJECTIVES: 'GPS-HSF-620',
@@ -88,6 +88,12 @@ class EventKind(models.TextChoices):
     CLOSED = 'closed', 'Year closed'
     MEASURED = 'measured', 'Figure recorded'
     SCORED = 'scored', 'Quarterly effectiveness scored'
+    CONTROL = 'control', 'Document control updated'
+
+
+class ControlStatus(models.TextChoices):
+    DRAFT = 'draft', 'Draft — not approved'
+    APPROVED = 'approved', 'Approved'
 
 
 class ImportStatus(models.TextChoices):

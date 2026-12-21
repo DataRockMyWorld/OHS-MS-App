@@ -9,7 +9,7 @@ import {
 } from '../hooks/useContext';
 import { EntryFields } from '../components/EntryForm';
 import { ISSUE_GROUPS, PARTY_GROUPS, riskGroups, toPayload, toValues, type Values } from '../components/fields';
-import { History, Missing, RatingChip, RegisterTabs } from '../components/parts';
+import { History, RatingChip } from '../components/parts';
 import { EFFECTIVENESS_LABELS, EFFECT_LABELS, PROBABILITY_LABELS, type Rating, type ContextRegister, type Risk } from '../types';
 
 const TITLES: Record<ContextRegister, string> = { issues: 'Issue', parties: 'Interested party', risks: 'Risk & opportunity entry' };
@@ -231,11 +231,13 @@ export default function EntryPage({ register }: { register: ContextRegister }) {
 
   return (
     <div className="mx-auto max-w-5xl space-y-4 px-4 py-5 lg:px-8 lg:py-8">
-      <RegisterTabs />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <Link to={back} className="link text-sm">← Register</Link>
+          <Link to={back} className="link text-sm">← {register === 'issues' ? 'Issues' : register === 'parties' ? 'Interested parties' : 'Risks & opportunities'}</Link>
           <h1 className="mt-1 font-heading text-[26px] font-medium text-ink">{heading}</h1>
+          {entry && entry.missing.length > 0 && (
+            <p className="text-sm text-amber-800">Still to complete (GPS-HSP-400): {entry.missing.join(', ')}.</p>
+          )}
           {risk?.source && (
             <p className="text-sm text-neutral-600">From {risk.source.kind === 'issue' ? 'issue' : 'interested party'}{' '}
               <Link className="link" to={`/context/${risk.source.kind === 'issue' ? 'issues' : 'parties'}/${risk.source.id}`}>{risk.source.ref}</Link>{' '}
@@ -260,7 +262,6 @@ export default function EntryPage({ register }: { register: ContextRegister }) {
         )}
       </div>
       {remove.error && <p role="alert" className="text-sm text-red-700">{apiError(remove.error)}</p>}
-      {entry && <Missing items={entry.missing} />}
 
       {risk && !editing && (
         <div className="flex flex-wrap gap-3 text-sm">

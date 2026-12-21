@@ -1,5 +1,5 @@
 """
-Import of the GPS register workbooks (GPS-OHS-410-001, -420-001, -610-001).
+Import of the GPS register workbooks (GPS-HSF-410-001, -420-001, -610-001).
 
 The workbook is read as GPS keeps it: each data sheet's header row is found by
 its column names (not by cell position), section rows (STRENGTHS, THREATS …)
@@ -260,6 +260,8 @@ def read_workbook(file) -> Parsed:
     if found is None:
         raise ImportError_("No register sheet found. Each data sheet needs a header row with 'REF NO.' "
                            'and the GPS column names.')
+    from .control import read_cover
+    found.meta['control'] = {k: v.isoformat() if isinstance(v, date) else v for k, v in read_cover(wb).items()}
     gps_numbers = [d for d in doc_numbers if d.startswith('GPS-')]
     found.document_number = (gps_numbers or doc_numbers or [''])[0]
     found.revision = revisions[0] if revisions else ''
@@ -427,7 +429,7 @@ def _display(value):
 
 
 def _run(*, organization_id, rows: list, by, batch: ImportBatch, register: str, year: int,
-         create_departments: bool) -> dict:
+         create_departments: bool, meta: dict | None = None) -> dict:
     """Apply the rows; returns the per-row outcome. Called inside a transaction."""
     model = {Register.ISSUES: ContextIssue, Register.PARTIES: InterestedParty, Register.RISKS: RiskOrOpportunity}[register]
     owners: dict = {}
@@ -479,11 +481,21 @@ def _run(*, organization_id, rows: list, by, batch: ImportBatch, register: str, 
         except (ContextServiceError, ValueError) as exc:
             result['status'] = 'error'
             result['messages'].append(str(exc))
+    control = None
+    if (meta or {}).get('control'):
+        from .control import from_import
+        try:
+            with transaction.atomic():
+                control = from_import(organization_id=organization_id, register=register, cover=meta['control'],
+                                      document_number=batch.document_number, by=by, batch=batch)
+        except ContextServiceError as exc:
+            control = {'sheet': 'Cover Page', 'row': 0, 'ref': batch.document_number, 'file_ref': '',
+                       'title': 'Document control', 'status': 'error', 'changes': [], 'messages': [str(exc)]}
     not_in_file = list(live(model, organization_id).exclude(ref__in=seen).order_by('ref').values_list('ref', flat=True))
     counts = {s: sum(1 for r in results if r['status'] == s) for s in ('new', 'changed', 'unchanged', 'error')}
     return {'rows': results, 'counts': counts, 'unmatched_departments': sorted(unmatched),
             'departments_added': sorted(departments_added),
-            'sources_added': sources_added, 'not_in_file': not_in_file}
+            'sources_added': sources_added, 'not_in_file': not_in_file, 'control': control}
 
 
 def _convert(organization_id, model, row, values: dict, owners: dict, create_departments: bool, unmatched: set,
@@ -622,7 +634,8 @@ def _execute(batch: ImportBatch, by, settings_: dict) -> dict:
         return objectives.run(organization_id=batch.organization_id, rows=batch.rows, by=by, batch=batch,
                               meta=settings_.get('meta') or {})
     return _run(organization_id=batch.organization_id, rows=batch.rows, by=by, batch=batch, register=batch.register,
-                year=settings_['year'], create_departments=settings_['create_departments'])
+                year=settings_['year'], create_departments=settings_['create_departments'],
+                meta=settings_.get('meta'))
 
 
 def discard(batch: ImportBatch, *, by) -> ImportBatch:

@@ -14,7 +14,7 @@ from django.db import models
 from django.db.models import Q
 
 from .constants import (
-    EngagementPriority, Effectiveness, EntryStatus, EventKind, ImportStatus, OpportunityDecision,
+    ControlStatus, EngagementPriority, Effectiveness, EntryStatus, EventKind, ImportStatus, OpportunityDecision,
     OpportunityPriority, Register, Scope, Swot,
 )
 
@@ -266,6 +266,38 @@ class ContextReview(models.Model):
 
     class Meta:
         ordering = ['-held_on']
+
+
+class RegisterControl(models.Model):
+    """
+    Document control of one register (cover page of GPS-HSF-410/420/610): number, revision
+    and who prepared, checked and approved it. Read from the workbook cover on import;
+    HSE completes what the cover leaves out (e.g. the approval date).
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    organization = models.ForeignKey('core.Organization', on_delete=models.CASCADE, related_name='+')
+    register = models.CharField(max_length=10, choices=Register.choices)
+    document_number = models.CharField(max_length=40)
+    revision = models.CharField(max_length=10, blank=True)
+    revision_date = models.DateField(null=True, blank=True)
+    revision_reason = models.CharField(max_length=500, blank=True)
+    status = models.CharField(max_length=10, choices=ControlStatus.choices, default=ControlStatus.DRAFT)
+    prepared_by = models.CharField(max_length=120, blank=True)
+    prepared_function = models.CharField(max_length=120, blank=True)
+    checked_by = models.CharField(max_length=120, blank=True)
+    checked_function = models.CharField(max_length=120, blank=True)
+    approved_by_name = models.CharField(max_length=120, blank=True)
+    approver_function = models.CharField(max_length=120, blank=True)
+    approved_on = models.DateField(null=True, blank=True)
+    approval_note = models.CharField(max_length=500, blank=True,
+                                     help_text='e.g. the cover says the approval date was not recorded')
+    revisions = models.JSONField(default=list, blank=True, help_text='Revision table from the cover, oldest first')
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='+')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['organization', 'register'], name='uniq_register_control')]
 
 
 class ImportBatch(models.Model):

@@ -4,12 +4,14 @@ import { useAuth } from '@/contexts/AuthContext';
 import { hasCapability } from '@/lib/permissions';
 import { cn, formatDate } from '@/lib/utils';
 import { apiError, input, primary, secondary, toneClass } from '../format';
-import { useMatrix, useRegister, useSaveMatrix, useSummary } from '../hooks/useContext';
-import { AttentionStrip, RatingChip, RegisterTabs } from '../components/parts';
-import RegisterTable, { FullText, TableHint, type Column, type Section } from '../components/RegisterTable';
+import { useMatrix, useRegister, useSaveMatrix } from '../hooks/useContext';
+import { RatingChip } from '../components/parts';
+import { ContextHeader } from '../components/Header';
+import RegisterTable, { type Column, type Section } from '../components/RegisterTable';
+import { Toolbar } from './ContextPage';
 import { appColumns, byRef, refColumn } from '../components/columns';
 import {
-  DECISION_LABELS, EFFECT_LABELS, OPP_PRIORITY_LABELS, PROBABILITY_LABELS, STATUS_LABELS, type MatrixData, type Risk,
+  DECISION_LABELS, EFFECT_LABELS, OPP_PRIORITY_LABELS, PROBABILITY_LABELS, type MatrixData, type Risk,
 } from '../types';
 
 /** The 5 × 5 matrix: the band of each cell, as GPS set it (re-banding is for the HSE Manager). */
@@ -140,7 +142,7 @@ function responsible(r: Risk): string {
     r.responsibility_note].filter(Boolean).join('; ');
 }
 
-/** Risks and opportunities on issues and interested parties (GPS-OHS-610-001, clause 6.1). */
+/** Risks and opportunities on issues and interested parties (GPS-HSF-610-001, clause 6.1). */
 export default function RisksPage() {
   const { user } = useAuth();
   const manager = hasCapability(user, 'ohs.manage');
@@ -153,8 +155,6 @@ export default function RisksPage() {
   };
   const query = Object.fromEntries(['source', 'band', 'status', 'q', 'incomplete', 'due', 'quarter_due'].map((k) => [k, params.get(k) ?? undefined]));
   const { data = [], isLoading } = useRegister('risks', query);
-  const { data: matrix } = useMatrix();
-  const { data: summary } = useSummary();
   const thisYear = new Date().getFullYear();
   const year = Number(params.get('year')) || thisYear;
   const full = params.get('full') === '1';
@@ -162,49 +162,19 @@ export default function RisksPage() {
 
   return (
     <div className="mx-auto max-w-[100rem] space-y-4 px-4 py-5 lg:px-8 lg:py-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="font-heading text-[26px] font-medium text-ink">Risks & opportunities</h1>
-          <p className="text-sm text-neutral-600">GPS-HSP-610 · system risks and opportunities from issues and interested parties. Task hazards stay in the HIRA.</p>
-        </div>
-        {manager && <Link to="/context/risks/new" className={primary}>Add entry</Link>}
-      </div>
-      <RegisterTabs />
-      {manager && <AttentionStrip summary={summary} />}
+      <ContextHeader action={<Link to="/context/risks/new" className={primary}>Add entry</Link>} />
       <Matrix manager={manager} />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <input className={cn(input, 'max-w-xs')} type="search" placeholder="Search ref, risk or opportunity" aria-label="Search"
-               defaultValue={params.get('q') ?? ''} onChange={(e) => set('q', e.target.value)} />
-        <select className={cn(input, 'w-auto')} value={params.get('source') ?? ''} onChange={(e) => set('source', e.target.value)} aria-label="Source">
-          <option value="">All sources</option><option value="internal">Internal issues</option>
-          <option value="external">External issues</option><option value="party">Interested parties</option><option value="other">Other</option>
-        </select>
-        <select className={cn(input, 'w-auto')} value={params.get('band') ?? ''} onChange={(e) => set('band', e.target.value)} aria-label="Current band">
-          <option value="">Any rating</option>
-          {matrix?.bands.map((b) => <option key={b.code} value={b.code}>{b.label}</option>)}
-        </select>
-        <select className={cn(input, 'w-auto')} value={params.get('status') ?? ''} onChange={(e) => set('status', e.target.value)} aria-label="Status">
-          <option value="">Any status</option>
-          {Object.entries(STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
-        {([['quarter_due', 'Quarterly review due'], ['incomplete', 'Missing details'], ['due', 'Review due']] as const).map(([k, text]) => (
-          <button key={k} type="button" aria-pressed={params.get(k) === '1'} onClick={() => set(k, params.get(k) ? '' : '1')}
-                  className={cn('rounded-sm px-2.5 py-1 text-xs', params.get(k) === '1' ? 'bg-accent text-white' : 'border border-divider bg-paper text-ink')}>
-            {text}
-          </button>
-        ))}
-        <select className={cn(input, 'w-auto')} value={year} onChange={(e) => set('year', e.target.value === String(thisYear) ? '' : e.target.value)}
+      <Toolbar placeholder="Search risks and opportunities" full={full}
+               scopes={[['', 'All'], ['internal', 'Internal'], ['external', 'External'], ['party', 'Interested parties'], ['other', 'Other']]}>
+        <select className={cn(input, 'w-auto py-1.5')} value={year} onChange={(e) => set('year', e.target.value === String(thisYear) ? '' : e.target.value)}
                 aria-label="Year for the Q1–Q4 columns">
           {[thisYear, thisYear - 1, thisYear - 2].map((y) => <option key={y} value={y}>Q1–Q4 {y}</option>)}
         </select>
-        <FullText on={full} set={set} />
-      </div>
-
-      <TableHint count={isLoading ? null : data.length} noun="entries" />
+      </Toolbar>
       {!isLoading && (
         <RegisterTable columns={columns} rows={data} sections={riskSections} fullText={full}
-                       rowLink={(r) => `/context/risks/${r.id}`} empty="No entries match. Import GPS-OHS-610-001 or add an entry." />
+                       rowLink={(r) => `/context/risks/${r.id}`} empty="No entries match. Import GPS-HSF-610-001 or add an entry." />
       )}
     </div>
   );

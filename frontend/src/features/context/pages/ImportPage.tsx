@@ -5,7 +5,6 @@ import { cn, formatDateTime } from '@/lib/utils';
 import { contextApi } from '../api/contextApi';
 import { apiError, openBlob, primary, secondary } from '../format';
 import { contextKeys, useImportAction, useImports, useUpload } from '../hooks/useContext';
-import { RegisterTabs } from '../components/parts';
 import { REGISTER_LABELS, type ImportBatch, type ImportPlan, type ImportRow, type Register } from '../types';
 
 const ORDER: Register[] = ['issues', 'risks', 'parties'];
@@ -176,13 +175,16 @@ function Preview({ batch, onChange }: { batch: ImportBatch; onChange: (b: Import
         </div>
       )}
 
+      {plan.control && (
+        <ul className="rounded border border-divider px-3"><RowItem row={plan.control} /></ul>
+      )}
       <Plan plan={plan} applied={applied} />
 
       {batch.status === 'previewed' && (
         <div className="flex flex-wrap items-center gap-2 border-t border-divider pt-3">
-          <button type="button" className={primary} disabled={act.isPending || plan.counts.new + plan.counts.changed === 0}
+          <button type="button" className={primary} disabled={act.isPending || plan.counts.new + plan.counts.changed + (plan.control && ['new', 'changed'].includes(plan.control.status) ? 1 : 0) === 0}
                   onClick={() => act.mutate({ id: batch.id, step: 'apply' }, { onSuccess: onChange })}>
-            Apply: {plan.counts.new} new, {plan.counts.changed} changed
+            Apply: {plan.counts.new} new, {plan.counts.changed} changed{plan.control && plan.control.status !== 'unchanged' && plan.control.status !== 'error' ? ', document control' : ''}
           </button>
           <button type="button" className={secondary} disabled={act.isPending}
                   onClick={() => act.mutate({ id: batch.id, step: 'discard' }, { onSuccess: () => onChange(null) })}>Discard</button>
@@ -208,10 +210,10 @@ export default function ImportPage() {
   return (
     <div className="mx-auto max-w-5xl space-y-4 px-4 py-5 lg:px-8 lg:py-8">
       <div>
-        <h1 className="font-heading text-[26px] font-medium text-ink">Import / export</h1>
+        <Link to="/context" className="link text-sm">← Context of the organization</Link>
+        <h1 className="mt-1 font-heading text-[26px] font-medium text-ink">Import / export</h1>
         <p className="text-sm text-neutral-600">The app is the master copy of the registers; Excel is a way in and out.</p>
       </div>
-      <RegisterTabs />
       {batch ? <Preview batch={batch} onChange={choose} /> : <Upload onDone={choose} />}
       <Exports />
       {recent.length > 0 && (

@@ -60,6 +60,10 @@ export function useRecordResidual(id: string) {
   return useContextMutation((data: Record<string, unknown>) => contextApi.residual(id, data));
 }
 
+export function useSaveControl(reg: ContextRegister) {
+  return useContextMutation((data: Record<string, unknown>) => contextApi.saveControl(reg, data));
+}
+
 export function useSummary() {
   return useQuery({ queryKey: [...contextKeys.all, 'summary'], queryFn: contextApi.summary, staleTime: 30_000 });
 }

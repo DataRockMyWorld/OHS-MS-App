@@ -4,7 +4,7 @@ from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from rest_framework import status, viewsets
+from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
@@ -12,8 +12,8 @@ from rest_framework.views import APIView
 
 from apps.accounts.capabilities import Capability
 from apps.core.permissions import HasCapability, requires
-from . import exporter, importer
-from .constants import REVIEW_DUE_SOON_DAYS, EntryStatus, Register
+from . import control as document_control, exporter, importer
+from .constants import REVIEW_DUE_SOON_DAYS, ControlStatus, EntryStatus, Register
 from .models import (
     ContextEvent, ContextIssue, ContextReview, ImportBatch, InterestedParty, ManagementSystemScope, RiskOrOpportunity,
 )
@@ -276,6 +276,45 @@ class ScopeView(APIView):
         return error or Response(self.shape(scope))
 
 
+class ControlSerializer(serializers.Serializer):
+    document_number = serializers.CharField(max_length=40, required=False)
+    revision = serializers.CharField(max_length=10, required=False, allow_blank=True)
+    revision_date = serializers.DateField(required=False, allow_null=True)
+    revision_reason = serializers.CharField(max_length=500, required=False, allow_blank=True)
+    status = serializers.ChoiceField(choices=ControlStatus.choices, required=False)
+    prepared_by = serializers.CharField(max_length=120, required=False, allow_blank=True)
+    prepared_function = serializers.CharField(max_length=120, required=False, allow_blank=True)
+    checked_by = serializers.CharField(max_length=120, required=False, allow_blank=True)
+    checked_function = serializers.CharField(max_length=120, required=False, allow_blank=True)
+    approved_by_name = serializers.CharField(max_length=120, required=False, allow_blank=True)
+    approver_function = serializers.CharField(max_length=120, required=False, allow_blank=True)
+    approved_on = serializers.DateField(required=False, allow_null=True)
+    approval_note = serializers.CharField(max_length=500, required=False, allow_blank=True)
+
+
+class ControlView(APIView):
+    """Document control of one register (cover page): read, and completed or corrected by HSE."""
+    permission_classes = [RegisterPermission]
+
+    def check(self, register):
+        if register not in document_control.CONTROLLED:
+            return Response({'detail': 'Not a context register.'}, status=status.HTTP_404_NOT_FOUND)
+        return None
+
+    def get(self, request, register):
+        return self.check(register) or Response(document_control.controls(request.user.organization_id)[register])
+
+    def patch(self, request, register):
+        if bad := self.check(register):
+            return bad
+        s = ControlSerializer(data=request.data, partial=True)
+        s.is_valid(raise_exception=True)
+        _, error = service_call(lambda: document_control.save_control(
+            organization_id=request.user.organization_id, register=register, data=dict(s.validated_data),
+            by=request.user, note=str(request.data.get('note') or '')))
+        return error or Response(document_control.controls(request.user.organization_id)[register])
+
+
 class ContextSummaryView(APIView):
     """Counts for the register tabs and the attention strip."""
     permission_classes = [RegisterPermission]
@@ -288,6 +327,7 @@ class ContextSummaryView(APIView):
             'risks': live(RiskOrOpportunity, org_id).count(),
             'open_risks': live(RiskOrOpportunity, org_id).filter(status=EntryStatus.OPEN).count(),
             'attention': attention(org_id),
+            'controls': document_control.controls(org_id),
             'last_review': (lambda r: review_data(r) if r else None)(
                 ContextReview.objects.filter(organization_id=org_id).select_related('recorded_by').first()),
         })

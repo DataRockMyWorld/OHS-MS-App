@@ -1,6 +1,7 @@
 import apiClient from '@/lib/axios';
 import type {
-  ContextReview, ImportBatch, Issue, MatrixData, Party, Register, Risk, ScopeStatement, Summary, WithHistory,
+  ContextRegister, ContextReview, ImportBatch, Issue, MatrixData, Party, Register, RegisterControl, Risk, ScopeStatement, Summary,
+  WithHistory,
 } from '../types';
 
 type Params = Record<string, string | undefined>;
@@ -26,6 +27,8 @@ export const contextApi = {
     apiClient.post<WithHistory<Risk>>(`/context/risks/${id}/quarter/`, data).then((r) => r.data),
   residual: (id: string, data: Record<string, unknown>) =>
     apiClient.post<WithHistory<Risk>>(`/context/risks/${id}/residual/`, data).then((r) => r.data),
+  saveControl: (reg: ContextRegister, data: Record<string, unknown>) =>
+    apiClient.patch<RegisterControl>(`/context/control/${reg}/`, data).then((r) => r.data),
   summary: () => apiClient.get<Summary>('/context/summary/').then((r) => r.data),
   matrix: () => apiClient.get<MatrixData>('/context/matrix/').then((r) => r.data),
   saveMatrix: (cells: MatrixData['cells']) => apiClient.put<MatrixData>('/context/matrix/', { cells }).then((r) => r.data),

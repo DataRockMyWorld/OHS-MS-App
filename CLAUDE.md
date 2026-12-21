@@ -215,9 +215,10 @@ computed by `services.evaluate()`/`gaps()`, never stored. Every record change wr
 `apps/context`: three registers mirroring the GPS workbooks (410 issues, 420 parties, 610 risks &
 opportunities). Refs are permanent (issues INT-/EXT-, parties IP-I-/IP-E-, risk entries take their
 source's ref). Bands come from the per-organization 5×5 `MatrixCell` table, never stored on entries.
-Excel import (`importer.py`) finds headers by name and previews as a rolled-back dry run; only columns
+Each register's document control (cover page: number, revision, approval) is a `RegisterControl`, read from the cover on import
+(`control.py`; an older revision never replaces a newer one). Excel import (`importer.py`) finds headers by name and previews as a rolled-back dry run; only columns
 present change and nothing is deleted. Export (`exporter.py`) writes the GPS layout and round-trips.
-Every change writes a `ContextEvent`. See `docs/gps-remodel/10-milestone-8.md`.
+Every change writes a `ContextEvent`. See `docs/gps-remodel/10-milestone-8.md` and `14-milestone-12.md`.
 
 ### HIRA (GPS-HSP-612)
 

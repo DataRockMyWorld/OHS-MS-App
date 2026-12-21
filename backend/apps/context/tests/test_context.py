@@ -21,6 +21,7 @@ from openpyxl import Workbook, load_workbook
 from apps.accounts.capabilities import Capability
 from apps.context import exporter, importer
 from apps.context.models import (
+    RegisterControl,
     ContextEvent, ContextIssue, ImportBatch, InterestedParty, MatrixCell, QuarterlyReview, RiskOrOpportunity,
 )
 from apps.context.services import (
@@ -38,12 +39,19 @@ API = '/api/v1/context'
 
 # ── Synthetic GPS workbooks ─────────────────────────────────────────────────────
 
-def _cover(wb, number, revision='03'):
+def _cover(wb, number, revision='03', state='For internal review', approval='Approval date: not recorded'):
     ws = wb.active
     ws.title = 'Cover Page'
     ws['C4'] = 'SYNTHETIC TEST ORG'
+    ws['C16'], ws['D16'], ws['E16'] = '02', 'Earlier issue', '01.10.2026'
+    ws['C17'], ws['D17'], ws['E17'], ws['H17'] = revision, 'Assigned departments', '06.11.2026', 'Approved'
+    for col, text in zip('CDEFGH', ('Rev', 'Reason of Issue', 'Date', 'Prepared', 'Checked', 'Approved')):
+        ws[f'{col}18'] = text
     ws['C25'] = f'DOCUMENT NUMBER: {number}'
-    ws['C31'] = f'Revision: {revision} | For internal review'
+    ws['C31'] = f'Revision: {revision} | {state}'
+    ws['E31'], ws['G31'], ws['H31'] = 'Prepared By: Test Preparer', 'Checked By: Test Checker', 'Approved by: Test Approver'
+    ws['C32'], ws['C33'] = 'Revision Date: 06.11.2026', approval
+    ws['E33'], ws['G33'], ws['H33'] = 'Function: HSE Manager', 'Function: Operations Manager', 'Function: MD'
 
 
 def _data_sheet(wb, title, heading, headers, sections):
@@ -76,9 +84,9 @@ def issue_row(ref, text, status='Open', resp='Operations (Lead); HSE'):
     return [ref, '02/11/2026', text, f'Effect of {ref}', f'Action for {ref}', f'Result for {ref}', status, resp]
 
 
-def issues_workbook(internal=None, external=None) -> bytes:
+def issues_workbook(internal=None, external=None, **cover) -> bytes:
     wb = Workbook()
-    _cover(wb, 'GPS-OHS-410-001')
+    _cover(wb, 'GPS-HSF-410-001', **cover)
     internal = internal if internal is not None else [
         ('STRENGTHS', [issue_row('INT-01', 'Committed leadership')]),
         ('WEAKNESSES', [issue_row('INT-04', 'Proactive activities miss targets'),
@@ -106,7 +114,7 @@ def party_row(ref, name, priority='Manage closely'):
 
 def parties_workbook(internal, external) -> bytes:
     wb = Workbook()
-    _cover(wb, 'GPS-OHS-420-001', '01')
+    _cover(wb, 'GPS-HSF-420-001', '01')
     note = 'One consolidated GPS register. Relevance is limited to OH&S needs and expectations.'
     _data_sheet(wb, 'Internal Interested Parties', 'INTERNAL INTERESTED PARTIES', PARTY_HEADERS, [(note, internal)])
     _data_sheet(wb, 'External Interested Parties', 'EXTERNAL INTERESTED PARTIES', PARTY_HEADERS, [(note, external)])
@@ -177,7 +185,7 @@ class IssueImportTests(ContextTestCase):
     def test_reads_the_gps_layout(self):
         batch = self.upload(issues_workbook())
         self.assertEqual(batch.register, 'issues')
-        self.assertEqual(batch.document_number, 'GPS-OHS-410-001')
+        self.assertEqual(batch.document_number, 'GPS-HSF-410-001')
         self.assertEqual(batch.revision, '03')
         self.assertEqual(batch.preview['counts'], {'new': 5, 'changed': 0, 'unchanged': 0, 'error': 0})
         importer.apply(batch, by=self.hse)
@@ -335,6 +343,67 @@ class RoundTripTests(ContextTestCase):
         self.assertEqual(wb.sheetnames, ['Cover Page', 'Internal Issues - OH&S', 'External Issues - OH&S'])
         self.assertEqual(wb['Internal Issues - OH&S']['B6'].value, 'REF NO.')
         self.assertEqual(self.upload(content).preview['counts']['new'], 0)
+
+
+# ── Document control (cover page) ───────────────────────────────────────────────
+
+class DocumentControlTests(ContextTestCase):
+
+    def control(self):
+        return RegisterControl.objects.get(organization=self.org, register='issues')
+
+    def test_approved_cover_is_recorded_without_inventing_a_date(self):
+        batch = self.load(issues_workbook(state='Final — approved'))
+        c = self.control()
+        self.assertEqual((c.document_number, c.revision, c.status, c.revision_date),
+                         ('GPS-HSF-410-001', '03', 'approved', date(2026, 11, 6)))
+        self.assertEqual((c.prepared_by, c.checked_by, c.approved_by_name), ('Test Preparer', 'Test Checker', 'Test Approver'))
+        self.assertEqual((c.prepared_function, c.approver_function), ('HSE Manager', 'MD'))
+        self.assertIsNone(c.approved_on)
+        self.assertIn('not recorded', c.approval_note)
+        self.assertEqual(c.revision_reason, 'Assigned departments')
+        self.assertEqual([r['rev'] for r in c.revisions], ['02', '03'])
+        self.assertEqual(batch.result['control']['status'], 'new')
+        self.assertIn('no approval date', ' '.join(batch.result['control']['messages']))
+        self.assertTrue(ContextEvent.objects.filter(entry_id=c.id, kind='approved').exists())
+        self.assertEqual(batch.result['counts']['new'], 5)  # the cover is not counted as a register row
+
+    def test_an_older_revision_never_replaces_a_newer_one(self):
+        self.load(issues_workbook(state='Final — approved'))
+        batch = self.upload(issues_workbook(revision='02', state='Draft'))
+        self.assertIn('Document control is kept', ' '.join(batch.preview['control']['messages']))
+        importer.apply(batch, by=self.hse)
+        self.assertEqual((self.control().revision, self.control().status), ('03', 'approved'))
+
+    def test_a_new_revision_starts_unapproved(self):
+        self.load(issues_workbook(state='Final — approved'))
+        client_for(self.hse).patch(f'{API}/control/issues/', {'approved_on': '2026-11-10'}, format='json')
+        self.load(issues_workbook(revision='04', state='For internal review', approval=''))
+        c = self.control()
+        self.assertEqual((c.revision, c.status, c.approved_on), ('04', 'draft', None))
+
+    def test_export_carries_the_cover_and_imports_back_unchanged(self):
+        self.load(issues_workbook(state='Final — approved'))
+        content, name = exporter.export(register='issues', organization=self.org, by=self.hse)
+        cover = load_workbook(io.BytesIO(content))['Cover Page']
+        self.assertEqual(cover['C25'].value, 'DOCUMENT NUMBER: GPS-HSF-410-001')
+        self.assertIn('approved', cover['C31'].value)
+        batch = self.upload(content, name=name)
+        self.assertEqual(batch.preview['control']['status'], 'unchanged', batch.preview['control'])
+
+    def test_api_read_complete_and_refuse(self):
+        self.load(issues_workbook(state='Final — approved'))
+        hse, viewer = client_for(self.hse), client_for(self.viewer)
+        self.assertEqual(viewer.get(f'{API}/summary/').json()['controls']['issues']['status'], 'approved')
+        self.assertEqual(viewer.get(f'{API}/control/issues/').status_code, 200)
+        self.assertEqual(viewer.patch(f'{API}/control/issues/', {'approved_on': '2026-11-10'}, format='json').status_code, 403)
+        self.assertEqual(client_for(self.staff).get(f'{API}/control/issues/').status_code, 403)
+        self.assertEqual(hse.get(f'{API}/control/legal/').status_code, 404)
+        future = (timezone.localdate() + timedelta(days=3)).isoformat()
+        self.assertEqual(hse.patch(f'{API}/control/issues/', {'approved_on': future}, format='json').status_code, 400)
+        r = hse.patch(f'{API}/control/issues/', {'approved_on': '2026-11-10', 'approval_note': ''}, format='json')
+        self.assertEqual(r.json()['approved_on'], '2026-11-10')
+        self.assertEqual(client_for(self.other_hse).get(f'{API}/control/issues/').json()['recorded'], False)
 
 
 # ── Register rules ──────────────────────────────────────────────────────────────

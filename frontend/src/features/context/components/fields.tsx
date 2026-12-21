@@ -36,7 +36,7 @@ const RESPONSIBILITY: Field[] = [
 
 export const ISSUE_GROUPS: Group[] = [
   {
-    title: 'Issue — GPS-OHS-410-001',
+    title: 'Issue — GPS-HSF-410-001',
     fields: [
       { name: 'ref', label: 'Ref', kind: 'text', help: 'Leave blank for the next INT- / EXT- number. Never reused.' },
       { name: 'scope', label: 'Internal or external', kind: 'select', options: SCOPE },
@@ -63,7 +63,7 @@ export const ISSUE_GROUPS: Group[] = [
 
 export const PARTY_GROUPS: Group[] = [
   {
-    title: 'Interested party — GPS-OHS-420-001',
+    title: 'Interested party — GPS-HSF-420-001',
     fields: [
       { name: 'ref', label: 'Ref', kind: 'text', help: 'Leave blank for the next IP-I- / IP-E- number. Never reused.' },
       { name: 'scope', label: 'Internal or external', kind: 'select', options: SCOPE },

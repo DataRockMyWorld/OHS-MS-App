@@ -164,6 +164,29 @@ export interface ScopeStatement {
   updated_by?: string | null;
 }
 
+/** Document control of a register, from its cover page (GPS-HSF-410/420/610). */
+export interface RegisterControl {
+  register: ContextRegister;
+  recorded: boolean;
+  document_number: string;
+  revision: string;
+  revision_date?: string | null;
+  revision_reason?: string;
+  status: 'draft' | 'approved';
+  status_display: string;
+  prepared_by?: string;
+  prepared_function?: string;
+  checked_by?: string;
+  checked_function?: string;
+  approved_by_name?: string;
+  approver_function?: string;
+  approved_on?: string | null;
+  approval_note?: string;
+  revisions?: { rev: string; reason: string; date: string; prepared: string; checked: string; approved: string }[];
+  updated_at?: string;
+  updated_by?: string | null;
+}
+
 export interface Summary {
   issues: number;
   parties: number;
@@ -179,6 +202,7 @@ export interface Summary {
     context_review_next: string | null;
   };
   last_review: ContextReview | null;
+  controls: Record<ContextRegister, RegisterControl>;
 }
 
 export interface ImportRow {
@@ -203,6 +227,8 @@ export interface ImportPlan {
   departments_added: string[];
   sources_added: string[];
   not_in_file: string[];
+  /** The cover page: document control (context registers only). */
+  control?: ImportRow | null;
 }
 
 export interface ImportBatch {
@@ -234,9 +260,9 @@ export const EFFECTIVENESS_LABELS: Record<Effectiveness, string> = {
   effective: 'Effective', partially_effective: 'Partially effective', not_effective: 'Not effective',
 };
 export const REGISTER_LABELS: Record<Register, { title: string; number: string }> = {
-  issues: { title: 'Internal & external issues', number: 'GPS-OHS-410-001' },
-  parties: { title: 'Interested parties', number: 'GPS-OHS-420-001' },
-  risks: { title: 'Risks & opportunities', number: 'GPS-OHS-610-001' },
+  issues: { title: 'Internal & external issues', number: 'GPS-HSF-410-001' },
+  parties: { title: 'Interested parties', number: 'GPS-HSF-420-001' },
+  risks: { title: 'Risks & opportunities', number: 'GPS-HSF-610-001' },
   hira: { title: 'HIRA (hazard identification and risk assessment)', number: 'GPS HIRA' },
   legal: { title: 'Legal and other requirements', number: 'GPS-HSF-615-01' },
   objectives: { title: 'Objectives, targets and programmes', number: 'GPS-HSF-620' },
