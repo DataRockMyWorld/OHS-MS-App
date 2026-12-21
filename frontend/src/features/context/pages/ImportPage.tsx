@@ -9,7 +9,7 @@ import { RegisterTabs } from '../components/parts';
 import { REGISTER_LABELS, type ImportBatch, type ImportPlan, type ImportRow, type Register } from '../types';
 
 const ORDER: Register[] = ['issues', 'risks', 'parties'];
-const EXPORTS: Register[] = ['issues', 'parties', 'risks', 'hira', 'legal'];
+const EXPORTS: Register[] = ['issues', 'parties', 'risks', 'hira', 'legal', 'objectives'];
 const STATUS_TEXT: Record<ImportRow['status'], string> = { new: 'New', changed: 'Changed', unchanged: 'Unchanged', error: 'Not imported' };
 const STATUS_TONE: Record<ImportRow['status'], string> = {
   new: 'border-accent-400 bg-accent-100 text-accent-900', changed: 'border-amber-500 bg-amber-50 text-amber-900',
@@ -75,7 +75,7 @@ function Upload({ onDone }: { onDone: (b: ImportBatch) => void }) {
           </li>
         ))}
       </ol>
-      <p className="text-sm text-neutral-700">The <b>GPS HIRA</b> and the <b>legal and other requirements register</b> import here too; each is recognised by its sheets (Head Office, Field Work … / Compliance Register, Legal Sources …).</p>
+      <p className="text-sm text-neutral-700">The <b>GPS HIRA</b>, the <b>legal and other requirements register</b> and the yearly <b>objectives workbooks</b> import here too; each is recognised by its sheets and headings.</p>
       <p className="text-xs text-neutral-600">
         Nothing changes until you apply the preview. Rows are matched on REF NO.; only the columns in the file change, and
         rows missing from the file are listed, never deleted.
@@ -109,6 +109,10 @@ function RowItem({ row }: { row: ImportRow }) {
       {open && (
         <div className="mt-2 space-y-1 pl-2 text-xs">
           {row.messages.map((m) => <p key={m} className={row.status === 'error' ? 'text-red-800' : 'text-neutral-700'}>{m}</p>)}
+          {/* What the import worked out for itself (targets, steps, figures) is shown for new rows too, to check. */}
+          {row.status === 'new' && row.changes.filter((c) => c.field === c.label).map((c) => (
+            <p key={c.field}><span className="text-neutral-500">{c.label}:</span> {show(c.after)}</p>
+          ))}
           {row.status === 'changed' && row.changes.map((c) => (
             <p key={c.field}><span className="text-neutral-500">{c.label}:</span> <s className="text-neutral-500">{show(c.before)}</s> → {show(c.after)}</p>
           ))}
@@ -146,7 +150,7 @@ function Preview({ batch, onChange }: { batch: ImportBatch; onChange: (b: Import
   const act = useImportAction();
   const applied = batch.status === 'applied';
   const plan = (applied ? batch.result : batch.preview) ?? batch.preview;
-  const target = batch.register === 'hira' ? '/hira' : batch.register === 'legal' ? '/legal' : batch.register === 'risks' ? '/context/risks' : `/context?tab=${batch.register}`;
+  const target = batch.register === 'hira' ? '/hira' : batch.register === 'legal' ? '/legal' : batch.register === 'objectives' ? `/objectives?year=${(batch.preview.meta as { year?: number } | undefined)?.year ?? ''}` : batch.register === 'risks' ? '/context/risks' : `/context?tab=${batch.register}`;
   return (
     <section className="card p-4 sm:p-5 space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">

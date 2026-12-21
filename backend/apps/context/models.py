@@ -190,7 +190,7 @@ class RiskOrOpportunity(RegisterEntry):
     def __str__(self):
         return self.title
 
-    # Used by objectives (risk_or_opportunity_title / _type).
+    # Used by objectives (the linked risk or opportunity).
     @property
     def title(self) -> str:
         return f'{self.ref} {(self.risk or self.opportunity)[:120]}'.strip()

@@ -23,7 +23,7 @@ from apps.incidents.models import AnonymousIncidentReport, Incident
 from apps.incidents.services import IncidentService
 from apps.investigations.services import InvestigationService
 from apps.legal.models import LegalSource, Requirement
-from apps.objectives.models import Objective
+from apps.objectives.models import Indicator, Objective, ObjectiveYear, ProgrammeStep
 from apps.observations.services import IssueService, PotentialIncidentService
 from apps.risk_assessments.models import Hazard, HazardAssessment
 
@@ -66,10 +66,10 @@ class TenantIsolationTests(TestCase):
             organization=cls.org_a, ref='GPS-LR-001', source=cls.law_a, requirement='A requirement',
             created_by=cls.admin_a,
         )
+        cls.objective_year_a = ObjectiveYear.objects.create(organization=cls.org_a, year=2027, created_by=cls.admin_a)
         cls.objective_a = Objective.objects.create(
-            organization=cls.org_a, title='A objective', unit='count',
-            baseline_value=10, target_value=5,
-            start_date=today, target_date=today + timedelta(days=90),
+            organization=cls.org_a, year=cls.objective_year_a, number=1, ref='OBJ-2027-01', title='A objective',
+            created_by=cls.admin_a,
         )
         cls.issue_a = ContextIssue.objects.create(
             organization=cls.org_a, ref='INT-01', scope='internal', description='A only', created_by=cls.admin_a,
@@ -126,6 +126,7 @@ class TenantIsolationTests(TestCase):
             ('audit', '/api/v1/audits/', f'/api/v1/audits/{self.audit_a.id}/'),
             ('legal requirement', '/api/v1/legal/requirements/', f'/api/v1/legal/requirements/{self.legal_a.id}/'),
             ('legal source', '/api/v1/legal/sources/', f'/api/v1/legal/sources/{self.law_a.id}/'),
+            ('objective year', '/api/v1/objectives/years/', f'/api/v1/objectives/years/{self.objective_year_a.id}/'),
             ('objective', '/api/v1/objectives/', f'/api/v1/objectives/{self.objective_a.id}/'),
             ('context issue', '/api/v1/context/issues/',
              f'/api/v1/context/issues/{self.issue_a.id}/'),

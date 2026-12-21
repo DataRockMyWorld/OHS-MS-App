@@ -56,7 +56,7 @@ def source_link(obj: CorrectiveAction) -> dict | None:
     if field == 'source_context_risk':
         return {'type': 'context_risk', 'id': str(target.id), 'label': target.title, 'path': f'/context/risks/{target.id}'}
     if field == 'source_objective':
-        return {'type': 'objective', 'id': str(target.id), 'label': target.title, 'path': f'/objectives/{target.id}'}
+        return {'type': 'objective', 'id': str(target.id), 'label': str(target), 'path': f'/objectives/{target.id}'}
     return None
 
 

@@ -1,19 +1,13 @@
-from django.urls import path
+from django.urls import include, path
+from rest_framework.routers import DefaultRouter
 
-from .views import (
-    ObjectiveListView,
-    ObjectiveDetailView,
-    ComputeMetricView,
-    MeasurementListCreateView,
-    ObjectiveStatsView,
-    LeagueTableView,
-)
+from . import views
 
-urlpatterns = [
-    path('objectives/', ObjectiveListView.as_view(), name='objective-list'),
-    path('objectives/stats/', ObjectiveStatsView.as_view(), name='objective-stats'),
-    path('objectives/league-table/', LeagueTableView.as_view(), name='objective-league-table'),
-    path('objectives/<uuid:pk>/', ObjectiveDetailView.as_view(), name='objective-detail'),
-    path('objectives/<uuid:pk>/compute/', ComputeMetricView.as_view(), name='objective-compute'),
-    path('objectives/<uuid:pk>/measurements/', MeasurementListCreateView.as_view(), name='objective-measurements'),
-]
+router = DefaultRouter()
+# Before 'objectives', whose detail route would otherwise match these names.
+router.register('objectives/years', views.YearViewSet, basename='objective-year')
+router.register('objectives/indicators', views.IndicatorViewSet, basename='objective-indicator')
+router.register('objectives/steps', views.StepViewSet, basename='objective-step')
+router.register('objectives', views.ObjectiveViewSet, basename='objective')
+
+urlpatterns = [path('', include(router.urls))]

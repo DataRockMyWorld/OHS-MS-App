@@ -19,6 +19,7 @@ from django.utils import timezone
 from apps.accounts.capabilities import Capability
 from apps.context.services import attention as context_attention
 from apps.legal.services import attention as legal_attention
+from apps.objectives.services import attention as objectives_attention
 from apps.risk_assessments.services import attention as hira_attention
 from apps.corrective_actions.constants import CAStatus, EffectivenessRequirement
 from apps.corrective_actions.models import CorrectiveAction
@@ -260,6 +261,29 @@ def _legal(org_id, today) -> list[Item]:
     return items
 
 
+def _objectives(org_id, today) -> list[Item]:
+    """Objectives and targets: approval, last quarter's scores and figures, overdue steps, year to close."""
+    items = []
+    for y in objectives_attention(org_id, today):
+        year, base = y['year'], f"/objectives?year={y['year']}"
+        if y['approval_pending']:
+            items.append(Item(f'objectives_approval_{year}', 1, f'{year} objectives awaiting approval',
+                              "Record the Managing Director's decision", 'Objectives', base, 'review'))
+        if n := y['scores_due']:
+            items.append(Item(f'objectives_scores_{year}', n, f"{year} quarterly effectiveness {_plural(n, 'score')} due",
+                              'Score ended quarters 0–3 with evidence', 'Objectives', f'{base}&due=score'))
+        if n := y['figures_due']:
+            items.append(Item(f'objectives_figures_{year}', n, f"{year} {_plural(n, 'indicator')} without a {y['figures_quarter']} figure",
+                              'Enter or confirm the actual with its evidence', 'Indicators', f'{base}&tab=indicators&due=figure'))
+        if n := y['steps_overdue']:
+            items.append(Item(f'objectives_steps_{year}', n, f"{year} programme {_plural(n, 'step')} overdue",
+                              'Update progress or raise an action', 'Programme', f'{base}&tab=programme&overdue=1'))
+        if y['to_close']:
+            items.append(Item(f'objectives_close_{year}', 1, f'{year} objectives to close',
+                              'Enter final results and what happens next', 'Year review', f'{base}&tab=review', 'review'))
+    return items
+
+
 def _report(org_id, today) -> list[Item]:
     """Last month's report, once the month has ended and until it is approved."""
     last = month_start(month_start(today) - timedelta(days=1))
@@ -291,7 +315,7 @@ def attention(user, today: date | None = None) -> list[dict]:
         items += _training(org_id, today)
     if manager:
         items += (_context(org_id, today) + _hira(org_id, today) + _legal(org_id, today)
-                  + _report(org_id, today))
+                  + _objectives(org_id, today) + _report(org_id, today))
     # Decisions others are waiting on come first, then dated work.
     items.sort(key=lambda i: i.tone != 'review')
     return [asdict(i) for i in items]

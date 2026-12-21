@@ -121,6 +121,7 @@ export default function OpenCAPage() {
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
+      title: searchParams.get('title') ?? '',
       action_type: 'corrective',
       priority: 'medium',
       source_type: linked?.type ?? 'other',

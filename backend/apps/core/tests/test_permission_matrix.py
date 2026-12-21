@@ -17,7 +17,7 @@ from apps.context.models import ContextIssue, InterestedParty, RiskOrOpportunity
 from apps.core.testing import client_for, incident_payload, make_member, make_org, make_user, result_ids
 from apps.corrective_actions.services import CorrectiveActionService
 from apps.legal.models import LegalSource, Requirement
-from apps.objectives.models import Objective
+from apps.objectives.models import Objective, ObjectiveYear
 from apps.risk_assessments.models import Hazard, HazardAssessment
 
 TODAY = date.today()
@@ -34,6 +34,7 @@ class PermissionMatrixTests(TestCase):
         cls.viewer = make_member(cls.org, 'staff', 'vic-viewer', extra=[Capability.REGISTERS_VIEW])
         cls.supervisor = make_user(cls.org, 'supervisor', 'sue-legacy')  # legacy role, mapped by signal
         cls.area = HazardAssessment.objects.create(organization=cls.org, code='HO', title='Head office', created_by=cls.hse)
+        cls.year = ObjectiveYear.objects.create(organization=cls.org, year=2027, created_by=cls.hse)
         cls.law = LegalSource.objects.create(organization=cls.org, code='LAW01', title='Act', created_by=cls.hse)
 
     # ── Registers ────────────────────────────────────────────────────────────
@@ -54,10 +55,8 @@ class PermissionMatrixTests(TestCase):
              lambda: f"/api/v1/hira/hazards/{Hazard.objects.create(organization=org, assessment=self.area, ref=f'HO-{uuid.uuid4().int % 10000}', hazard='x', created_by=hse).id}/"),
             ('audit', '/api/v1/audits/', {'title': 'Audit', 'planned_date': TODAY.isoformat()},
              lambda: f"/api/v1/audits/{Audit.objects.create(organization=org, title='x', planned_date=TODAY, created_by=hse).id}/"),
-            ('objective', '/api/v1/objectives/',
-             {'title': 'Objective', 'unit': 'count', 'baseline_value': '10', 'target_value': '5',
-              'start_date': TODAY.isoformat(), 'target_date': (TODAY + timedelta(days=90)).isoformat()},
-             lambda: f"/api/v1/objectives/{Objective.objects.create(organization=org, title='x', unit='count', baseline_value=10, target_value=5, start_date=TODAY, target_date=TODAY + timedelta(days=90)).id}/"),
+            ('objective', '/api/v1/objectives/', {'year': str(self.year.id), 'title': 'Objective'},
+             lambda: f"/api/v1/objectives/{Objective.objects.create(organization=org, year=self.year, number=(n := uuid.uuid4().int % 30000), ref=f'OBJ-{n}', title='x', created_by=hse).id}/"),
         ]
 
     def test_registers_hidden_from_staff_and_observers(self):
@@ -97,7 +96,16 @@ class PermissionMatrixTests(TestCase):
         audit = Audit.objects.create(organization=self.org, title='x', planned_date=TODAY, created_by=self.hse)
         legal = Requirement.objects.create(organization=self.org, ref='GPS-LR-900', source=self.law, requirement='x',
                                            created_by=self.hse)
+        objective = Objective.objects.create(organization=self.org, year=self.year, number=900, ref='OBJ-900', title='x',
+                                             created_by=self.hse)
         writes = [
+            ('/api/v1/objectives/years/', {'year': 2028}),
+            (f'/api/v1/objectives/years/{self.year.id}/approve/',
+             {'approved_by_name': 'MD', 'approved_on': TODAY.isoformat(), 'evidence': 'x'}),
+            (f'/api/v1/objectives/years/{self.year.id}/close/', {}),
+            (f'/api/v1/objectives/{objective.id}/score/', {'quarter': 1, 'score': 3, 'evidence': 'x'}),
+            (f'/api/v1/objectives/{objective.id}/indicators/', {'name': 'x'}),
+            (f'/api/v1/objectives/{objective.id}/steps/', {'action': 'x'}),
             ('/api/v1/hira/assessments/', {'title': 'Stores'}),
             ('/api/v1/hira/reviews/', {'held_on': TODAY.isoformat(), 'reviewers': 'HSE'}),
             (f'/api/v1/audits/{audit.id}/findings/', {'title': 'f', 'description': 'd'}),
@@ -139,9 +147,6 @@ class PermissionMatrixTests(TestCase):
             f'/api/v1/team/{self.staff.id}/', {'access_profile': 'hse_manager'}, format='json',
         )
         self.assertEqual(response.status_code, 403)
-
-    def test_league_table_open_to_members(self):
-        self.assertEqual(client_for(self.staff).get('/api/v1/objectives/league-table/').status_code, 200)
 
     # ── Training ────────────────────────────────────────────────────────────
 

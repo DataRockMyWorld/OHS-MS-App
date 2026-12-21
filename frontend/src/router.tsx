@@ -26,10 +26,8 @@ const CAListPage = lazy(() => import('@/features/corrective_actions/pages/CAList
 const OpenCAPage = lazy(() => import('@/features/corrective_actions/pages/OpenCAPage'));
 const CADetailPage = lazy(() => import('@/features/corrective_actions/pages/CADetailPage'));
 const HomePage = lazy(() => import('@/features/dashboard/pages/HomePage'));
-const ObjectiveListPage = lazy(() => import('@/features/objectives/pages/ObjectiveListPage'));
-const ObjectiveDetailPage = lazy(() => import('@/features/objectives/pages/ObjectiveDetailPage'));
-const CreateObjectivePage = lazy(() => import('@/features/objectives/pages/CreateObjectivePage'));
-const LeagueTablePage = lazy(() => import('@/features/objectives/pages/LeagueTablePage'));
+const ObjectivesPage = lazy(() => import('@/features/objectives/pages/ObjectivesPage'));
+const ObjectivePage = lazy(() => import('@/features/objectives/pages/ObjectivePage'));
 const ContextPage = lazy(() => import('@/features/context/pages/ContextPage'));
 const ContextEntryPage = lazy(() => import('@/features/context/pages/EntryPage'));
 const ContextRisksPage = lazy(() => import('@/features/context/pages/RisksPage'));
@@ -177,19 +175,15 @@ export const router = createBrowserRouter([
       },
       {
         path: 'objectives',
-        element: <RequireCapability capability="registers.view"><ObjectiveListPage /></RequireCapability>,
+        element: <RequireCapability capability="registers.view"><ObjectivesPage /></RequireCapability>,
       },
       {
         path: 'objectives/new',
-        element: <RequireCapability capability="ohs.manage"><CreateObjectivePage /></RequireCapability>,
-      },
-      {
-        path: 'objectives/league-table',
-        element: <LeagueTablePage />,
+        element: <RequireCapability capability="ohs.manage"><ObjectivePage key="new" /></RequireCapability>,
       },
       {
         path: 'objectives/:id',
-        element: <RequireCapability capability="registers.view"><ObjectiveDetailPage /></RequireCapability>,
+        element: <RequireCapability capability="registers.view"><ObjectivePage /></RequireCapability>,
       },
       {
         path: 'standard',

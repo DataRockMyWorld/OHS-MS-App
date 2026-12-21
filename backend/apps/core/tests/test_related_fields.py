@@ -10,12 +10,13 @@ from django.core.exceptions import ImproperlyConfigured
 from django.test import TestCase
 from rest_framework import serializers
 
+from apps.accounts.models import JobRoleAssignment
 from apps.audits.models import Audit
 from apps.context.models import ContextIssue, InterestedParty, RiskOrOpportunity
 from apps.core.serializers import TenantScopedSerializerMixin
 from apps.core.testing import client_for, make_department, make_member, make_org, make_user
 from apps.legal.models import LegalSource, Requirement
-from apps.objectives.models import KPIMeasurement
+from apps.objectives.models import Objective, ObjectiveYear
 from apps.risk_assessments.models import Hazard, HazardAssessment
 
 TODAY = date.today()
@@ -40,6 +41,12 @@ class RelatedFieldTenantTests(TestCase):
         cls.law = LegalSource.objects.create(organization=cls.org, code='LAW01', title='Act', created_by=cls.hse)
         cls.foreign_law = LegalSource.objects.create(organization=cls.other, code='LAW01', title='Act', created_by=other_hse)
 
+        cls.year = ObjectiveYear.objects.create(organization=cls.org, year=2026, created_by=cls.hse)
+        cls.foreign_year = ObjectiveYear.objects.create(organization=cls.other, year=2027, created_by=other_hse)
+        cls.foreign_objective = Objective.objects.create(organization=cls.other, year=cls.foreign_year, number=1,
+                                                         ref='OBJ-2027-01', title='o', created_by=other_hse)
+        cls.foreign_risk = RiskOrOpportunity.objects.create(organization=cls.other, ref='RO-01', risk='r', created_by=other_hse)
+
     def cases(self):
         """(label, create URL, base payload, existing-object URL, {field: foreign id})."""
         u, d = str(self.foreign_user.id), str(self.foreign_dept.id)
@@ -60,6 +67,10 @@ class RelatedFieldTenantTests(TestCase):
             ('HIRA hazard', '/api/v1/hira/hazards/', {'assessment': str(self.hira.id), 'hazard': 'h'},
              lambda: f"/api/v1/hira/hazards/{Hazard.objects.create(organization=org, assessment=self.hira, ref=f'HO-{uuid.uuid4().int % 10000}', hazard='h', created_by=hse).id}/",
              {'assessment': str(self.foreign_area.id), 'owner': u}),
+            ('objective', '/api/v1/objectives/', {'year': str(self.year.id), 'title': 'o'},
+             lambda: f"/api/v1/objectives/{Objective.objects.create(organization=org, year=self.year, number=(n := uuid.uuid4().int % 30000), ref=f'OBJ-{n}', title='x', created_by=hse).id}/",
+             {'year': str(self.foreign_year.id), 'owner': u, 'successor': str(self.foreign_objective.id),
+              'risk_or_opportunity': str(self.foreign_risk.id)}),
             ('audit', '/api/v1/audits/', {'title': 'a', 'planned_date': TODAY.isoformat()},
              lambda: f"/api/v1/audits/{Audit.objects.create(organization=org, title='x', planned_date=TODAY, created_by=hse).id}/",
              {'department': d, 'lead_auditor': u}),
@@ -88,12 +99,12 @@ class RelatedFieldTenantTests(TestCase):
     def test_mixin_fails_closed_on_unscoped_models(self):
         class Unscoped(TenantScopedSerializerMixin, serializers.ModelSerializer):
             class Meta:
-                model = KPIMeasurement
-                fields = ['objective']  # Objective has organization; KPIMeasurement does not
+                model = JobRoleAssignment
+                fields = ['job_role']  # JobRole has organization; JobRoleAssignment does not
 
-        class MeasurementOnly(TenantScopedSerializerMixin, serializers.Serializer):
-            measurement = serializers.PrimaryKeyRelatedField(queryset=KPIMeasurement.objects.all())
+        class AssignmentOnly(TenantScopedSerializerMixin, serializers.Serializer):
+            assignment = serializers.PrimaryKeyRelatedField(queryset=JobRoleAssignment.objects.all())
 
-        self.assertIn('objective', Unscoped(context={}).fields)
+        self.assertIn('job_role', Unscoped(context={}).fields)
         with self.assertRaises(ImproperlyConfigured):
-            MeasurementOnly(context={}).fields
+            AssignmentOnly(context={}).fields

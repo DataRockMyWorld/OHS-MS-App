@@ -239,6 +239,15 @@ Uses the context import/export flow (`register='legal'`) and `ContextEvent`. `ai
 proposed updates are accepted one by one through the services and can never set compliance or validated
 applicability. See `docs/gps-remodel/12-milestone-10.md`.
 
+### Objectives, targets and programmes (GPS-HSF-620)
+
+`apps/objectives`: one `ObjectiveYear` per year (proposed → approved → closed, then read-only) with objectives,
+indicators, figures, programme steps and quarterly 0–3 scores. Two workbook layouts: `record` (2026) and `register`
+(2027 on). Assessments are computed by `services.assess()`, weighted scores by `weighted_score()`, never stored; a
+missing figure is never 0. After approval, plan changes need a `reason`. `Indicator.source='pi_accepted'` takes its
+figure from the PI tracker (accepted only, capped per member) for HSE to confirm. Uses the context import/export flow
+(`register='objectives'`) and `ContextEvent`. See `docs/gps-remodel/13-milestone-11.md`.
+
 ### Overview
 
 `apps/dashboard/services.py`: the attention queue (each row counted from its source module, shown only

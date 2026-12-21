@@ -225,6 +225,11 @@ def read_workbook(file) -> Parsed:
         rows, meta = legal.read(wb)
         return Parsed(register=Register.LEGAL, document_number=meta['document_number'], revision=meta['revision'],
                       rows=rows, sheets=[t['sheet'] for t in meta['tables']], meta=meta)
+    from apps.objectives import importer as objectives  # and the yearly objectives workbooks
+    if objectives.is_objectives(wb):
+        rows, meta = objectives.read(wb)
+        return Parsed(register=Register.OBJECTIVES, document_number=meta['document_number'], revision=meta['revision'],
+                      rows=rows, sheets=meta['sheets'], meta=meta)
     found: Parsed | None = None
     doc_numbers, revisions = [], []
     for ws in wb.worksheets:
@@ -612,6 +617,10 @@ def _execute(batch: ImportBatch, by, settings_: dict) -> dict:
         from apps.legal import importer as legal
         return legal.run(organization_id=batch.organization_id, rows=batch.rows, by=by, batch=batch,
                          meta=settings_.get('meta') or {})
+    if batch.register == Register.OBJECTIVES:
+        from apps.objectives import importer as objectives
+        return objectives.run(organization_id=batch.organization_id, rows=batch.rows, by=by, batch=batch,
+                              meta=settings_.get('meta') or {})
     return _run(organization_id=batch.organization_id, rows=batch.rows, by=by, batch=batch, register=batch.register,
                 year=settings_['year'], create_departments=settings_['create_departments'])
 

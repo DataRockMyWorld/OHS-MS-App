@@ -96,10 +96,6 @@ export const can = {
   viewContext:          (u?: HasCapabilities | null) => hasCapability(u, 'registers.view'),
   /** Create/edit context issues, R&Os, parties and the scope */
   manageContext:        (u?: HasCapabilities | null) => hasCapability(u, 'ohs.manage'),
-  /** Log KPI measurements */
-  logMeasurements:      (u?: HasCapabilities | null) => hasCapability(u, 'ohs.manage'),
-  /** Create/edit objectives */
-  manageObjectives:     (u?: HasCapabilities | null) => hasCapability(u, 'ohs.manage'),
   /** Register documents, prepare drafts, record distribution and reviews (HSE Officer) */
   maintainDocuments:    (u?: HasCapabilities | null) => hasCapability(u, 'documents.maintain'),
   /** See the whole document register, not only documents in effect */
