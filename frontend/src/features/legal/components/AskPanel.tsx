@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MagnifyingGlassIcon, SparklesIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { SparklesIcon } from '@heroicons/react/24/outline';
 import { cn } from '@/lib/utils';
-import { apiError, input } from '@/features/context/format';
+import { apiError, input, primary } from '@/features/context/format';
 import { useAiRequest, useRequirements, useStartAi } from '../hooks';
 
 const EXAMPLES = [
@@ -11,15 +11,9 @@ const EXAMPLES = [
   'What must drivers of GPS vehicles hold?',
 ];
 
-/**
- * One box for both: typing filters the table at once (every word must match);
- * "Ask" sends the question to the AI, which answers from the register and cites
- * the entries it used.
- */
-export default function AskPanel({ q, setQ, aiEnabled, onShowRefs }: {
-  q: string; setQ: (q: string) => void; aiEnabled: boolean; onShowRefs: (refs: string[]) => void;
-}) {
-  const [text, setText] = useState(q);
+/** Ask the AI a question: it answers from the register and cites the entries it used. */
+export default function AskPanel({ onShowRefs }: { onShowRefs: (refs: string[]) => void }) {
+  const [text, setText] = useState('');
   const [requestId, setRequestId] = useState<string>();
   const start = useStartAi();
   const { data: answer } = useAiRequest(requestId);
@@ -29,34 +23,17 @@ export default function AskPanel({ q, setQ, aiEnabled, onShowRefs }: {
   const ask = (question = text) => {
     if (!question.trim()) return;
     setText(question);
-    setQ(''); // a sentence is not a keyword filter: the answer cites the entries instead
     start.mutate({ kind: 'ask', prompt: question }, { onSuccess: (r) => setRequestId(r.id) });
   };
 
   return (
-    <section className="card p-4 sm:p-5 space-y-3" aria-label="Search and ask the register">
-      <form className="flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); if (aiEnabled) ask(); }}>
-        <div className="relative flex-1">
-          <MagnifyingGlassIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500" aria-hidden />
-          <input className={cn(input, 'h-11 pl-9 pr-9 text-[15px]')} type="search" value={text}
-                 aria-label="Search the register or ask a question"
-                 placeholder={aiEnabled ? 'Search the register, or ask a question…' : 'Search IDs, laws, themes, sites, regulators…'}
-                 onChange={(e) => { setText(e.target.value); setQ(e.target.value); }} />
-          {text && (
-            <button type="button" aria-label="Clear" onClick={() => { setText(''); setQ(''); setRequestId(undefined); }}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-neutral-500 hover:text-ink">
-              <XMarkIcon className="h-4 w-4" />
-            </button>
-          )}
-        </div>
-        {aiEnabled && (
-          <button type="submit" disabled={!text.trim() || start.isPending}
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-accent px-4 text-sm font-medium text-white hover:bg-accent-700 disabled:opacity-50">
-            <SparklesIcon className="h-4 w-4" aria-hidden /> Ask AI
-          </button>
-        )}
+    <section className="card p-4 sm:p-5 space-y-3" aria-label="Ask the register">
+      <form className="flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); ask(); }}>
+        <input className={cn(input, 'flex-1')} value={text} autoFocus aria-label="Ask a question" placeholder="Ask a question about the register…"
+               onChange={(e) => setText(e.target.value)} />
+        <button type="submit" disabled={!text.trim() || start.isPending} className={primary}>Ask</button>
       </form>
-      {aiEnabled && !requestId && !text && (
+      {!requestId && !text && (
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-neutral-600">
           <span>Try:</span>
           {EXAMPLES.map((ex) => (
@@ -64,10 +41,6 @@ export default function AskPanel({ q, setQ, aiEnabled, onShowRefs }: {
                     className="rounded-full border border-divider px-2.5 py-0.5 text-ink hover:border-accent-400">{ex}</button>
           ))}
         </div>
-      )}
-      {!aiEnabled && (
-        <p className="text-xs text-neutral-600">Typing filters the table: every word must appear (e.g. “fire kumasi”). The AI
-          assistant is off until an API key is set for this installation.</p>
       )}
       {start.error && <p role="alert" className="text-sm text-red-700">{apiError(start.error)}</p>}
       {answer && (

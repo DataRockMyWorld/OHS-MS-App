@@ -251,6 +251,13 @@ missing figure is never 0. After approval, plan changes need a `reason`. `Indica
 figure from the PI tracker (accepted only, capped per member) for HSE to confirm. Uses the context import/export flow
 (`register='objectives'`) and `ContextEvent`. See `docs/gps-remodel/13-milestone-11.md`.
 
+### Register pages (frontend)
+
+Context, HIRA, legal and objectives share one pattern: a header with Import / export and Add, tabs with counts, one status
+line, a short toolbar, the workbook's columns only, phone cards. Filters that arrive from links show as removable chips. New
+registers use `RegisterTabs`/`RegisterToolbar` (`features/context/components/RegisterPage.tsx`) and `EntryLayout` for entry
+pages. See `docs/gps-remodel/16-milestone-14.md`.
+
 ### Overview
 
 `apps/dashboard/services.py`: the attention queue (each row counted from its source module, shown only

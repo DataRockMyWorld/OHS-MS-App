@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { cn, formatDate } from '@/lib/utils';
+import { useState, type ReactNode } from 'react';
+import { formatDate } from '@/lib/utils';
 import { apiError, input, label, primary, secondary, today } from '@/features/context/format';
 import { useApproveYear, useCloseYear } from '../hooks';
 import type { ObjectiveYear } from '../types';
@@ -9,7 +9,7 @@ function Approve({ year, onDone }: { year: ObjectiveYear; onDone: () => void }) 
   const approve = useApproveYear(year.id);
   const [form, setForm] = useState({ approved_by_name: year.approver, approved_on: today(), evidence: '' });
   return (
-    <form className="grid gap-3 border-t border-divider pt-3 sm:grid-cols-2" onSubmit={(e) => {
+    <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => {
       e.preventDefault();
       approve.mutate(form, { onSuccess: onDone });
     }}>
@@ -35,7 +35,7 @@ function Close({ year, onDone }: { year: ObjectiveYear; onDone: () => void }) {
   const [note, setNote] = useState('');
   if (year.closing_gaps.length) {
     return (
-      <div className="space-y-2 border-t border-divider pt-3 text-sm">
+      <div className="space-y-2 text-sm">
         <p>Before {year.year} can be closed:</p>
         <ul className="list-disc space-y-0.5 pl-5 text-neutral-700">{year.closing_gaps.map((g) => <li key={g}>{g}</li>)}</ul>
         <button type="button" className={secondary} onClick={onDone}>OK</button>
@@ -43,7 +43,7 @@ function Close({ year, onDone }: { year: ObjectiveYear; onDone: () => void }) {
     );
   }
   return (
-    <form className="space-y-3 border-t border-divider pt-3" onSubmit={(e) => {
+    <form className="space-y-3" onSubmit={(e) => {
       e.preventDefault();
       close.mutate(note, { onSuccess: onDone });
     }}>
@@ -57,53 +57,47 @@ function Close({ year, onDone }: { year: ObjectiveYear; onDone: () => void }) {
   );
 }
 
-/** Document control, approval and closure, and the weighted effectiveness score. */
-export default function YearPanel({ year, manager }: { year: ObjectiveYear; manager: boolean }) {
-  const [open, setOpen] = useState<'approve' | 'close' | null>(null);
+/** One line: document number, revision, approval, score to date. The rest, and HSE's yearly steps, open below it. */
+export default function YearPanel({ year, manager, extra }: { year: ObjectiveYear; manager: boolean; extra?: ReactNode }) {
+  const [open, setOpen] = useState<'details' | 'approve' | 'close' | null>(null);
   const done = () => setOpen(null);
-  const control = [year.document_number, year.revision && `Revision ${year.revision}`, year.prepared_by && `prepared by ${year.prepared_by}`,
-    year.checked_by && `checked by ${year.checked_by}`].filter(Boolean).join(' · ');
-  const quarters = year.quarters ? Object.entries(year.quarters) : [];
+  const people = [year.prepared_by && `Prepared by ${year.prepared_by}`, year.checked_by && `checked by ${year.checked_by}`].filter(Boolean).join(' · ');
   return (
-    <div className={cn('grid gap-3', year.quarters && 'lg:grid-cols-2')}>
-      <section className="card space-y-3 p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="flex items-center gap-2"><span className="kicker">{year.year} register</span><YearBadge status={year.status} text={year.status_display} /></p>
-          {manager && !open && year.status === 'proposed' && year.objectives > 0 && (
-            <button type="button" className="link text-sm" onClick={() => setOpen('approve')}>Record approval</button>
-          )}
-          {manager && !open && year.status === 'approved' && (
-            <button type="button" className="link text-sm" onClick={() => setOpen('close')}>Close the year</button>
-          )}
-        </div>
-        <div className="space-y-1 text-sm text-neutral-700">
-          <p>{control}</p>
+    <div className="space-y-2 text-sm">
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-neutral-700">
+        <span>{year.document_number}{year.revision && ` · Revision ${year.revision}`}</span>
+        <YearBadge status={year.status} text={year.status_display} />
+        {year.status === 'proposed' ? <span>not yet approved{year.approver && ` by the ${year.approver}`}</span>
+          : <span>by {year.approved_by_name}{year.approved_on && `, ${formatDate(year.approved_on)}`}</span>}
+        {year.closed_on && <span>· closed {formatDate(year.closed_on)}</span>}
+        {year.to_date && year.to_date.percent !== null && <span>· score to date <b className="text-ink">{year.to_date.percent}%</b></span>}
+        {year.weight_total !== 100 && <span className="font-semibold text-red-700">· weights total {year.weight_total}%</span>}
+        <button type="button" className="link text-xs" aria-expanded={open === 'details'} onClick={() => setOpen(open === 'details' ? null : 'details')}>
+          {open === 'details' ? 'Hide details' : 'Details'}</button>
+        {manager && open !== 'approve' && year.status === 'proposed' && year.objectives > 0 && (
+          <button type="button" className="link text-xs" onClick={() => setOpen('approve')}>Record approval</button>
+        )}
+        {manager && open !== 'close' && year.status === 'approved' && (
+          <button type="button" className="link text-xs" onClick={() => setOpen('close')}>Close the year</button>
+        )}
+      </p>
+      {open === 'details' && (
+        <div className="space-y-2 rounded border border-divider bg-paper p-3 text-xs text-neutral-700">
+          {people && <p>{people}</p>}
           {year.reporting_note && <p>{year.reporting_note}</p>}
-          {year.status === 'proposed'
-            ? <p>Proposed targets; not yet approved{year.approver && ` by the ${year.approver}`}.</p>
-            : <p title={year.approval_evidence}>Approved by {year.approved_by_name}{year.approved_on && `, ${formatDate(year.approved_on)}`}. {year.approval_evidence}</p>}
+          {year.approval_evidence && <p>Approval evidence: {year.approval_evidence}</p>}
           {year.closed_on && <p>Closed {formatDate(year.closed_on)} by {year.closed_by}. {year.closure_note}</p>}
-          <p>{year.objectives} objectives · weights total{' '}
-            <span className={cn(year.weight_total !== 100 && 'font-semibold text-red-700')}>{year.weight_total}%</span></p>
+          <p>{year.objectives} objectives · weights total {year.weight_total}%</p>
+          {year.quarters && (
+            <p>Weighted effectiveness score: {Object.entries(year.quarters).map(([name, s]) => (
+              `${name} ${s.percent === null ? 'not scored' : `${s.percent}% (${s.scored} of ${s.objectives} scored)`}`)).join(' · ')}.
+              <span className="block text-neutral-600">Calculated by the app: score ÷ 3 × weight, over the objectives scored. Unscored objectives are left out, never counted as 0.</span></p>
+          )}
+          {extra && <div className="flex flex-wrap gap-4 pt-1">{extra}</div>}
         </div>
-        {open === 'approve' && <Approve year={year} onDone={done} />}
-        {open === 'close' && <Close year={year} onDone={done} />}
-      </section>
-      {year.to_date && (
-        <section className="card space-y-3 p-4 sm:p-5">
-          <p className="kicker">Weighted effectiveness score</p>
-          <dl className="grid grid-cols-5 gap-2">
-            {[...quarters, ['To date', year.to_date] as const].map(([name, s]) => (
-              <div key={name}>
-                <dt className="text-xs text-neutral-600">{name}</dt>
-                <dd className="font-heading text-xl font-medium lining-nums tabular-nums text-ink sm:text-2xl">{s.percent === null ? '—' : `${s.percent}%`}</dd>
-                <dd className="text-xs text-neutral-600">{name === 'To date' ? `${s.scored} scores` : s.scored ? `${s.scored} of ${s.objectives}, ${s.weight_scored}% of weight` : 'not scored'}</dd>
-              </div>
-            ))}
-          </dl>
-          <p className="text-xs text-neutral-600">Calculated by the app, not in the workbook: score ÷ 3 × weight, over the objectives scored. Unscored objectives are left out, never counted as 0.</p>
-        </section>
       )}
+      {open === 'approve' && <div className="card max-w-3xl p-4 sm:p-5"><Approve year={year} onDone={done} /></div>}
+      {open === 'close' && <div className="card max-w-3xl p-4 sm:p-5"><Close year={year} onDone={done} /></div>}
     </div>
   );
 }

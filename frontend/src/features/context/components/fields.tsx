@@ -28,6 +28,8 @@ export interface Group {
   side?: boolean;
   /** Shown only while editing; when reading, the page header carries these values. */
   editOnly?: boolean;
+  /** Left out when reading while none of its fields is filled in. */
+  hideEmpty?: boolean;
 }
 
 const opts = (labels: Record<string, string>, blank?: string): [string, string][] =>

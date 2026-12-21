@@ -73,13 +73,15 @@ function Control({ field, value, onChange }: { field: Field; value: unknown; onC
 /**
  * Grouped register fields: read-only for readers, inputs while editing. ``place`` picks the
  * main column or the side panel (groups marked ``side``); without it every group is shown.
- * Groups marked ``editOnly`` are hidden when reading (their values are in the page header).
+ * Groups marked ``editOnly`` are hidden when reading (their values are in the page header), and
+ * ``hideEmpty`` ones while nothing in them is filled in.
  */
 export function EntryFields({ groups, entry, values, onChange, editing, place }: {
   groups: Group[]; entry?: Record<string, unknown>; values: Values; onChange: (name: string, v: unknown) => void; editing: boolean;
   place?: 'main' | 'side';
 }) {
-  const shown = groups.filter((g) => (editing || !g.editOnly) && (!place || !!g.side === (place === 'side')));
+  const filled = (g: Group) => g.fields.some((f) => !['', null, undefined].includes(entry?.[f.name] as string));
+  const shown = groups.filter((g) => (editing || (!g.editOnly && (!g.hideEmpty || filled(g)))) && (!place || !!g.side === (place === 'side')));
   return (
     <>
       {shown.map((g) => {

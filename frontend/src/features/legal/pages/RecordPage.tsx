@@ -3,12 +3,15 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/contexts/AuthContext';
 import { hasCapability } from '@/lib/permissions';
+import { cn } from '@/lib/utils';
+import EntryLayout from '@/features/context/components/EntryLayout';
 import { EntryFields } from '@/features/context/components/EntryForm';
 import { toPayload, toValues, type Values } from '@/features/context/components/fields';
-import { apiError, primary, secondary } from '@/features/context/format';
+import { primary, secondary } from '@/features/context/format';
 import { legalApi } from '../api';
 import { DECISION_GROUPS, renewalGroups, sourceGroups } from '../components/fields';
 import { useRemove, useRequirements, useSave, useSources } from '../hooks';
+import { ALERT_CELL, type Alert } from '../types';
 
 type Table = 'sources' | 'renewals' | 'decisions';
 const TITLES: Record<Table, [string, string]> = {
@@ -49,8 +52,8 @@ export default function RecordPage({ table }: { table: Table }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [record]);
 
-  if (!creating && isLoading) return <p className="px-8 py-8 text-sm text-neutral-600">Loading…</p>;
-  if (!creating && !record) return <p className="px-8 py-8 text-sm text-neutral-600">Not found.</p>;
+  if (!creating && isLoading) return <p className="px-4 py-8 text-sm text-neutral-600 lg:px-8">Loading…</p>;
+  if (!creating && !record) return <p className="px-4 py-8 text-sm text-neutral-600 lg:px-8">Not found.</p>;
 
   const ref = String(record?.ref ?? record?.code ?? '');
   const back = `/legal?tab=${table}`;
@@ -62,46 +65,42 @@ export default function RecordPage({ table }: { table: Table }) {
     },
   });
 
+  const cancel = () => {
+    save.reset();
+    if (creating) { navigate(back); return; }
+    setValues({ ...toValues(record!, groups), ...(link && { [link]: (record![link] as { id: string } | null)?.id ?? '' }) });
+    setEditing(false);
+  };
+  const buttons = editing ? (
+    <>
+      <button type="button" className={secondary} onClick={cancel}>Cancel</button>
+      <button type="button" className={primary} onClick={submit} disabled={save.isPending}>{creating ? 'Add' : 'Save changes'}</button>
+    </>
+  ) : manager && record ? (
+    <>
+      <button type="button" className={primary} onClick={() => setEditing(true)}>Edit</button>
+      <button type="button" className={secondary} disabled={remove.isPending} onClick={() => {
+        if (window.confirm(`Delete ${ref}? It stays in the history and its ID is never reused.`)) {
+          remove.mutate(id!, { onSuccess: () => navigate(back) });
+        }
+      }}>Delete</button>
+    </>
+  ) : null;
+
   return (
-    <div className="mx-auto max-w-4xl space-y-4 px-4 py-5 lg:px-8 lg:py-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <Link to={back} className="link text-sm">← Legal register</Link>
-          <h1 className="mt-1 font-heading text-[26px] font-medium text-ink">
-            {creating ? TITLES[table][1] : `${ref} · ${String(record!.title ?? record!.document_type ?? record!.question ?? '').slice(0, 70)}`}
-          </h1>
-          <p className="text-sm text-neutral-600">{TITLES[table][0]}</p>
-        </div>
-        {manager && !editing && record && (
-          <div className="flex gap-2">
-            <button type="button" className={primary} onClick={() => setEditing(true)}>Edit</button>
-            <button type="button" className={secondary} onClick={() => {
-              if (window.confirm(`Delete ${ref}? It stays in the history and its ID is never reused.`)) {
-                remove.mutate(id!, { onSuccess: () => navigate(back) });
-              }
-            }}>Delete</button>
-          </div>
-        )}
-      </div>
-      {remove.error && <p role="alert" className="text-sm text-red-700">{apiError(remove.error)}</p>}
-      {table === 'renewals' && record && !editing && (
-        <p className="card p-4 sm:p-5 text-sm">Status / alert: <b>{String(record.alert_display)}</b>
-          {record.days_to_expiry !== null && ` · ${String(record.days_to_expiry)} days to expiry`}. Check validity before relying on a
-          certificate; a lapsed authorisation restricts the affected activities (HSP-613).</p>
-      )}
-      {table === 'sources' && record && !editing && (
-        <p className="card p-4 sm:p-5 text-sm">{String(record.requirements ?? 0)} obligations drawn from this source.{' '}
-          <Link className="link" to={`/legal?source=${String(record.code)}`}>Show them</Link></p>
-      )}
-      <EntryFields groups={groups} entry={display} values={values} editing={editing}
-                   onChange={(name, v) => setValues((prev) => ({ ...prev, [name]: v }))} />
-      {editing && (
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className={primary} onClick={submit} disabled={save.isPending}>{creating ? 'Add' : 'Save changes'}</button>
-          <button type="button" className={secondary} onClick={() => (creating ? navigate(back) : setEditing(false))}>Cancel</button>
-          {save.error && <p role="alert" className="text-sm text-red-700">{apiError(save.error)}</p>}
-        </div>
-      )}
-    </div>
+    <EntryLayout back={[back, 'Legal register']} editing={editing} buttons={buttons} errors={[remove.error, save.error]}
+      eyebrow={creating ? 'New' : <>{ref} <span className="font-normal">· {TITLES[table][0]}</span></>}
+      title={creating ? TITLES[table][1] : String(record!.title ?? record!.document_type ?? record!.question ?? ref)}
+      chips={record && (table === 'renewals' ? (
+        <>
+          <span className={cn('rounded-sm px-1.5 py-0.5', ALERT_CELL[record.alert as Alert])}>{String(record.alert_display)}</span>
+          {record.days_to_expiry !== null && <span className="text-neutral-600">{String(record.days_to_expiry)} days to expiry</span>}
+        </>
+      ) : table === 'sources' ? (
+        <Link className="link" to={`/legal?source=${String(record.code)}`}>{String(record.requirements ?? 0)} obligations drawn from this source</Link>
+      ) : null)}
+      main={<EntryFields groups={groups} entry={display} values={values} editing={editing}
+                         onChange={(name, v) => setValues((prev) => ({ ...prev, [name]: v }))} />}
+    />
   );
 }

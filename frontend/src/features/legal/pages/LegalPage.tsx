@@ -1,21 +1,23 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { SparklesIcon } from '@heroicons/react/24/outline';
 import { useAuth } from '@/contexts/AuthContext';
 import { hasCapability } from '@/lib/permissions';
 import { cn, formatDate } from '@/lib/utils';
-import { contextApi } from '@/features/context/api/contextApi';
-import RegisterTable, { FullText, TableHint, type Column, type Section } from '@/features/context/components/RegisterTable';
-import { appColumns, byRef, refColumn } from '@/features/context/components/columns';
-import { apiError, input, label, openBlob, primary, secondary, today } from '@/features/context/format';
+import RegisterTable, { type Column, type Section } from '@/features/context/components/RegisterTable';
+import { RegisterTabs, RegisterToolbar } from '@/features/context/components/RegisterPage';
+import { byRef, refColumn } from '@/features/context/components/columns';
+import { Cards } from '@/features/context/pages/ContextPage';
+import { apiError, input, label, matches, primary, secondary, today } from '@/features/context/format';
 import AiUpdates from '../components/AiUpdates';
 import AskPanel from '../components/AskPanel';
-import { ApplicabilityBadge, Chip, StatusBar, Tile } from '../components/parts';
+import { ApplicabilityBadge, StatusBadge } from '../components/parts';
 import {
   useAddLegalReview, useDecisions, useLegalReviews, useLegalSummary, useRenewals, useRequirements, useSources,
 } from '../hooks';
 import {
   ALERT_CELL, APPLICABILITY_LABELS, PRIORITY_LABELS, STATUS_CELL, STATUS_LABELS, type Decision, type Renewal,
-  type Requirement, type Source,
+  type Requirement, type Source, type Status,
 } from '../types';
 
 const dash = <span className="text-neutral-400">—</span>;
@@ -43,7 +45,7 @@ const reviewCols: Column<Requirement>[] = [
   { key: 'last', label: 'Last assessed', width: 104, sort: (r) => r.last_assessed, render: (r) => date(r.last_assessed) },
 ];
 
-/** 03 Compliance register, columns in workbook order; the app's after. */
+/** 03 Compliance register: the workbook's columns, in its order. */
 const LEGAL_COLUMNS: Column<Requirement>[] = [
   { ...refColumn<Requirement>('/legal'), label: 'Obligation ID', width: 108 },
   { key: 'source', label: 'Instrument ID', width: 92, sort: (r) => r.source?.code ?? null,
@@ -74,7 +76,6 @@ const LEGAL_COLUMNS: Column<Requirement>[] = [
   { key: 'verifiedby', label: 'Evidence verified by', width: 140, render: (r) => text(r.evidence_verified_by) },
   { key: 'url', label: 'Source URL', width: 200, long: true, render: (r) => url(r.source_url) },
   { key: 'caution', label: 'Legal validation / caution', width: 260, long: true, render: (r) => text(r.caution) },
-  ...appColumns<Requirement>().filter((c) => c.key !== 'review'),
 ];
 
 /** 05 Other requirements. */
@@ -94,7 +95,6 @@ const OTHER_COLUMNS: Column<Requirement>[] = [
   { key: 'next', label: 'Next review', width: 104, sort: (r) => r.review_due, render: (r) => date(r.review_due) },
   { key: 'actions', label: 'Action ID', width: 110, render: (r) => text(r.action_refs) },
   { key: 'url', label: 'Source link / record location', width: 200, long: true, render: (r) => url(r.source_url) },
-  ...appColumns<Requirement>().filter((c) => c.key !== 'review'),
 ];
 
 const SOURCE_COLUMNS: Column<Source>[] = [
@@ -111,9 +111,6 @@ const SOURCE_COLUMNS: Column<Source>[] = [
   { key: 'verification', label: 'Verification', width: 110, sort: (s) => s.verification || null,
     cellClass: (s) => (/^verify/i.test(s.verification) ? 'bg-[#FFF2CC] group-hover:bg-[#FFF2CC]' : /reviewed/i.test(s.verification) ? 'bg-[#DDF1E3] group-hover:bg-[#DDF1E3]' : undefined),
     render: (s) => text(s.verification) },
-  { key: 'n', label: 'Obligations', width: 96, app: true, sort: (s) => s.requirements, render: (s) => s.requirements ?? 0 },
-  { key: 'checked', label: 'Last checked', width: 104, app: true, sort: (s) => s.checked_on, render: (s) => date(s.checked_on) },
-  { key: 'sup', label: 'Superseded by', width: 104, app: true, render: (s) => s.superseded_by?.code ?? dash },
 ];
 
 const RENEWAL_COLUMNS: Column<Renewal>[] = [
@@ -218,186 +215,162 @@ function Reviews({ manager }: { manager: boolean }) {
 }
 
 const TABS = [
-  ['legal', 'Compliance register'], ['other', 'Other requirements'], ['sources', 'Legal sources'],
-  ['renewals', 'Renewals & permits'], ['decisions', 'Applicability decisions'], ['reviews', 'Reviews'], ['ai', 'AI updates'],
+  ['legal', 'Legal obligations'], ['other', 'Other requirements'], ['renewals', 'Renewals & permits'],
+  ['decisions', 'Applicability decisions'], ['sources', 'Legal sources'], ['reviews', 'Reviews'], ['ai', 'AI updates'],
 ] as const;
 type Tab = (typeof TABS)[number][0];
+const ADD: Partial<Record<Tab, [string, string]>> = {
+  legal: ['/legal/new?kind=legal', 'Add obligation'], other: ['/legal/new?kind=other', 'Add requirement'],
+  sources: ['/legal/sources/new', 'Add source'], renewals: ['/legal/renewals/new', 'Add renewal'], decisions: ['/legal/decisions/new', 'Add decision'],
+};
 const REQUIREMENT_FILTERS = ['applicability', 'status', 'priority', 'source', 'accountable', 'gap', 'due', 'incomplete', 'refs'];
+/** Filters that only arrive from links (Overview, a source's page, an AI answer): shown as removable chips. */
+const LINKED: Record<string, (v: string) => string> = {
+  gap: () => 'Not met', due: () => 'Evaluation due', incomplete: () => 'Missing details', refs: () => 'AI answer only',
+  source: (v) => `Instrument: ${v}`, accountable: (v) => `Function: ${v}`,
+  priority: (v) => `Priority: ${PRIORITY_LABELS[v as keyof typeof PRIORITY_LABELS] ?? v}`,
+};
+const ALERTS = [['expired', 'Expired'], ['due', 'Due within 60 days'], ['date_missing', 'Date missing'], ['current', 'Current']] as const;
 
-/** The GPS legal and other requirements register (GPS-HSP-613): search and ask, status, then the workbook as tables. */
+/** One line: where compliance stands on this sheet. Each figure filters the register; nothing blank counts as compliant. */
+function Standing({ rows, onPick }: { rows: Requirement[]; onPick: (key: string, value: string) => void }) {
+  const count = (s: Status) => rows.filter((r) => r.status === s).length;
+  const toValidate = rows.filter((r) => r.applicability === 'to_validate').length;
+  const items: [string, number, string, string][] = (['compliant', 'partially_compliant', 'non_compliant', 'not_assessed', 'not_applicable'] as Status[])
+    .filter((s) => s === 'compliant' || count(s))
+    .map((s) => [STATUS_LABELS[s].toLowerCase(), count(s), 'status', s]);
+  if (toValidate) items.push(['with applicability to validate', toValidate, 'applicability', 'to_validate']);
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-neutral-700">
+      <span>GPS-HSP-613</span>
+      {items.map(([t, n, k, v]) => (
+        <span key={t}>· <button type="button" className="hover:text-ink hover:underline" onClick={() => onPick(k, v)}><b className="tabular-nums text-ink">{n}</b> {t}</button></span>
+      ))}
+    </p>
+  );
+}
+
+/** Legal and other requirements (GPS-HSP-613): one header, where compliance stands, then the workbook's sheets. */
 export default function LegalPage() {
   const { user } = useAuth();
   const manager = hasCapability(user, 'ohs.manage');
   const [params, setParams] = useSearchParams();
-  const set = (key: string, value: string, also: Record<string, string> = {}) => {
+  const [asking, setAsking] = useState(false);
+  const set = (key: string, value: string) => {
     const next = new URLSearchParams(params);
-    for (const [k, v] of Object.entries({ [key]: value, ...also })) {
-      if (v) next.set(k, v);
-      else next.delete(k);
-    }
+    if (value) next.set(key, value);
+    else next.delete(key);
     setParams(next, { replace: true });
   };
+  const go = (t: string, also: Record<string, string> = {}) => setParams({ ...(t !== 'legal' && { tab: t }), ...also }, { replace: true });
   const tab = (params.get('tab') ?? 'legal') as Tab;
-  const isReq = tab === 'legal' || tab === 'other';
   const q = params.get('q') ?? '';
+  const alert = params.get('alert') ?? '';
+  const isReq = tab === 'legal' || tab === 'other';
   const query = { kind: tab === 'other' ? 'other' : 'legal', q, ...Object.fromEntries(REQUIREMENT_FILTERS.map((k) => [k, params.get(k) ?? undefined])) };
   const { data: summary } = useLegalSummary();
   const { data: requirements = [], isLoading } = useRequirements(query);
-  const { data: allReqs = [] } = useRequirements();
-  const { data: sources = [] } = useSources(tab === 'sources' ? { q } : undefined);
-  const { data: renewals = [] } = useRenewals({ alert: params.get('alert') ?? undefined });
-  const { data: decisions = [] } = useDecisions();
+  const { data: sheet } = useRequirements({ kind: query.kind });
+  const { data: sources = [] } = useSources(tab === 'sources' && q ? { q } : undefined);
+  const { data: allRenewals = [] } = useRenewals();
+  const { data: allDecisions = [] } = useDecisions();
+  const renewals = allRenewals
+    .filter((r) => !alert || (alert === 'due' ? ['due_30', 'due_60'].includes(r.alert) : r.alert === alert))
+    .filter((r) => matches(q, [r.ref, r.requirement?.ref, r.document_type, r.holder, r.asset, r.number, r.accountable, r.notes]));
+  const decisions = allDecisions
+    .filter((d) => matches(q, [d.ref, d.requirement_refs, d.question, d.evidence_required, d.proposed, d.outcome, d.reviewer]));
   const full = params.get('full') === '1';
-  const [downloading, setDownloading] = useState(false);
   const a = summary?.attention;
-  const accountables = useMemo(
-    () => [...new Set(allReqs.flatMap((r) => r.accountable.split(/[;/]| and /).map((x) => x.trim())).filter(Boolean))].sort(),
-    [allReqs],
-  );
-  const go = (t: Tab, also: Record<string, string> = {}) => {
-    const next = new URLSearchParams();
-    if (t !== 'legal') next.set('tab', t);
-    for (const [k, v] of Object.entries(also)) next.set(k, v);
-    setParams(next, { replace: true });
-  };
-  const filtered = REQUIREMENT_FILTERS.some((k) => params.get(k));
-
-  const download = async () => {
-    setDownloading(true);
-    try {
-      openBlob(await contextApi.exportFile('legal'), `GPS_Legal_and_Other_Requirements_${today()}.xlsx`, true);
-    } finally {
-      setDownloading(false);
-    }
-  };
+  const add = ADD[tab];
+  const toolbar = { params, set };
 
   return (
     <div className="mx-auto max-w-[100rem] space-y-4 px-4 py-5 lg:px-8 lg:py-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-heading text-[26px] font-medium text-ink">Legal and other requirements</h1>
-          <p className="text-sm text-neutral-600">
-            GPS-HSP-613 · register GPS-HSF-615-01 (proposed) · ISO 45001 6.1.3 and 9.1.2.
-            {a ? ` ${a.legal} legal obligations, ${a.other} other requirements.` : ''}
-          </p>
+          <div className="flex flex-wrap gap-2">
+            {manager && <Link to="/context/import" className={secondary}>Import / export</Link>}
+            {manager && add && <Link className={primary} to={add[0]}>{add[1]}</Link>}
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className={secondary} onClick={download} disabled={downloading}>{downloading ? 'Preparing…' : 'Download Excel'}</button>
-          {manager && <Link to="/context/import" className={secondary}>Import Excel</Link>}
-          {manager && (
-            <Link className={primary} to={tab === 'sources' ? '/legal/sources/new' : tab === 'renewals' ? '/legal/renewals/new'
-              : tab === 'decisions' ? '/legal/decisions/new' : `/legal/new?kind=${tab === 'other' ? 'other' : 'legal'}`}>
-              {tab === 'sources' ? 'Add source' : tab === 'renewals' ? 'Add renewal' : tab === 'decisions' ? 'Add decision'
-                : tab === 'other' ? 'Add requirement' : 'Add obligation'}
-            </Link>
-          )}
-        </div>
+        <RegisterTabs name="Register sheets" tab={tab} onTab={(t) => go(t)}
+          tabs={TABS.filter(([k]) => k !== 'ai' || (manager && summary?.ai_enabled)).map(([key, text]) => ({
+            key, label: text,
+            count: { legal: a?.legal, other: a?.other, renewals: allRenewals.length, decisions: allDecisions.length }[key as string],
+            due: key === 'renewals' ? !!a && a.renewals_expired + a.renewals_due > 0 && 'renewals expired or due'
+              : key === 'reviews' && !!a && (a.quarterly_due || a.evaluation_due) && 'review due',
+          }))} />
+        {isReq && sheet && <Standing rows={sheet} onPick={(k, v) => go(tab, { [k]: v })} />}
       </div>
-
-      <AskPanel q={q} setQ={(v) => set('q', v)} aiEnabled={!!summary?.ai_enabled}
-                onShowRefs={(refs) => go('legal', { refs: refs.filter((r) => r.startsWith('GPS-LR') || r.startsWith('OR-')).join(',') })} />
-
-      {summary && a && (
-        <section className="grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-          <div className="card p-4 sm:p-5 space-y-3">
-            <div className="flex items-baseline justify-between">
-              <p className="kicker">Compliance status — all requirements</p>
-              <span className="text-xs text-neutral-600">A blank or unverified field is never compliant.</span>
-            </div>
-            <StatusBar counts={summary.by_status} onPick={(s) => go('legal', { status: s })} />
-          </div>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            <Tile value={a.to_validate} label="Applicability to validate" tone="warn" onClick={() => go('legal', { applicability: 'to_validate' })} />
-            <Tile value={a.gaps} label="Not met" hint="Noncompliant or partial" tone={a.gaps ? 'bad' : 'good'} onClick={() => go('legal', { gap: '1' })} />
-            <Tile value={a.evaluations_due} label="Evaluations due" hint="within 14 days" tone="warn" onClick={() => go('legal', { due: '1' })} />
-            <Tile value={a.renewals_expired + a.renewals_due} label="Renewals expired or due" hint={`${a.renewals_date_missing} with date missing`}
-                  tone={a.renewals_expired ? 'bad' : 'warn'} onClick={() => go('renewals', a.renewals_expired ? { alert: 'expired' } : { alert: 'due' })} />
-            <Tile value={a.open_actions} label="Open legal actions" onClick={undefined} />
-            <Tile value={a.quarterly_due ? 'Due' : 'OK'} label="Quarterly check"
-                  hint={a.quarterly_next ? `next ${formatDate(a.quarterly_next)}` : 'none recorded'} tone={a.quarterly_due ? 'warn' : 'good'}
-                  onClick={() => go('reviews')} />
-          </div>
-        </section>
-      )}
-
-      <nav aria-label="Register sheets" className="flex gap-x-5 overflow-x-auto border-b border-divider text-sm">
-        {TABS.filter(([k]) => k !== 'ai' || (manager && summary?.ai_enabled)).map(([k, t]) => {
-          const n = { legal: a?.legal, other: a?.other, sources: undefined, renewals: renewals.length || undefined,
-            decisions: decisions.length || undefined, reviews: undefined, ai: undefined }[k];
-          return (
-            <button key={k} type="button" onClick={() => go(k)} aria-current={tab === k ? 'page' : undefined}
-                    className={cn('-mb-px whitespace-nowrap border-b-2 py-2', tab === k ? 'border-accent font-semibold text-ink' : 'border-transparent text-neutral-600 hover:text-ink')}>
-              {t}{n !== undefined && <span className="ml-1 text-xs font-normal text-neutral-500">{n}</span>}
-            </button>
-          );
-        })}
-      </nav>
 
       {isReq && (
         <>
-          <div className="flex flex-wrap items-center gap-2">
-            <select className={cn(input, 'w-auto')} value={params.get('applicability') ?? ''} onChange={(e) => set('applicability', e.target.value)} aria-label="Applicability">
-              <option value="">Any applicability</option>
-              {Object.entries(APPLICABILITY_LABELS).map(([k, t]) => <option key={k} value={k}>{t}</option>)}
-            </select>
+          <RegisterToolbar key={tab} {...toolbar} placeholder="Search ID, law, theme, site…" linked={LINKED}>
             <select className={cn(input, 'w-auto')} value={params.get('status') ?? ''} onChange={(e) => set('status', e.target.value)} aria-label="Compliance status">
               <option value="">Any compliance status</option>
               {Object.entries(STATUS_LABELS).map(([k, t]) => <option key={k} value={k}>{t}</option>)}
             </select>
-            <select className={cn(input, 'w-auto')} value={params.get('priority') ?? ''} onChange={(e) => set('priority', e.target.value)} aria-label="Priority">
-              <option value="">Any priority</option>
-              {Object.entries(PRIORITY_LABELS).map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+            <select className={cn(input, 'w-auto')} value={params.get('applicability') ?? ''} onChange={(e) => set('applicability', e.target.value)} aria-label="Applicability">
+              <option value="">Any applicability</option>
+              {Object.entries(APPLICABILITY_LABELS).map(([k, t]) => <option key={k} value={k}>{t}</option>)}
             </select>
-            {tab === 'legal' && (
-              <select className={cn(input, 'w-auto max-w-[16rem]')} value={params.get('source') ?? ''} onChange={(e) => set('source', e.target.value)} aria-label="Instrument">
-                <option value="">Any instrument</option>
-                {sources.map((s) => <option key={s.id} value={s.code}>{s.code} · {s.title}</option>)}
-              </select>
+            {summary?.ai_enabled && (
+              <button type="button" className={cn(secondary, 'gap-1.5')} aria-expanded={asking} onClick={() => setAsking(!asking)}>
+                <SparklesIcon className="h-4 w-4" aria-hidden /> Ask AI</button>
             )}
-            <select className={cn(input, 'w-auto')} value={params.get('accountable') ?? ''} onChange={(e) => set('accountable', e.target.value)} aria-label="Function">
-              <option value="">Any function</option>
-              {accountables.map((x) => <option key={x} value={x}>{x}</option>)}
-            </select>
-            <Chip on={params.get('gap') === '1'} onClick={() => set('gap', params.get('gap') ? '' : '1')}>Not met</Chip>
-            <Chip on={params.get('due') === '1'} onClick={() => set('due', params.get('due') ? '' : '1')}>Evaluation due</Chip>
-            <Chip on={params.get('incomplete') === '1'} onClick={() => set('incomplete', params.get('incomplete') ? '' : '1')}>Missing details</Chip>
-            {params.get('refs') && <Chip on onClick={() => set('refs', '')}>AI answer only ×</Chip>}
-            {filtered && <button type="button" className="link text-xs" onClick={() => go(tab)}>Clear filters</button>}
-            <FullText on={full} set={set} />
-          </div>
-          <TableHint count={isLoading ? null : requirements.length} noun={tab === 'legal' ? 'obligations' : 'requirements'} />
-          {!isLoading && (
-            <RegisterTable columns={tab === 'legal' ? LEGAL_COLUMNS : OTHER_COLUMNS} rows={requirements} sections={grouped}
-                           fullText={full} rowLink={(r) => `/legal/${r.id}`}
-                           empty={q || filtered ? 'Nothing matches. Clear the search or filters.' : 'No entries yet. Import the GPS legal register workbook or add one.'} />
+          </RegisterToolbar>
+          {asking && summary?.ai_enabled && (
+            <AskPanel onShowRefs={(refs) => go('legal', { refs: refs.filter((r) => r.startsWith('GPS-LR') || r.startsWith('OR-')).join(',') })} />
           )}
-        </>
-      )}
-
-      {tab === 'sources' && (
-        <>
-          <TableHint count={sources.length} noun="legal sources (struck through: superseded)" />
-          <RegisterTable columns={SOURCE_COLUMNS} rows={sources} fullText={full} rowLink={(s) => `/legal/sources/${s.id}`} empty="No legal sources yet." />
+          {isLoading ? <p className="text-sm text-neutral-600">Loading…</p> : (
+            <>
+              <div className="hidden sm:block">
+                <RegisterTable columns={tab === 'legal' ? LEGAL_COLUMNS : OTHER_COLUMNS} rows={requirements} sections={grouped}
+                               fullText={full} rowLink={(r) => `/legal/${r.id}`} empty="Nothing here matches." />
+              </div>
+              <Cards sections={grouped(requirements)} to={(r) => `/legal/${r.id}`} title={(r) => r.requirement}
+                     meta={(r) => <StatusBadge status={r.status} label={r.status_display} />} />
+              {requirements.length === 0 && <p className="text-sm text-neutral-600 sm:hidden">Nothing here matches.</p>}
+            </>
+          )}
         </>
       )}
       {tab === 'renewals' && (
         <>
-          <div className="flex flex-wrap items-center gap-2">
-            {([['', 'All'], ['expired', 'Expired'], ['due', 'Due ≤60 days'], ['date_missing', 'Date missing'], ['current', 'Current']] as const).map(([k, t]) => (
-              <Chip key={k} on={(params.get('alert') ?? '') === k} onClick={() => set('alert', k)}>{t}</Chip>
-            ))}
-            <FullText on={full} set={set} />
+          <RegisterToolbar key={tab} {...toolbar} placeholder="Search document, holder, vehicle…">
+            <select className={cn(input, 'w-auto')} value={alert} onChange={(e) => set('alert', e.target.value)} aria-label="Status / alert">
+              <option value="">Any status</option>
+              {ALERTS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
+            </select>
+          </RegisterToolbar>
+          <div className="hidden sm:block">
+            <RegisterTable columns={RENEWAL_COLUMNS} rows={renewals} fullText={full} rowLink={(r) => `/legal/renewals/${r.id}`} empty="No renewals match." />
           </div>
-          <TableHint count={renewals.length} noun="renewals" />
-          <RegisterTable columns={RENEWAL_COLUMNS} rows={renewals} fullText={full} rowLink={(r) => `/legal/renewals/${r.id}`}
-                         empty="No renewals match." />
+          <Cards sections={[{ label: 'Renewals & permits', rows: renewals }]} to={(r) => `/legal/renewals/${r.id}`}
+                 title={(r) => [r.document_type, r.asset].filter(Boolean).join(' — ')}
+                 meta={(r) => <span className={cn('rounded-sm px-1.5 py-0.5 text-xs', ALERT_CELL[r.alert])}>{r.alert_display}</span>} />
         </>
       )}
       {tab === 'decisions' && (
         <>
-          <TableHint count={decisions.length} noun="applicability decisions" />
-          <RegisterTable columns={DECISION_COLUMNS} rows={decisions} fullText={full} rowLink={(d) => `/legal/decisions/${d.id}`}
-                         empty="No applicability decisions recorded." />
+          <RegisterToolbar key={tab} {...toolbar} placeholder="Search question, obligation…" />
+          <div className="hidden sm:block">
+            <RegisterTable columns={DECISION_COLUMNS} rows={decisions} fullText={full} rowLink={(d) => `/legal/decisions/${d.id}`} empty="No applicability decisions match." />
+          </div>
+          <Cards sections={[{ label: 'Applicability decisions', rows: decisions }]} to={(d) => `/legal/decisions/${d.id}`} title={(d) => d.question}
+                 meta={(d) => <span className="text-xs text-neutral-600">{d.outcome ? 'Decided' : 'Not decided'}</span>} />
+        </>
+      )}
+      {tab === 'sources' && (
+        <>
+          <RegisterToolbar key={tab} {...toolbar} placeholder="Search law, citation, topic…" />
+          <div className="hidden sm:block">
+            <RegisterTable columns={SOURCE_COLUMNS} rows={sources} fullText={full} rowLink={(s) => `/legal/sources/${s.id}`} empty="No legal sources match." />
+          </div>
+          <Cards sections={[{ label: 'Legal sources', rows: sources.map((s) => ({ ...s, ref: s.code })) }]} to={(s) => `/legal/sources/${s.id}`}
+                 title={(s) => [s.title, s.citation && `(${s.citation})`].filter(Boolean).join(' ')}
+                 meta={(s) => <span className="text-xs text-neutral-600">{s.superseded ? 'Superseded' : s.verification}</span>} />
         </>
       )}
       {tab === 'reviews' && <Reviews manager={manager} />}
@@ -405,4 +378,3 @@ export default function LegalPage() {
     </div>
   );
 }
-

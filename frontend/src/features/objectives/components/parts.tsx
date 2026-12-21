@@ -19,15 +19,6 @@ export function YearBadge({ status, text }: { status: YearStatus; text: string }
   return <span className={cn('inline-flex rounded-sm border px-1.5 py-0.5 text-xs', YEAR_TONE[status])}>{text}</span>;
 }
 
-export function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button type="button" onClick={onClick} aria-pressed={on}
-            className={cn('rounded-sm px-2.5 py-1 text-xs', on ? 'bg-accent text-white' : 'border border-divider bg-paper text-ink')}>
-      {children}
-    </button>
-  );
-}
-
 /** Asked for whenever the plan is approved: plan changes are refused without it. */
 export function Reason({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
   return (

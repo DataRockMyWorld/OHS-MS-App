@@ -17,3 +17,9 @@ export function toneClass(tone: string | undefined): string {
 export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }
+
+/** Every word must appear somewhere in the row's texts. */
+export function matches(q: string, texts: (string | null | undefined)[]): boolean {
+  const all = texts.join(' ').toLowerCase();
+  return q.toLowerCase().split(/\s+/).every((w) => all.includes(w));
+}

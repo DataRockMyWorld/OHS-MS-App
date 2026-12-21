@@ -131,21 +131,3 @@ export default function RegisterTable<T extends { id: string }>({
     </div>
   );
 }
-
-/** "Show full text" toggle, kept in the URL with the filters. */
-export function FullText({ on, set }: { on: boolean; set: (key: string, value: string) => void }) {
-  return (
-    <label className="ml-auto inline-flex items-center gap-1.5 text-xs text-neutral-700">
-      <input type="checkbox" checked={on} onChange={(e) => set('full', e.target.checked ? '1' : '')} /> Show full text
-    </label>
-  );
-}
-
-export function TableHint({ count, noun }: { count: number | null; noun: string }) {
-  return (
-    <p className="text-xs text-neutral-600">
-      {count === null ? 'Loading…' : `${count} ${noun}.`} Scroll sideways for more columns; click a heading to sort
-      (again to reverse, a third time for the workbook order).
-    </p>
-  );
-}
