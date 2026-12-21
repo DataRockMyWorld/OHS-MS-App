@@ -38,6 +38,7 @@ TITLES = {
     Register.ISSUES: 'INTERNAL & EXTERNAL ISSUES MONITORING TRACKER',
     Register.PARTIES: 'NEEDS & EXPECTATIONS OF WORKERS AND OTHER INTERESTED PARTIES',
     Register.RISKS: 'RISK AND OPPORTUNITY REGISTER ON ISSUES AND INTERESTED PARTIES',
+    Register.HIRA: 'HAZARD IDENTIFICATION & RISK ASSESSMENT REGISTER',
 }
 CLAUSE = {Register.ISSUES: 'ISO 45001:2018 Clause 4.1', Register.PARTIES: 'ISO 45001:2018 Clause 4.2',
           Register.RISKS: 'ISO 45001:2018 Clause 6.1'}
@@ -67,8 +68,8 @@ def _label(choices, value) -> str:
 
 def _cover(wb, register: str, org, by, batch: ImportBatch | None):
     """The GPS cover layout, from the register's document control, so it imports back unchanged."""
-    from .control import controls
-    c = controls(org.id)[register] if register in (Register.ISSUES, Register.PARTIES, Register.RISKS) else {}
+    from .control import CONTROLLED, controls
+    c = controls(org.id)[register] if register in CONTROLLED else {}
     number = c.get('document_number') or (batch.document_number if batch and batch.document_number
                                           else REGISTER_DOCUMENT_NUMBERS[register])
     revision = c.get('revision') or (batch.revision if batch and batch.revision else '')

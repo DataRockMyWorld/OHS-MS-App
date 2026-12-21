@@ -164,9 +164,12 @@ export interface ScopeStatement {
   updated_by?: string | null;
 }
 
-/** Document control of a register, from its cover page (GPS-HSF-410/420/610). */
+/** Registers with document control from their cover page (GPS-HSF-410/420/610/612). */
+export type ControlledRegister = ContextRegister | 'hira';
+
+/** Document control of a register, from its cover page. */
 export interface RegisterControl {
-  register: ContextRegister;
+  register: ControlledRegister;
   recorded: boolean;
   document_number: string;
   revision: string;
@@ -202,7 +205,7 @@ export interface Summary {
     context_review_next: string | null;
   };
   last_review: ContextReview | null;
-  controls: Record<ContextRegister, RegisterControl>;
+  controls: Record<ControlledRegister, RegisterControl>;
 }
 
 export interface ImportRow {
@@ -229,6 +232,8 @@ export interface ImportPlan {
   not_in_file: string[];
   /** The cover page: document control (context registers only). */
   control?: ImportRow | null;
+  /** HIRA: the VALIDATION ACTIONS sheet. */
+  validation?: ImportRow[];
 }
 
 export interface ImportBatch {

@@ -1,5 +1,5 @@
 /** HIRA register (GPS-HSP-612) — mirrors apps/risk_assessments. */
-import type { HistoryEvent, Person, Rating } from '@/features/context/types';
+import type { HistoryEvent, Person, Rating, RegisterControl } from '@/features/context/types';
 
 export type Acceptance = 'accepted' | 'conditional' | 'not_accepted';
 
@@ -8,9 +8,14 @@ export interface Area { id: string; code: string; title: string; note: string; p
 export interface Hazard {
   id: string;
   ref: string;
+  /** Entry ID before the consolidated register (HO-001 …). */
+  previous_ref: string;
   position: number;
   assessment: { id: string; code: string; title: string };
+  category: string;
+  source_area: string;
   source_ref: string;
+  original_source: string;
   activity: string;
   hazard: string;
   hazardous_event: string;
@@ -68,11 +73,33 @@ export interface HiraSummary {
     reviews_due: number;
     hira_review_due: boolean;
     hira_review_next: string | null;
+    validation_open: number;
   };
   /** Hazards per matrix cell ("4-5") and unscored, for the initial and residual ratings. */
   heat: { initial: Record<string, number>; residual: Record<string, number> };
   last_review: HiraReview | null;
+  control: RegisterControl;
 }
+
+export type ValidationStatus = 'pending' | 'in_progress' | 'deferred' | 'done';
+
+/** VALIDATION ACTIONS: what must be checked before the HIRA is relied on. */
+export interface ValidationAction {
+  id: string;
+  number: string;
+  area: string;
+  action: string;
+  owner: string;
+  status: ValidationStatus;
+  status_display: string;
+  note: string;
+  updated_at: string;
+  updated_by: string | null;
+}
+
+export const VALIDATION_STATUS_LABELS: Record<ValidationStatus, string> = {
+  pending: 'Pending', in_progress: 'In progress', deferred: 'Deferred', done: 'Done',
+};
 
 export const ACCEPTANCE_LABELS: Record<Acceptance, string> = {
   accepted: 'Accepted — proceed within the assessment',

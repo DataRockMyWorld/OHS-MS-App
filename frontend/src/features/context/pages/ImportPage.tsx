@@ -175,6 +175,13 @@ function Preview({ batch, onChange }: { batch: ImportBatch; onChange: (b: Import
         </div>
       )}
 
+      {plan.validation && plan.validation.length > 0 && (
+        <details className="rounded border border-divider px-3 py-2 text-sm">
+          <summary className="cursor-pointer">Validation actions: {plan.validation.filter((v) => v.status === 'new').length} new,{' '}
+            {plan.validation.filter((v) => v.status === 'changed').length} changed, {plan.validation.filter((v) => v.status === 'unchanged').length} unchanged</summary>
+          <ul>{plan.validation.map((v) => <RowItem key={v.ref} row={v} />)}</ul>
+        </details>
+      )}
       {plan.control && (
         <ul className="rounded border border-divider px-3"><RowItem row={plan.control} /></ul>
       )}
@@ -182,7 +189,8 @@ function Preview({ batch, onChange }: { batch: ImportBatch; onChange: (b: Import
 
       {batch.status === 'previewed' && (
         <div className="flex flex-wrap items-center gap-2 border-t border-divider pt-3">
-          <button type="button" className={primary} disabled={act.isPending || plan.counts.new + plan.counts.changed + (plan.control && ['new', 'changed'].includes(plan.control.status) ? 1 : 0) === 0}
+          <button type="button" className={primary} disabled={act.isPending || plan.counts.new + plan.counts.changed + (plan.control && ['new', 'changed'].includes(plan.control.status) ? 1 : 0)
+            + (plan.validation ?? []).filter((v) => ['new', 'changed'].includes(v.status)).length === 0}
                   onClick={() => act.mutate({ id: batch.id, step: 'apply' }, { onSuccess: onChange })}>
             Apply: {plan.counts.new} new, {plan.counts.changed} changed{plan.control && plan.control.status !== 'unchanged' && plan.control.status !== 'error' ? ', document control' : ''}
           </button>

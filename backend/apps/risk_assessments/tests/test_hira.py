@@ -24,9 +24,12 @@ from apps.context.services import ContextServiceError
 from apps.core.testing import client_for, make_member, make_org
 from apps.corrective_actions.services import CorrectiveActionService
 from apps.risk_assessments import exporter
-from apps.risk_assessments.models import Hazard, HazardAssessment
+from apps.context.control import controls
+from apps.context.models import ContextEvent
+from apps.risk_assessments.models import Hazard, HazardAssessment, ValidationAction
 from apps.risk_assessments.services import (
-    attention, delete_hazard, save_assessment, save_hazard, save_review, verify_controls,
+    attention, delete_hazard, retire_assessment, save_assessment, save_hazard, save_review, save_validation,
+    verify_controls,
 )
 
 TODAY = timezone.localdate()
@@ -75,6 +78,74 @@ def hira_workbook(head_office=None, field_work=None) -> bytes:
     gaps = wb.create_sheet('Assessment Basis & Gaps')
     gaps['A1'] = 'Priority'
     gaps['B1'] = 'Finding / action'
+    buffer = io.BytesIO()
+    wb.save(buffer)
+    return buffer.getvalue()
+
+
+CONSOLIDATED = ['Master ID', 'Category', 'Source area', 'Source reference', 'Activity / location', 'Hazard',
+                'Event / exposure', 'Causes / triggers', 'Human consequences', 'Persons / functions exposed',
+                'Initial P', 'Initial E', 'Initial rating', 'Existing preventive controls (reported)',
+                'Existing protective controls (reported)', 'Current or forecast residual P', 'Residual E',
+                'Residual rating', 'Risk band', 'Additional controls / actions', 'Action owner',
+                'Status / verification', 'Original source']
+
+
+def master(ref, src, activity, hazard, event, ip=4, ie=5, rp=2, rpe=5, area='OH&S Head Office'):
+    return [ref, 'A. Shared site', area, src, activity, hazard, event, 'Causes', 'Injury', 'Office staff', ip, ie,
+            '=K5*L5', 'Preventive', 'Protective', rp, rpe, '=P5*Q5', 'Medium', 'Further action', 'HSE',
+            'Provisional – verify controls', 'Operations Rev02 workbook']
+
+
+def consolidated_workbook(tabs=None, validation=None, revision='00') -> bytes:
+    """GPS-HSF-612-001 layout: cover, START HERE, activity tabs A …, source map, validation actions."""
+    wb = Workbook()
+    cover = wb.active
+    cover.title = 'Cover Page'
+    cover['C7'] = 'SYNTHETIC LIMITED'
+    for col, v in zip('CDEFGH', ('1', 'Historical draft', '25.10.2026', 'Pat Prepare', 'Chris Check', 'Alex Approve')):
+        cover[f'{col}18'] = v
+    for col, v in zip('CDEFGH', ('Rev', 'Reason of Issue', 'Date', 'Prepared', 'Checked', 'Approved')):
+        cover[f'{col}19'] = v
+    cover['C26'] = 'DOCUMENT NUMBER: GPS-HSF-612-001'
+    cover['C32'] = f'Revision: {revision} | Final — approved'
+    cover['E32'], cover['G32'], cover['I32'] = 'Prepared By: Pat Prepare', 'Checked By: Chris Check', 'Approved by: Alex Approve'
+    cover['C33'] = 'Revision date: not recorded'
+    cover['C34'] = 'Recorded approval: 25.10.2026'
+    cover['E34'], cover['G34'], cover['I34'] = 'Function: HSE Manager', 'Function: Operations Manager', 'Function: MD'
+    wb.create_sheet('START HERE')['A1'] = 'SYNTHETIC | CONSOLIDATED ACTIVITY-BASED OH&S HIRA'
+    for title, rows in (tabs if tabs is not None else {
+        'A - Field & Station': [
+            master('GPS-HIRA-001', 'H0-01', 'Main Building', 'Electrical Hazard', 'Electrocution from exposed wiring'),
+            master('GPS-HIRA-002', 'HO-03', 'Forecourt', 'Moving Vehicles', 'Collision during parking', 4, 5, 3, 5),
+        ],
+        'B - Technical Works': [
+            master('GPS-HIRA-003', 'S-03', 'Tank Top work', 'Confined Space work; Hydrocarbon vapors', '', 4, 5, 4, 5,
+                   area='OH&S Field Work'),
+            master('GPS-HIRA-004', 'HSE-01', 'OHS planning', 'Workload pressure', 'Fatigue', 3, 3, 2, 3,
+                   area='HSE Department'),
+        ],
+    }).items():
+        ws = wb.create_sheet(title)
+        ws['A1'] = f'GPS CONSOLIDATED HIRA  |  {title.upper()}'
+        ws['A2'] = f'{len(rows)} entries  |  5×5 GPS matrix  |  initial & residual scores provisional for validation'
+        for i, h in enumerate(CONSOLIDATED, start=1):
+            ws.cell(row=4, column=i, value=h)
+        for r, values in enumerate(rows, start=5):
+            for i, v in enumerate(values, start=1):
+                ws.cell(row=r, column=i, value=v)
+    smap = wb.create_sheet('PROCESS & SOURCE MAP')
+    for i, h in enumerate(['HIRA ID', 'Activity category tab', 'Original source area', 'Source reference'], start=1):
+        smap.cell(row=3, column=i, value=h)
+    val = wb.create_sheet('VALIDATION ACTIONS')
+    for i, h in enumerate(['#', 'Area', 'Required action', 'Owner', 'Status', 'Verification note'], start=1):
+        val.cell(row=3, column=i, value=h)
+    for r, values in enumerate(validation if validation is not None else [
+        ['01', 'Finance / Stores', 'Validate coverage for procurement.', 'Finance / HSE', 'Pending', 'Not yet.'],
+        ['02', 'All ratings', 'Validate ratings after control verification.', 'HSE', 'Deferred', ''],
+    ], start=4):
+        for i, v in enumerate(values, start=1):
+            val.cell(row=r, column=i, value=v)
     buffer = io.BytesIO()
     wb.save(buffer)
     return buffer.getvalue()
@@ -141,19 +212,109 @@ class ImportTests(HiraTestCase):
         self.load()
         content, name = exporter.export(organization=self.org, by=self.hse)
         wb = load_workbook(io.BytesIO(content))
-        self.assertEqual(wb.sheetnames, ['START HERE - OH&S', 'GPS OH&S 5x5 Matrix', 'OH&S Head Office', 'OH&S Field Work'])
-        ws = wb['OH&S Head Office']
-        self.assertEqual([c.value for c in ws[5]][:18], HEADERS)
-        self.assertEqual(ws['I6'].fill.fgColor.rgb[-6:], 'FF0000')   # initial 4×5 = 20 High: red
-        self.assertEqual(ws['N6'].fill.fgColor.rgb[-6:], 'FFFF00')   # residual 2×5 = 10 Medium: yellow
-        self.assertEqual(ws['O6'].value, 'Medium')
-        self.assertEqual(ws['O6'].fill.fgColor.rgb[-6:], 'FFF2CC')   # band column tint
+        self.assertEqual(wb.sheetnames, ['Cover Page', 'START HERE', 'GPS 5x5 RISK MATRIX', 'HO - Head Office',
+                                         'FW - Field Work', 'PROCESS & SOURCE MAP', 'VALIDATION ACTIONS'])
+        ws = wb['HO - Head Office']
+        self.assertEqual([c.value for c in ws[4]][:23], [n for n, _ in exporter.GPS_COLUMNS])
+        self.assertEqual(ws['M5'].fill.fgColor.rgb[-6:], 'FF0000')   # initial 4×5 = 20 High: red
+        self.assertEqual(ws['R5'].fill.fgColor.rgb[-6:], 'FFFF00')   # residual 2×5 = 10 Medium: yellow
+        self.assertEqual(ws['S5'].value, 'Medium')
+        self.assertEqual(ws['S5'].fill.fgColor.rgb[-6:], 'FFF2CC')   # band column tint
         rules = {str(cf.sqref): [r.dxf.fill.fgColor.rgb[-6:] for r in cf.rules] for cf in ws.conditional_formatting}
-        self.assertEqual(rules['I6:I8'], ['00B050', 'FFFF00', 'FF0000'])
-        legend = wb['GPS OH&S 5x5 Matrix']
+        self.assertEqual(rules['M5:M7'], ['00B050', 'FFFF00', 'FF0000'])
+        legend = wb['GPS 5x5 RISK MATRIX']
         self.assertEqual((legend['B13'].value, legend['A13'].fill.fgColor.rgb[-6:]), ('Acceptable', '00B050'))
         batch = self.upload(content, name=name)
         self.assertEqual(batch.preview['counts'], {'new': 0, 'changed': 0, 'unchanged': 5, 'error': 0})
+
+
+class ConsolidatedRegisterTests(HiraTestCase):
+    """The approved register GPS-HSF-612-001 (milestone 13)."""
+
+    def test_reads_the_approved_register(self):
+        batch = self.upload(consolidated_workbook())
+        self.assertEqual((batch.register, batch.document_number, batch.revision), ('hira', 'GPS-HSF-612-001', '00'))
+        self.assertEqual(batch.preview['counts']['new'], 4)
+        self.assertEqual(batch.preview['sheets'], ['A - Field & Station', 'B - Technical Works'])  # map, validation skipped
+        importer.apply(batch, by=self.hse)
+        areas = {a.code: a.title for a in HazardAssessment.objects.filter(organization=self.org)}
+        self.assertEqual(areas, {'A': 'Field & Station', 'B': 'Technical Works'})
+        h = Hazard.objects.get(organization=self.org, ref='GPS-HIRA-004')
+        self.assertEqual((h.source_area, h.source_ref, h.category, h.original_source, h.persons_exposed),
+                         ('HSE Department', 'HSE-01', 'A. Shared site', 'Operations Rev02 workbook', 'Office staff'))
+        c = controls(self.org.id)['hira']
+        self.assertEqual((c['document_number'], c['revision'], c['status'], c['approved_by_name'], c['approved_on']),
+                         ('GPS-HSF-612-001', '00', 'approved', 'Alex Approve', '2026-10-25'))
+        items = {v.number: v for v in ValidationAction.objects.filter(organization=self.org)}
+        self.assertEqual(sorted(items), ['01', '02'])
+        self.assertEqual((items['02'].status, items['01'].owner), ('deferred', 'Finance / HSE'))
+        # A new entry after the import takes the next master number, whatever its tab.
+        self.assertEqual(self.hazard(area=HazardAssessment.objects.get(organization=self.org, code='B')).ref, 'GPS-HIRA-005')
+
+    def test_rev02_entries_continue_under_their_master_ids(self):
+        self.load()  # Rev02: HO-001 … HO-003, FW-001, FW-002
+        ho1 = Hazard.objects.get(organization=self.org, ref='HO-001')
+        verify_controls(hazard=ho1, evidence='Wiring inspected', verified_on=TODAY, by=self.hse)
+        events_before = ContextEvent.objects.filter(entry_id=ho1.pk).count()
+        batch = self.upload(consolidated_workbook())
+        rows = {r['ref']: r for r in batch.preview['rows']}
+        self.assertEqual(rows['GPS-HIRA-001']['status'], 'changed')
+        self.assertIn('HO-001 becomes GPS-HIRA-001', rows['GPS-HIRA-001']['messages'][0])
+        self.assertIn('FW-001 becomes GPS-HIRA-003', rows['GPS-HIRA-003']['messages'][0])  # merged row, same task
+        self.assertEqual(rows['GPS-HIRA-004']['status'], 'new')
+        self.assertEqual(batch.preview['not_in_file'], ['FW-002', 'HO-002'])  # listed, not deleted
+        importer.apply(batch, by=self.hse)
+        moved = Hazard.objects.get(pk=ho1.pk)
+        self.assertEqual((moved.ref, moved.previous_ref, moved.assessment.code), ('GPS-HIRA-001', 'HO-001', 'A'))
+        self.assertEqual(moved.controls_verified_on, TODAY)  # verification kept: residual unchanged
+        self.assertGreater(ContextEvent.objects.filter(entry_id=ho1.pk).count(), events_before)
+        self.assertTrue(Hazard.objects.filter(organization=self.org, ref='HO-002', is_deleted=False).exists())
+        # Removing the leftovers empties the old area, which can then be retired.
+        for ref in ('HO-002', 'FW-002'):
+            delete_hazard(Hazard.objects.get(organization=self.org, ref=ref), by=self.hse)
+        head_office = HazardAssessment.objects.get(organization=self.org, code='HO')
+        retire_assessment(head_office, by=self.hse)
+        self.assertTrue(HazardAssessment.objects.get(pk=head_office.pk).is_deleted)
+        # Importing the same register again changes nothing.
+        again = self.upload(consolidated_workbook())
+        self.assertEqual(again.preview['counts'], {'new': 0, 'changed': 0, 'unchanged': 4, 'error': 0})
+
+    def test_an_area_with_entries_is_not_retired(self):
+        h = self.hazard()
+        with self.assertRaises(ContextServiceError):
+            retire_assessment(h.assessment, by=self.hse)
+
+    def test_export_round_trips_the_approved_layout(self):
+        self.load(consolidated_workbook())
+        content, name = exporter.export(organization=self.org, by=self.hse)
+        self.assertTrue(name.startswith('GPS-HSF-612-001_HIRA_'))
+        wb = load_workbook(io.BytesIO(content))
+        self.assertEqual(wb.sheetnames, ['Cover Page', 'START HERE', 'GPS 5x5 RISK MATRIX', 'A - Field & Station',
+                                         'B - Technical Works', 'PROCESS & SOURCE MAP', 'VALIDATION ACTIONS'])
+        self.assertEqual(wb['A - Field & Station']['A5'].value, 'GPS-HIRA-001')
+        batch = self.upload(content, name=name)
+        self.assertEqual(batch.preview['counts'], {'new': 0, 'changed': 0, 'unchanged': 4, 'error': 0})
+        self.assertEqual(batch.preview['control']['status'], 'unchanged')
+        self.assertEqual({v['status'] for v in batch.preview['validation']}, {'unchanged'})
+
+    def test_validation_actions(self):
+        self.load(consolidated_workbook())
+        item = ValidationAction.objects.get(organization=self.org, number='01')
+        with self.assertRaises(ContextServiceError):  # done needs the evidence
+            save_validation(organization_id=self.org.id, by=self.hse, action=item, data={'status': 'done', 'note': ''})
+        with self.assertRaises(ContextServiceError):  # the workbook's note ('Not yet.') is not evidence
+            save_validation(organization_id=self.org.id, by=self.hse, action=item, data={'status': 'done'})
+        self.assertEqual(ValidationAction.objects.get(pk=item.pk).status, 'pending')
+        added = save_validation(organization_id=self.org.id, by=self.hse, data={'action': 'Check stores racking'})
+        self.assertEqual((added.number, added.status), ('03', 'pending'))
+        self.assertEqual(attention(self.org.id)['validation_open'], 3)
+        url = f'{API}/validation/{item.id}/'
+        self.assertEqual(client_for(self.viewer).get(f'{API}/validation/').status_code, 200)
+        self.assertEqual(client_for(self.viewer).patch(url, {'status': 'done'}, format='json').status_code, 403)
+        self.assertEqual(client_for(self.staff).get(f'{API}/validation/').status_code, 403)
+        done = client_for(self.hse).patch(url, {'status': 'done', 'note': 'Stores walk-through, 2 Dec'}, format='json')
+        self.assertEqual((done.status_code, done.json()['status_display']), (200, 'Done'))
+        self.assertEqual(attention(self.org.id)['validation_open'], 2)
 
 
 class RuleTests(HiraTestCase):

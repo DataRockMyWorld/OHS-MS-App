@@ -222,12 +222,14 @@ Every change writes a `ContextEvent`. See `docs/gps-remodel/10-milestone-8.md` a
 
 ### HIRA (GPS-HSP-612)
 
-`apps/risk_assessments`: assessment areas (workbook sheets) and hazards (rows) with permanent entry IDs
-(HO-001…; the workbook's "Ref (source)" repeats and is kept as a column). Uses the context app's
-matrix, `ContextEvent` history and import/export flow (`register='hira'`). Missing scores are "not
-scored", never 0; a High residual can't be accepted; residual ratings are indicative until controls are
-verified. Frontend `features/hira` reuses the context `RegisterTable` with the workbook's fills. See
-`docs/gps-remodel/11-milestone-9.md`.
+`apps/risk_assessments`: activity tabs (`HazardAssessment`, code A–G) and assessments (rows) under permanent master IDs
+(GPS-HIRA-001…; the approved register GPS-HSF-612-001 replaced the Rev02 HO-/PW-/FW- IDs, kept as `previous_ref`, with
+their history, verification and actions). The importer matches on master ID and carries a Rev02 entry over to its
+master ID. Uses the context app's matrix, `ContextEvent` history, document control (`register='hira'`) and import/export
+flow. Missing scores are "not scored", never 0; a High residual can't be accepted; residual ratings are indicative until
+controls are verified. `ValidationAction` mirrors the workbook's VALIDATION ACTIONS sheet (done needs fresh evidence).
+Frontend `features/hira` reuses the context `RegisterTable`, `DocumentControl` and entry layout. See
+`docs/gps-remodel/11-milestone-9.md` and `15-milestone-13.md`.
 
 ### Legal and other requirements (GPS-HSP-613)
 

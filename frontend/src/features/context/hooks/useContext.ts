@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { contextApi } from '../api/contextApi';
-import type { Issue, MatrixData, Party, ContextRegister, Risk, ScopeStatement, WithHistory } from '../types';
+import type { ContextRegister, ControlledRegister, Issue, MatrixData, Party, Risk, ScopeStatement, WithHistory } from '../types';
 
 type Params = Record<string, string | undefined>;
 
@@ -60,8 +60,16 @@ export function useRecordResidual(id: string) {
   return useContextMutation((data: Record<string, unknown>) => contextApi.residual(id, data));
 }
 
-export function useSaveControl(reg: ContextRegister) {
-  return useContextMutation((data: Record<string, unknown>) => contextApi.saveControl(reg, data));
+export function useSaveControl(reg: ControlledRegister) {
+  const qc = useQueryClient();
+  const save = useContextMutation((data: Record<string, unknown>) => contextApi.saveControl(reg, data));
+  return {
+    ...save,
+    // The HIRA page reads its document control from the HIRA summary.
+    mutate: (data: Record<string, unknown>, opts?: Parameters<typeof save.mutate>[1]) => save.mutate(data, {
+      ...opts, onSuccess: (...args) => { qc.invalidateQueries({ queryKey: ['hira'] }); opts?.onSuccess?.(...args); },
+    }),
+  };
 }
 
 export function useSummary() {

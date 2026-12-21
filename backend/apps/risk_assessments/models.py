@@ -1,10 +1,12 @@
 """
 The GPS HIRA register (GPS-HSP-612).
 
-HazardAssessment is one assessment area (a workbook sheet: Head Office,
-Pre-work, Field Work); Hazard is one row. The workbook's "Ref (source)" is a
-location/activity code shared by several rows, so each hazard also has its own
-permanent entry ID (HO-001 …). Missing scores mean "not scored", never zero.
+HazardAssessment is one assessment area (an activity tab of GPS-HSF-612-001:
+A - Field & Station …); Hazard is one row under its permanent master ID
+(GPS-HIRA-001 …). The "Source reference" (HO-03, S-02 …) is the location or
+activity code of the original assessment and repeats across rows. Entries
+carried over from the Operations Rev02 register keep their earlier entry ID
+(HO-001 …) as previous_ref. Missing scores mean "not scored", never zero.
 """
 import uuid
 
@@ -13,7 +15,7 @@ from django.db import models
 from django.db.models import Q
 
 from apps.context.models import RegisterEntry
-from .constants import Acceptance
+from .constants import Acceptance, ValidationStatus
 
 
 class HazardAssessment(models.Model):
@@ -45,7 +47,11 @@ class Hazard(RegisterEntry):
     organization = models.ForeignKey('core.Organization', on_delete=models.CASCADE, related_name='hazards')
     assessment = models.ForeignKey(HazardAssessment, on_delete=models.PROTECT, related_name='hazards')
     position = models.PositiveIntegerField(default=0, help_text='Row order within the assessment, as in the workbook')
-    source_ref = models.CharField(max_length=30, blank=True, help_text='Ref (source): the location/activity code')
+    previous_ref = models.CharField(max_length=30, blank=True,
+                                    help_text='Entry ID before the consolidated register (HO-001 …)')
+    category = models.CharField(max_length=120, blank=True, help_text='Category within the activity tab')
+    source_area = models.CharField(max_length=120, blank=True, help_text='Area of the original assessment')
+    source_ref = models.CharField(max_length=30, blank=True, help_text='Source reference: the location/activity code')
     activity = models.TextField(blank=True, help_text='Location / activity')
     hazard = models.TextField()
     hazardous_event = models.TextField(blank=True)
@@ -61,7 +67,8 @@ class Hazard(RegisterEntry):
     severity_basis = models.TextField(blank=True, help_text='Why the residual effect is lower than the initial effect')
     further_controls = models.TextField(blank=True, help_text='Further controls / action')
     responsible_function = models.CharField(max_length=255, blank=True)
-    review_status = models.TextField(blank=True)
+    review_status = models.TextField(blank=True, help_text='Status / verification')
+    original_source = models.CharField(max_length=255, blank=True, help_text='Workbook the assessment came from')
     # Residual ratings stay indicative until the existing controls are verified (HSP-612 §6).
     controls_verified_on = models.DateField(null=True, blank=True)
     controls_verified_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True,
@@ -107,3 +114,25 @@ class HiraReview(models.Model):
 
     class Meta:
         ordering = ['-held_on']
+
+
+class ValidationAction(models.Model):
+    """A row of the VALIDATION ACTIONS sheet: what must be checked before the HIRA is relied on."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    organization = models.ForeignKey('core.Organization', on_delete=models.CASCADE, related_name='hira_validations')
+    number = models.CharField(max_length=10)
+    area = models.CharField(max_length=120, blank=True)
+    action = models.TextField()
+    owner = models.CharField(max_length=255, blank=True)
+    status = models.CharField(max_length=12, choices=ValidationStatus.choices, default=ValidationStatus.PENDING)
+    note = models.TextField(blank=True, help_text='Verification note')
+    updated_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='+')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['number']
+        constraints = [models.UniqueConstraint(fields=['organization', 'number'], name='uniq_hira_validation_number')]
+
+    def __str__(self):
+        return f'{self.number} {self.action[:60]}'

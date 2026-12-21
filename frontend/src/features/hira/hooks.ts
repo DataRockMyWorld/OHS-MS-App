@@ -11,6 +11,7 @@ export const useHazard = (id?: string) =>
   useQuery({ queryKey: [...all, 'hazard', id], queryFn: () => hiraApi.hazard(id!), enabled: !!id });
 export const useHiraSummary = (assessment?: string) =>
   useQuery({ queryKey: [...all, 'summary', assessment ?? ''], queryFn: () => hiraApi.summary(assessment), staleTime: 30_000 });
+export const useValidation = () => useQuery({ queryKey: [...all, 'validation'], queryFn: hiraApi.validation });
 export const useHiraReviews = () => useQuery({ queryKey: [...all, 'reviews'], queryFn: hiraApi.reviews });
 
 /** Any HIRA write refreshes the register, the matrix counts and the overview. */
@@ -33,3 +34,5 @@ export const useVerifyControls = (id: string) =>
 export const useAddHiraReview = () => useHiraMutation((data: Record<string, unknown>) => hiraApi.addReview(data));
 export const useSaveArea = () =>
   useHiraMutation(({ id, data }: { id?: string; data: Record<string, string> }) => hiraApi.saveArea(id, data));
+export const useSaveValidation = () =>
+  useHiraMutation(({ id, data }: { id?: string; data: Record<string, string> }) => hiraApi.saveValidation(id, data));

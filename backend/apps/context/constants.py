@@ -22,7 +22,7 @@ REGISTER_DOCUMENT_NUMBERS = {
     Register.ISSUES: 'GPS-HSF-410-001',
     Register.PARTIES: 'GPS-HSF-420-001',
     Register.RISKS: 'GPS-HSF-610-001',
-    Register.HIRA: 'GPS HIRA',
+    Register.HIRA: 'GPS-HSF-612-001',
     Register.LEGAL: 'GPS-HSF-615-01',
     Register.OBJECTIVES: 'GPS-HSF-620',
 }

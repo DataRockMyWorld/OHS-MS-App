@@ -1,5 +1,5 @@
 import apiClient from '@/lib/axios';
-import type { Area, Hazard, HazardDetail, HiraReview, HiraSummary } from './types';
+import type { Area, Hazard, HazardDetail, HiraReview, HiraSummary, ValidationAction } from './types';
 
 type Params = Record<string, string | undefined>;
 const clean = (p?: Params) => Object.fromEntries(Object.entries(p ?? {}).filter(([, v]) => v));
@@ -18,5 +18,9 @@ export const hiraApi = {
   summary: (assessment?: string) =>
     apiClient.get<HiraSummary>('/hira/summary/', { params: clean({ assessment }) }).then((r) => r.data),
   reviews: () => apiClient.get<HiraReview[]>('/hira/reviews/').then((r) => r.data),
+  validation: () => apiClient.get<ValidationAction[]>('/hira/validation/').then((r) => r.data),
+  saveValidation: (id: string | undefined, data: Partial<ValidationAction>) =>
+    (id ? apiClient.patch<ValidationAction>(`/hira/validation/${id}/`, data)
+      : apiClient.post<ValidationAction>('/hira/validation/', data)).then((r) => r.data),
   addReview: (data: Record<string, unknown>) => apiClient.post<HiraReview>('/hira/reviews/', data).then((r) => r.data),
 };

@@ -2,8 +2,9 @@
 HIRA register rules (GPS-HSP-612).
 
 - Only the HSE Manager (ohs.manage) changes the HIRA; registers.view reads it.
-- Entry IDs (HO-001 …) are permanent and never reused; the workbook's
-  "Ref (source)" is kept as the location/activity code.
+- Master IDs (GPS-HIRA-001 …) are permanent and never reused; an entry
+  carried over from the Rev02 register keeps its earlier ID (HO-001 …) as
+  previous_ref. The "Source reference" is kept as the location/activity code.
 - Scores run 1–5, both or neither; a missing score is "not scored", never 0.
 - Ratings and bands come from the organization's matrix (shared with the risk
   & opportunity register) and are never stored.
@@ -27,15 +28,16 @@ from apps.context.models import ContextEvent
 from apps.context.services import (
     ContextServiceError, _check_pair, _plain, matrix, require_manager,
 )
-from .constants import HIRA_REVIEW_INTERVAL_DAYS, REVIEW_DUE_SOON_DAYS, Acceptance
-from .models import Hazard, HazardAssessment, HiraReview
+from .constants import HIRA_REVIEW_INTERVAL_DAYS, MASTER_PREFIX, REVIEW_DUE_SOON_DAYS, Acceptance, ValidationStatus
+from .models import Hazard, HazardAssessment, HiraReview, ValidationAction
 
 HAZARD_FIELDS = [
-    'ref', 'assessment', 'position', 'source_ref', 'activity', 'hazard', 'hazardous_event', 'causes', 'consequences',
+    'ref', 'previous_ref', 'assessment', 'position', 'category', 'source_area', 'source_ref', 'activity', 'hazard', 'hazardous_event', 'causes', 'consequences',
     'persons_exposed', 'initial_probability', 'initial_effect', 'preventive_controls', 'protective_controls',
     'residual_probability', 'residual_effect', 'severity_basis', 'further_controls', 'responsible_function',
-    'review_status', 'acceptance', 'acceptance_note', 'owner', 'review_due',
+    'review_status', 'original_source', 'acceptance', 'acceptance_note', 'owner', 'review_due',
 ]
+VALIDATION_FIELDS = ['number', 'area', 'action', 'owner', 'status', 'note']
 
 # HSP-612 §11: what each HIRA record states. Shown as "to complete", never blocking.
 REQUIRED_DETAIL = [('persons_exposed', 'persons exposed'), ('owner', 'owner'), ('review_due', 'review date')]
@@ -98,10 +100,29 @@ def save_assessment(*, organization_id, data: dict, by, assessment: HazardAssess
     return assessment
 
 
+@transaction.atomic
+def retire_assessment(assessment: HazardAssessment, *, by) -> None:
+    """An area no longer in the register; only once it has no live entries."""
+    require_manager(by)
+    if assessment.hazards.filter(is_deleted=False).exists():
+        raise ContextServiceError(f'{assessment.code} {assessment.title} still has entries; move or delete them first.')
+    assessment.is_deleted = True
+    assessment.save(update_fields=['is_deleted', 'updated_at'])
+
+
 # ── Hazards ─────────────────────────────────────────────────────────────────────
 
+def uses_master_ids(organization_id) -> bool:
+    return Hazard.objects.filter(organization_id=organization_id, ref__startswith=f'{MASTER_PREFIX}-').exists()
+
+
 def next_ref(organization_id, code: str) -> str:
-    """Next free entry ID; deleted rows keep theirs, so IDs are never reused."""
+    """Next free entry ID; deleted rows keep theirs, so IDs are never reused.
+
+    Once the register uses master IDs, every new entry takes the next GPS-HIRA number, whatever its area.
+    """
+    if uses_master_ids(organization_id):
+        code = MASTER_PREFIX
     pattern = re.compile(rf'^{re.escape(code)}-(\d+)$')
     numbers = [int(m.group(1)) for ref in Hazard.objects.filter(organization_id=organization_id,
                                                                  ref__startswith=f'{code}-').values_list('ref', flat=True)
@@ -209,6 +230,55 @@ def verify_controls(*, hazard: Hazard, evidence: str, verified_on: date, by) -> 
     return hazard
 
 
+# ── Validation actions ─────────────────────────────────────────────────────────
+
+def _validation_snapshot(v: ValidationAction) -> dict:
+    return {f: _plain(getattr(v, f)) for f in VALIDATION_FIELDS}
+
+
+@transaction.atomic
+def save_validation(*, organization_id, data: dict, by, action: ValidationAction | None = None, batch=None,
+                    note: str = '') -> ValidationAction:
+    """A validation action (VALIDATION ACTIONS sheet); every change is in the HIRA history."""
+    require_manager(by)
+    unknown = set(data) - set(VALIDATION_FIELDS)
+    if unknown:
+        raise ContextServiceError(f"Unknown fields: {', '.join(sorted(unknown))}.")
+    creating = action is None
+    before = {} if creating else _validation_snapshot(action)
+    if creating:
+        action = ValidationAction(organization_id=organization_id)
+    for field, value in data.items():
+        setattr(action, field, '' if value is None else value)
+    action.number = str(action.number or '').strip()
+    if not action.number:
+        last = [int(n) for n in ValidationAction.objects.filter(organization_id=organization_id)
+                .values_list('number', flat=True) if str(n).isdigit()]
+        action.number = f'{(max(last) + 1 if last else 1):02d}'
+    if not action.action.strip():
+        raise ContextServiceError('State the validation action.')
+    if action.status not in ValidationStatus.values:
+        raise ContextServiceError('Choose a status: pending, in progress, deferred or done.')
+    # Done needs evidence written when it is marked done: a note already there (e.g. the workbook's caveat) is not it.
+    if action.status == ValidationStatus.DONE and (not action.note.strip() or (
+            before.get('status') not in (None, ValidationStatus.DONE) and action.note.strip() == (before.get('note') or '').strip())):
+        raise ContextServiceError('Record what was verified, and the evidence, when marking it done.')
+    clash = ValidationAction.objects.filter(organization_id=organization_id, number=action.number).exclude(pk=action.pk)
+    if clash.exists():
+        raise ContextServiceError(f'Validation action {action.number} already exists.')
+    action.updated_by = by
+    action.save()
+    after = _validation_snapshot(action)
+    changes = {f: [before.get(f), after[f]] for f in VALIDATION_FIELDS
+               if before.get(f) != after[f] and not (creating and after[f] in (None, ''))}
+    if creating or changes:
+        kind = EventKind.IMPORTED if batch else (EventKind.CREATED if creating else EventKind.UPDATED)
+        ContextEvent.objects.create(organization_id=organization_id, register=Register.HIRA, entry_id=action.pk,
+                                    ref=f'Validation {action.number}', kind=kind, changes=changes,
+                                    import_batch=batch, actor=by, note=note)
+    return action
+
+
 # ── Six-monthly review and attention ───────────────────────────────────────────
 
 @transaction.atomic
@@ -241,4 +311,6 @@ def attention(organization_id, today: date | None = None) -> dict:
         'reviews_due': sum(1 for h in hazards if h.review_due and h.review_due <= today + timedelta(days=REVIEW_DUE_SOON_DAYS)),
         'hira_review_due': bool(hazards and (latest is None or latest <= today + timedelta(days=REVIEW_DUE_SOON_DAYS))),
         'hira_review_next': latest.isoformat() if latest else None,
+        'validation_open': ValidationAction.objects.filter(organization_id=organization_id)
+        .exclude(status=ValidationStatus.DONE).count(),
     }

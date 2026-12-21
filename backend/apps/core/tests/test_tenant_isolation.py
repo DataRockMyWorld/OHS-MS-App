@@ -25,7 +25,7 @@ from apps.investigations.services import InvestigationService
 from apps.legal.models import LegalSource, Requirement
 from apps.objectives.models import Indicator, Objective, ObjectiveYear, ProgrammeStep
 from apps.observations.services import IssueService, PotentialIncidentService
-from apps.risk_assessments.models import Hazard, HazardAssessment
+from apps.risk_assessments.models import Hazard, HazardAssessment, ValidationAction
 
 
 class TenantIsolationTests(TestCase):
@@ -58,6 +58,7 @@ class TenantIsolationTests(TestCase):
         cls.hazard_a = Hazard.objects.create(
             organization=cls.org_a, assessment=cls.hira_a, ref='HO-001', hazard='A only', created_by=cls.admin_a,
         )
+        cls.validation_a = ValidationAction.objects.create(organization=cls.org_a, number='01', action='A only')
         cls.audit_a = Audit.objects.create(
             organization=cls.org_a, title='A audit', planned_date=today, created_by=cls.admin_a,
         )
@@ -195,6 +196,15 @@ class TenantIsolationTests(TestCase):
         self.assertEqual(client.delete(f'/api/v1/context/issues/{self.issue_a.id}/').status_code, 404)
         self.assertEqual(client.post(f'/api/v1/context/imports/{self.context_import_a.id}/apply/').status_code, 404)
         self.assertFalse(ContextIssue.objects.get(id=self.issue_a.id).is_deleted)
+
+    def test_hira_validation_actions_stay_in_their_organization(self):
+        client = client_for(self.admin_b)
+        self.assertEqual(client.get('/api/v1/hira/validation/').json(), [])
+        response = client.patch(f'/api/v1/hira/validation/{self.validation_a.id}/', {'status': 'done', 'note': 'x'},
+                                format='json')
+        self.assertEqual(response.status_code, 404)
+        self.validation_a.refresh_from_db()
+        self.assertEqual(self.validation_a.status, 'pending')
 
     def test_dashboard_counts_only_own_organization(self):
         IncidentService.create_incident(

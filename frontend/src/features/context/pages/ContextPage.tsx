@@ -64,7 +64,7 @@ export function Toolbar({ placeholder, full, scopes = SCOPES, children }: { plac
 }
 
 /** Phones: one card per row, in the same sections. */
-function Cards<T extends { id: string; ref: string }>({ sections, to, title, meta }: {
+export function Cards<T extends { id: string; ref: string }>({ sections, to, title, meta }: {
   sections: Section<T>[]; to: (row: T) => string; title: (row: T) => string; meta: (row: T) => ReactNode;
 }) {
   return (

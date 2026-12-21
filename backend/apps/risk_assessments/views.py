@@ -15,13 +15,14 @@ from apps.context.services import matrix
 from apps.context.views import RegisterPermission, service_call
 from apps.core.permissions import requires
 from .constants import REVIEW_DUE_SOON_DAYS
-from .models import Hazard, HazardAssessment, HiraReview
+from .models import Hazard, HazardAssessment, HiraReview, ValidationAction
 from .serializers import (
-    AssessmentWriteSerializer, HazardWriteSerializer, ReviewSerializer, VerifySerializer, assessment_data, hazard_data,
-    review_data,
+    AssessmentWriteSerializer, HazardWriteSerializer, ReviewSerializer, ValidationWriteSerializer, VerifySerializer,
+    assessment_data, hazard_data, review_data, validation_data,
 )
 from .services import (
-    attention, delete_hazard, incomplete_q, live_hazards, save_assessment, save_hazard, save_review, verify_controls,
+    attention, delete_hazard, incomplete_q, live_hazards, save_assessment, save_hazard, save_review, save_validation,
+    verify_controls,
 )
 
 
@@ -67,7 +68,7 @@ class HazardViewSet(viewsets.GenericViewSet):
         if p.get('assessment'):
             qs = qs.filter(assessment_id=p['assessment'])
         if q := p.get('q', '').strip():
-            qs = qs.filter(Q(ref__icontains=q) | Q(source_ref__icontains=q) | Q(activity__icontains=q)
+            qs = qs.filter(Q(ref__icontains=q) | Q(previous_ref__icontains=q) | Q(source_ref__icontains=q) | Q(activity__icontains=q)
                            | Q(hazard__icontains=q) | Q(hazardous_event__icontains=q) | Q(consequences__icontains=q))
         if p.get('unscored') == '1':
             qs = qs.filter(Q(initial_probability__isnull=True) | Q(residual_probability__isnull=True))
@@ -154,6 +155,31 @@ class ReviewViewSet(viewsets.GenericViewSet):
         return error or Response(review_data(review), status=status.HTTP_201_CREATED)
 
 
+class ValidationViewSet(viewsets.GenericViewSet):
+    """VALIDATION ACTIONS: what must be checked before the HIRA is relied on. HSE edits; readers see them."""
+    permission_classes = [RegisterPermission]
+    pagination_class = None
+
+    def get_queryset(self):
+        return ValidationAction.objects.filter(organization_id=self.request.user.organization_id).select_related('updated_by')
+
+    def list(self, request):
+        return Response([validation_data(v) for v in self.get_queryset()])
+
+    def _write(self, request, item=None):
+        s = ValidationWriteSerializer(data=request.data, partial=item is not None)
+        s.is_valid(raise_exception=True)
+        saved, error = service_call(lambda: save_validation(organization_id=request.user.organization_id,
+                                                            data=dict(s.validated_data), by=request.user, action=item))
+        return error or Response(validation_data(saved), status=status.HTTP_200_OK if item else status.HTTP_201_CREATED)
+
+    def create(self, request):
+        return self._write(request)
+
+    def partial_update(self, request, pk=None):
+        return self._write(request, get_object_or_404(self.get_queryset(), pk=pk))
+
+
 class SummaryView(APIView):
     """Attention counts and the matrix heat map: hazards per cell, initial and residual."""
     permission_classes = [requires(read=Capability.REGISTERS_VIEW)]
@@ -170,5 +196,6 @@ class SummaryView(APIView):
                 key = f'{p}-{e}' if p and e else 'unscored'
                 heat[which][key] = heat[which].get(key, 0) + 1
         latest = HiraReview.objects.filter(organization_id=org_id).select_related('recorded_by').first()
+        from apps.context.control import controls
         return Response({'attention': attention(org_id), 'heat': heat,
-                         'last_review': review_data(latest) if latest else None})
+                         'last_review': review_data(latest) if latest else None, 'control': controls(org_id)['hira']})
