@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { hasCapability } from '@/lib/permissions';
@@ -10,7 +10,10 @@ import {
 import { EntryFields } from '../components/EntryForm';
 import { ISSUE_GROUPS, PARTY_GROUPS, riskGroups, toPayload, toValues, type Values } from '../components/fields';
 import { History, RatingChip } from '../components/parts';
-import { EFFECTIVENESS_LABELS, EFFECT_LABELS, PROBABILITY_LABELS, type Rating, type ContextRegister, type Risk } from '../types';
+import {
+  EFFECTIVENESS_LABELS, EFFECT_LABELS, PROBABILITY_LABELS, type ContextRegister, type Issue, type Party, type Rating, type Risk,
+  type WithHistory,
+} from '../types';
 
 const TITLES: Record<ContextRegister, string> = { issues: 'Issue', parties: 'Interested party', risks: 'Risk & opportunity entry' };
 
@@ -31,8 +34,8 @@ function SourcePicker({ values, onChange }: { values: Values; onChange: (name: s
   const { data: parties = [] } = useRegister('parties');
   const kind = values.source_issue ? 'issue' : values.source_party ? 'party' : (values._source_kind as string) ?? '';
   return (
-    <section className="card p-4 sm:p-5 grid gap-3 sm:grid-cols-2">
-      <p className="kicker sm:col-span-2">Source (4.1 issue or 4.2 interested party)</p>
+    <section className="card p-4 sm:p-5 grid gap-3">
+      <p className="kicker">Source (4.1 issue or 4.2 interested party)</p>
       <div>
         <label className={label} htmlFor="src-kind">Comes from</label>
         <select id="src-kind" className={input} value={kind} onChange={(e) => {
@@ -169,6 +172,122 @@ function Residual({ entry, manager }: { entry: Risk; manager: boolean }) {
   );
 }
 
+const CHIP = 'inline-flex items-center rounded-sm border px-2 py-0.5 text-xs';
+const NEUTRAL_CHIP = `${CHIP} border-neutral-400 text-neutral-700`;
+const STATUS_CHIP: Record<string, string> = {
+  open: `${CHIP} border-accent-400 bg-accent-100 text-accent-800`,
+  closed: `${CHIP} border-emerald-600 bg-emerald-50 text-emerald-900`,
+  na: NEUTRAL_CHIP,
+};
+const REGISTER_DOC: Record<ContextRegister, string> = { issues: 'GPS-HSF-410-001', parties: 'GPS-HSF-420-001', risks: 'GPS-HSF-610-001' };
+const LIST_NAME: Record<ContextRegister, string> = { issues: 'Issues', parties: 'Interested parties', risks: 'Risks & opportunities' };
+
+type AnyEntry = WithHistory<Issue | Party | Risk>;
+
+function headline(register: ContextRegister, entry: AnyEntry): string {
+  if (register === 'issues') return (entry as Issue).description;
+  if (register === 'parties') return (entry as Party).name;
+  const r = entry as Risk;
+  return r.risk || r.opportunity || 'Risk & opportunity entry';
+}
+
+/** Ref, the entry's own words as the title, and its classification as chips (documents detail pattern). */
+function EntryHeader({ register, entry, actions }: { register: ContextRegister; entry: AnyEntry | null; actions: ReactNode }) {
+  const issue = register === 'issues' && entry ? (entry as Issue) : null;
+  const party = register === 'parties' && entry ? (entry as Party) : null;
+  const risk = register === 'risks' && entry ? (entry as Risk) : null;
+  const scope = issue?.scope ?? party?.scope ?? risk?.source?.scope;
+  const status = issue ?? risk;
+  return (
+    <header className="card space-y-3 px-5 py-5 lg:px-7">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="font-mono text-[12px] font-semibold text-neutral-600">
+          {entry ? entry.ref : 'New'}<span className="font-normal"> · {TITLES[register]} · {REGISTER_DOC[register]}</span>
+        </p>
+        <div className="flex gap-2">{actions}</div>
+      </div>
+      <h1 className="font-heading text-[24px] font-medium leading-snug text-ink lg:text-[26px]">
+        {entry ? headline(register, entry) : `New ${TITLES[register].toLowerCase()}`}
+      </h1>
+      {entry && (
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          {status && <span className={STATUS_CHIP[status.status] ?? NEUTRAL_CHIP}>{status.status_display}</span>}
+          {scope && <span className={NEUTRAL_CHIP}>{scope === 'internal' ? 'Internal' : 'External'}</span>}
+          {issue?.swot && <span className={NEUTRAL_CHIP}>{issue.swot_display}</span>}
+          {party?.priority && <span className={NEUTRAL_CHIP}>{party.priority_display}</span>}
+          {party && <span className={party.legal_verified ? `${CHIP} border-emerald-600 bg-emerald-50 text-emerald-900` : NEUTRAL_CHIP}>
+            {party.legal_verified ? 'Legal applicability verified' : 'Legal applicability to verify'}</span>}
+          {risk && <><RatingChip rating={risk.rating} prefix="Current" /><RatingChip rating={risk.predicted} prefix="Predicted" />
+            <RatingChip rating={risk.residual} prefix="Verified" /></>}
+          {issue?.recorded_on && <span className="text-neutral-700">Recorded {formatDate(issue.recorded_on)}</span>}
+          {entry.updated_at && <span className="text-neutral-600">Updated {formatDate(entry.updated_at)}{entry.updated_by && ` by ${entry.updated_by}`}</span>}
+        </div>
+      )}
+      {entry && entry.missing.length > 0 && (
+        <p className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          Still to complete (GPS-HSP-400): {entry.missing.join(', ')}.
+        </p>
+      )}
+    </header>
+  );
+}
+
+/** Side card: the 6.1 entry an issue or party feeds, or where a risk entry comes from. */
+function Links({ register, entry, manager }: { register: ContextRegister; entry: AnyEntry; manager: boolean }) {
+  if (register === 'risks') {
+    const src = (entry as Risk).source;
+    return (
+      <section className="card p-4 sm:p-5 space-y-2 text-sm">
+        <p className="kicker">Source</p>
+        {src ? (
+          <>
+            <p className="text-xs text-neutral-600">{src.kind === 'issue' ? 'Internal or external issue (4.1)' : 'Interested party (4.2)'}</p>
+            <p><Link className="link font-medium" to={`/context/${src.kind === 'issue' ? 'issues' : 'parties'}/${src.id}`}>{src.ref}</Link>{' '}
+              <span className="text-neutral-800">{src.label}</span></p>
+          </>
+        ) : <p className="text-neutral-600">No 4.1 or 4.2 source: another risk or opportunity.</p>}
+      </section>
+    );
+  }
+  const linked = entry.risk_entry;
+  return (
+    <section className="card p-4 sm:p-5 space-y-2 text-sm">
+      <p className="kicker">Risks & opportunities (6.1)</p>
+      {linked ? (
+        <p>Assessed in <Link className="link font-medium" to={`/context/risks/${linked.id}`}>{linked.ref}</Link> of the risk register.</p>
+      ) : (
+        <>
+          <p className="text-neutral-600">Not assessed in the risk register. Not every issue or party needs an entry.</p>
+          {manager && (
+            <Link className={cn(secondary, 'mt-1')} to={`/context/risks/new?${register === 'issues' ? 'issue' : 'party'}=${entry.id}`}>Assess it (6.1)</Link>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function TrackedActions({ entry, canRaise }: { entry: WithHistory<Risk>; canRaise: boolean }) {
+  return (
+    <section className="card p-4 sm:p-5 space-y-3 text-sm">
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="kicker">Tracked actions</p>
+        {canRaise && <Link className="link text-sm" to={`/corrective-actions/new?context_risk=${entry.id}`}>Raise an action</Link>}
+      </div>
+      {entry.actions?.length ? (
+        <ul className="divide-y divide-divider">
+          {entry.actions.map((a) => (
+            <li key={a.id} className="py-2">
+              <Link className="link" to={`/corrective-actions/${a.id}`}>{a.reference_number}</Link> {a.title}
+              <span className="block text-xs text-neutral-600">{a.status_display}{a.target_date && ` · due ${formatDate(a.target_date)}`}</span>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="text-neutral-600">None yet. Planned actions are register text until raised here, each with an owner, due date and effectiveness measure (HSP-610 §9).</p>}
+    </section>
+  );
+}
+
 /** One register entry: read, edit (HSE), and for risk entries the effectiveness reviews and actions. */
 export default function EntryPage({ register }: { register: ContextRegister }) {
   const { id } = useParams();
@@ -208,8 +327,16 @@ export default function EntryPage({ register }: { register: ContextRegister }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [entry, creating, register]);
 
-  if (!creating && isLoading) return <p className="px-8 py-8 text-sm text-neutral-600">Loading…</p>;
-  if (!creating && !entry) return <p className="px-8 py-8 text-sm text-neutral-600">Not found.</p>;
+  const back = register === 'risks' ? '/context/risks' : `/context?tab=${register}`;
+  if (!creating && isLoading) return <p className="px-4 py-8 text-sm text-neutral-600 lg:px-8">Loading…</p>;
+  if (!creating && !entry) {
+    return (
+      <div className="px-4 py-8 lg:px-8">
+        <p className="text-sm text-neutral-700">This entry isn’t available. It may have been deleted.</p>
+        <Link to={back} className="link text-sm">Back to {LIST_NAME[register].toLowerCase()}</Link>
+      </div>
+    );
+  }
 
   const change = (name: string, v: unknown) => setValues((prev) => ({ ...prev, [name]: v }));
   const submit = () => {
@@ -225,89 +352,72 @@ export default function EntryPage({ register }: { register: ContextRegister }) {
       },
     });
   };
-  const back = register === 'risks' ? '/context/risks' : `/context?tab=${register}`;
-  const risk = register === 'risks' && entry ? (entry as unknown as Risk) : null;
-  const heading = creating ? `New ${TITLES[register].toLowerCase()}` : `${entry!.ref} · ${TITLES[register]}`;
+  const cancel = () => {
+    save.reset();
+    if (creating) navigate(back);
+    else setEditing(false);
+  };
+  const current = (entry ?? null) as AnyEntry | null;
+  const risk = register === 'risks' && entry ? (entry as unknown as WithHistory<Risk>) : null;
+  const fieldProps = { groups, entry: entry as unknown as Record<string, unknown>, values, onChange: change, editing };
+
+  const actions = editing ? (
+    <>
+      <button type="button" className={secondary} onClick={cancel}>Cancel</button>
+      <button type="button" className={primary} onClick={submit} disabled={save.isPending}>
+        {save.isPending ? 'Saving…' : creating ? 'Add to register' : 'Save changes'}
+      </button>
+    </>
+  ) : manager && entry ? (
+    <>
+      <button type="button" className={primary} onClick={() => setEditing(true)}>Edit</button>
+      <button type="button" className={secondary} disabled={remove.isPending} onClick={() => {
+        if (window.confirm(`Delete ${entry.ref}? It stays in the history and its ref is never reused.`)) {
+          remove.mutate(entry.id, { onSuccess: () => navigate(back) });
+        }
+      }}>Delete</button>
+    </>
+  ) : null;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4 px-4 py-5 lg:px-8 lg:py-8">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <Link to={back} className="link text-sm">← {register === 'issues' ? 'Issues' : register === 'parties' ? 'Interested parties' : 'Risks & opportunities'}</Link>
-          <h1 className="mt-1 font-heading text-[26px] font-medium text-ink">{heading}</h1>
-          {entry && entry.missing.length > 0 && (
-            <p className="text-sm text-amber-800">Still to complete (GPS-HSP-400): {entry.missing.join(', ')}.</p>
-          )}
-          {risk?.source && (
-            <p className="text-sm text-neutral-600">From {risk.source.kind === 'issue' ? 'issue' : 'interested party'}{' '}
-              <Link className="link" to={`/context/${risk.source.kind === 'issue' ? 'issues' : 'parties'}/${risk.source.id}`}>{risk.source.ref}</Link>{' '}
-              {risk.source.label.slice(0, 100)}</p>
-          )}
-          {entry && 'risk_entry' in entry && entry.risk_entry && (
-            <p className="text-sm text-neutral-600">Risk & opportunity entry: <Link className="link" to={`/context/risks/${entry.risk_entry.id}`}>{entry.risk_entry.ref}</Link></p>
-          )}
-          {entry && 'risk_entry' in entry && !entry.risk_entry && manager && register !== 'risks' && (
-            <p className="text-sm text-neutral-600">No risk & opportunity entry yet. <Link className="link" to={`/context/risks/new?${register === 'issues' ? 'issue' : 'party'}=${entry.id}`}>Assess it (6.1)</Link></p>
-          )}
-        </div>
-        {manager && !editing && entry && (
-          <div className="flex gap-2">
-            <button type="button" className={primary} onClick={() => setEditing(true)}>Edit</button>
-            <button type="button" className={secondary} onClick={() => {
-              if (window.confirm(`Delete ${entry.ref}? It stays in the history and its ref is never reused.`)) {
-                remove.mutate(entry.id, { onSuccess: () => navigate(back) });
-              }
-            }}>Delete</button>
-          </div>
-        )}
+    <div className="mx-auto max-w-6xl px-4 py-5 lg:px-8 lg:py-8">
+      <Link to={back} className="link text-sm">← {LIST_NAME[register]}</Link>
+      <div className="mt-4 space-y-3">
+        <EntryHeader register={register} entry={current} actions={actions} />
+        {remove.error && <p role="alert" className="rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">{apiError(remove.error)}</p>}
+        {save.error && <p role="alert" className="rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">{apiError(save.error)}</p>}
       </div>
-      {remove.error && <p role="alert" className="text-sm text-red-700">{apiError(remove.error)}</p>}
 
-      {risk && !editing && (
-        <div className="flex flex-wrap gap-3 text-sm">
-          <span>Current <RatingChip rating={risk.rating} /></span>
-          <span>Predicted <RatingChip rating={risk.predicted} /></span>
-          <span>Verified residual <RatingChip rating={risk.residual} /></span>
-        </div>
-      )}
-
-      {register === 'risks' && editing && <SourcePicker values={values} onChange={change} />}
-      <EntryFields groups={groups} entry={entry as unknown as Record<string, unknown>} values={values} onChange={change} editing={editing} />
-
-      {editing && (
-        <div className="sticky bottom-0 -mx-4 flex flex-wrap items-center gap-2 border-t border-divider bg-canvas/95 px-4 py-3 lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:p-0">
-          <button type="button" className={primary} onClick={submit} disabled={save.isPending}>{creating ? 'Add to register' : 'Save changes'}</button>
-          <button type="button" className={secondary} onClick={() => (creating ? navigate(back) : setEditing(false))}>Cancel</button>
-          {save.error && <p role="alert" className="text-sm text-red-700">{apiError(save.error)}</p>}
-        </div>
-      )}
-
-      {risk && !editing && (
-        <>
-          <Quarters entry={risk} manager={manager} />
-          <Residual entry={risk} manager={manager} />
-          <section className="card p-4 sm:p-5 space-y-2 text-sm">
-            <div className="flex items-baseline justify-between gap-2">
-              <p className="kicker">Tracked actions</p>
-              {hasCapability(user, 'actions.raise') && (
-                <Link className="link" to={`/corrective-actions/new?context_risk=${risk.id}`}>Raise an action</Link>
-              )}
+      <div className="mt-5 grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-5">
+          <EntryFields {...fieldProps} place="main" />
+          {risk && !editing && (
+            <>
+              <Quarters entry={risk} manager={manager} />
+              <Residual entry={risk} manager={manager} />
+            </>
+          )}
+          {editing && (
+            <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center justify-end gap-2 border-t border-divider bg-canvas/95 px-4 py-3 backdrop-blur lg:mx-0 lg:rounded lg:border lg:bg-paper">
+              <span className="mr-auto text-xs text-neutral-600">{creating ? 'The ref is given when you add it, if left blank.' : 'Every change is kept in the history.'}</span>
+              <button type="button" className={secondary} onClick={cancel}>Cancel</button>
+              <button type="button" className={primary} onClick={submit} disabled={save.isPending}>
+                {save.isPending ? 'Saving…' : creating ? 'Add to register' : 'Save changes'}
+              </button>
             </div>
-            <p className="text-xs text-neutral-600">Each action needs an owner, due date and effectiveness measure (HSP-610 §9).</p>
-            {entry && 'actions' in entry && entry.actions?.length ? (
-              <ul className="divide-y divide-divider">
-                {entry.actions.map((a) => (
-                  <li key={a.id} className="flex flex-wrap justify-between gap-2 py-2">
-                    <Link className="link" to={`/corrective-actions/${a.id}`}>{a.reference_number} {a.title}</Link>
-                    <span className="text-xs text-neutral-600">{a.status_display}{a.target_date && ` · due ${formatDate(a.target_date)}`}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="text-neutral-600">None yet. The planned actions above are text from the register until raised here.</p>}
-          </section>
-        </>
-      )}
-      {entry && !editing && <History events={entry.history} />}
+          )}
+          {current && !editing && <div className="hidden lg:block"><History events={current.history} /></div>}
+        </div>
+
+        <aside className="min-w-0 space-y-5">
+          {register === 'risks' && editing && <SourcePicker values={values} onChange={change} />}
+          {current && !editing && <Links register={register} entry={current} manager={manager} />}
+          <EntryFields {...fieldProps} place="side" />
+          {risk && !editing && <TrackedActions entry={risk} canRaise={hasCapability(user, 'actions.raise')} />}
+        </aside>
+        {/* On phones the history comes after the side panel. */}
+        {current && !editing && <div className="min-w-0 lg:hidden"><History events={current.history} /></div>}
+      </div>
     </div>
   );
 }

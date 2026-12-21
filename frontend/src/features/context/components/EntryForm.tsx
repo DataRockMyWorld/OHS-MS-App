@@ -8,14 +8,14 @@ import type { Field, Group, Values } from './fields';
 function Display({ field, entry }: { field: Field; entry: Record<string, unknown> }) {
   const v = entry[field.name];
   let text: ReactNode = v as ReactNode;
-  if (v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length)) text = <span className="text-neutral-500">—</span>;
+  if (v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length)) text = <span className="text-sm text-neutral-500">Not recorded</span>;
   else if (field.kind === 'user') text = (v as { full_name: string }).full_name;
   else if (field.kind === 'department') text = (v as { name: string }).name;
   else if (field.kind === 'departments') text = (v as { name: string }[]).map((d) => d.name).join(', ');
   else if (field.kind === 'date') text = formatDate(v as string);
   else if (field.kind === 'checkbox') text = v ? 'Yes' : 'No';
   else if (field.kind === 'select' || field.kind === 'score') text = field.options?.find(([k]) => k === String(v))?.[1] ?? String(v);
-  return <dd className="whitespace-pre-line text-sm text-ink">{text}</dd>;
+  return <dd className="mt-1 whitespace-pre-line text-[15px] leading-relaxed text-ink">{text}</dd>;
 }
 
 function Control({ field, value, onChange }: { field: Field; value: unknown; onChange: (v: unknown) => void }) {
@@ -70,35 +70,43 @@ function Control({ field, value, onChange }: { field: Field; value: unknown; onC
   }
 }
 
-/** Grouped register fields: read-only for readers, inputs while editing. */
-export function EntryFields({ groups, entry, values, onChange, editing }: {
+/**
+ * Grouped register fields: read-only for readers, inputs while editing. ``place`` picks the
+ * main column or the side panel (groups marked ``side``); without it every group is shown.
+ * Groups marked ``editOnly`` are hidden when reading (their values are in the page header).
+ */
+export function EntryFields({ groups, entry, values, onChange, editing, place }: {
   groups: Group[]; entry?: Record<string, unknown>; values: Values; onChange: (name: string, v: unknown) => void; editing: boolean;
+  place?: 'main' | 'side';
 }) {
+  const shown = groups.filter((g) => (editing || !g.editOnly) && (!place || !!g.side === (place === 'side')));
   return (
     <>
-      {groups.map((g) => (
-        <section key={g.title} className="card p-4 sm:p-5 space-y-3">
-          <div>
-            <p className="kicker">{g.title}</p>
-            {g.note && <p className="mt-1 text-xs text-neutral-600">{g.note}</p>}
-          </div>
-          <dl className="grid gap-x-5 gap-y-3 sm:grid-cols-2">
-            {g.fields.map((f) => (
-              <div key={f.name} className={cn(f.wide && 'sm:col-span-2')}>
-                <dt className={editing ? undefined : 'text-xs text-neutral-600'}>
-                  {editing ? <label htmlFor={`f-${f.name}`} className={labelClass}>{f.label}</label> : f.label}
-                </dt>
-                {editing
-                  ? <Control field={f} value={values[f.name]} onChange={(v) => onChange(f.name, v)} />
-                  : entry && <Display field={f} entry={entry} />}
-                {editing && f.help && <p className="mt-1 text-xs text-neutral-600">{f.help}</p>}
-              </div>
-            ))}
-            {g.after?.(values)}
-          </dl>
-        </section>
-      ))}
+      {shown.map((g) => {
+        const narrow = place === 'side';
+        return (
+          <section key={g.title} className="card p-4 sm:p-5 space-y-4">
+            <div>
+              <p className="kicker">{g.title}</p>
+              {g.note && <p className="mt-1 text-xs leading-relaxed text-neutral-600">{g.note}</p>}
+            </div>
+            <dl className={cn('grid gap-x-6 gap-y-4', !narrow && 'sm:grid-cols-2')}>
+              {g.fields.filter((f) => editing || !f.title).map((f) => (
+                <div key={f.name} className={cn(!narrow && f.wide && 'sm:col-span-2')}>
+                  <dt className={editing ? undefined : 'text-xs text-neutral-600'}>
+                    {editing ? <label htmlFor={`f-${f.name}`} className={labelClass}>{f.label}</label> : f.label}
+                  </dt>
+                  {editing
+                    ? <Control field={f} value={values[f.name]} onChange={(v) => onChange(f.name, v)} />
+                    : entry && <Display field={f} entry={entry} />}
+                  {editing && f.help && <p className="mt-1 text-xs text-neutral-600">{f.help}</p>}
+                </div>
+              ))}
+              {g.after?.(values)}
+            </dl>
+          </section>
+        );
+      })}
     </>
   );
 }
-

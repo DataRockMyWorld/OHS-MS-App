@@ -15,9 +15,20 @@ export interface Field {
   options?: [string, string][];
   help?: string;
   wide?: boolean;
+  /** The page header shows it as the title, so it is listed only while editing. */
+  title?: boolean;
 }
 
-export interface Group { title: string; note?: string; fields: Field[]; after?: (v: Values) => ReactNode }
+export interface Group {
+  title: string;
+  note?: string;
+  fields: Field[];
+  after?: (v: Values) => ReactNode;
+  /** Shown in the side panel of the entry page. */
+  side?: boolean;
+  /** Shown only while editing; when reading, the page header carries these values. */
+  editOnly?: boolean;
+}
 
 const opts = (labels: Record<string, string>, blank?: string): [string, string][] =>
   [...(blank !== undefined ? [['', blank] as [string, string]] : []), ...Object.entries(labels)];
@@ -38,20 +49,28 @@ export const ISSUE_GROUPS: Group[] = [
   {
     title: 'Issue — GPS-HSF-410-001',
     fields: [
+      { name: 'description', label: 'Issue (the actual condition)', kind: 'textarea', wide: true, title: true },
+      { name: 'effect_on_ohsms', label: 'Effect on OHSMS', kind: 'textarea', wide: true },
+      { name: 'action', label: 'Action', kind: 'textarea', wide: true },
+      { name: 'expected_result', label: 'Expected result / effectiveness evidence', kind: 'textarea', wide: true },
+    ],
+  },
+  {
+    title: 'Classification',
+    side: true,
+    editOnly: true,
+    fields: [
       { name: 'ref', label: 'Ref', kind: 'text', help: 'Leave blank for the next INT- / EXT- number. Never reused.' },
       { name: 'scope', label: 'Internal or external', kind: 'select', options: SCOPE },
       { name: 'swot', label: 'SWOT', kind: 'select', options: opts(SWOT_LABELS, 'Not classified') },
       { name: 'recorded_on', label: 'Date', kind: 'date' },
-      { name: 'description', label: 'Issue (the actual condition)', kind: 'textarea', wide: true },
-      { name: 'effect_on_ohsms', label: 'Effect on OHSMS', kind: 'textarea', wide: true },
-      { name: 'action', label: 'Action', kind: 'textarea', wide: true },
-      { name: 'expected_result', label: 'Expected result / effectiveness evidence', kind: 'textarea', wide: true },
       { name: 'status', label: 'Final status', kind: 'select', options: opts(STATUS_LABELS) },
-      ...RESPONSIBILITY,
     ],
   },
+  { title: 'Responsibility', side: true, fields: RESPONSIBILITY },
   {
     title: 'Source, process and review',
+    side: true,
     note: 'GPS-HSP-400 §5: each issue states its source or evidence, affected process, owner, monitoring method and review date.',
     fields: [
       { name: 'source_evidence', label: 'Source or evidence', kind: 'textarea', help: 'Inspections, PIs, incidents, worker feedback, audits …' },
@@ -65,21 +84,34 @@ export const PARTY_GROUPS: Group[] = [
   {
     title: 'Interested party — GPS-HSF-420-001',
     fields: [
-      { name: 'ref', label: 'Ref', kind: 'text', help: 'Leave blank for the next IP-I- / IP-E- number. Never reused.' },
-      { name: 'scope', label: 'Internal or external', kind: 'select', options: SCOPE },
-      { name: 'name', label: 'Interested party', kind: 'text', wide: true },
+      { name: 'name', label: 'Interested party', kind: 'text', wide: true, title: true },
       { name: 'needs_expectations', label: 'Needs & expectations (OH&S)', kind: 'textarea', wide: true },
       { name: 'related_issues', label: 'Issues related to the needs & expectations', kind: 'textarea', wide: true },
       { name: 'risk_or_opportunity', label: 'Possible OH&S risk or opportunity', kind: 'textarea', wide: true },
+    ],
+  },
+  {
+    title: 'Requirements',
+    fields: [
       { name: 'legal_requirements', label: 'Legal requirements (to verify)', kind: 'textarea', wide: true },
       { name: 'legal_verified', label: 'Legal applicability verified', kind: 'checkbox' },
       { name: 'other_requirements', label: 'Other requirements / commitments', kind: 'textarea', wide: true },
+    ],
+  },
+  {
+    title: 'Classification',
+    side: true,
+    editOnly: true,
+    fields: [
+      { name: 'ref', label: 'Ref', kind: 'text', help: 'Leave blank for the next IP-I- / IP-E- number. Never reused.' },
+      { name: 'scope', label: 'Internal or external', kind: 'select', options: SCOPE },
       { name: 'priority', label: 'Priority (power / interest)', kind: 'select', options: opts(PRIORITY_LABELS, 'Not ranked'),
         help: 'Supports engagement planning only; it never overrides exposure or mandatory obligations (HSP-400 §7).' },
     ],
   },
   {
     title: 'Source, applicability and disposition',
+    side: true,
     note: 'GPS-HSP-400 §7: each entry identifies the source, applicability, owner, monitoring method and disposition.',
     fields: [
       { name: 'source', label: 'Source', kind: 'textarea', help: 'Confirmed with the party, or an authoritative source.' },
@@ -125,9 +157,19 @@ export function riskGroups(ratingChip: (p: unknown, e: unknown) => ReactNode): G
       ],
     },
     {
-      title: 'Responsibility and review',
+      title: 'Classification',
+      side: true,
+      editOnly: true,
       fields: [
         { name: 'ref', label: 'Ref', kind: 'text', help: 'Takes the source’s ref; RO-nn without a source.' },
+        { name: 'status', label: 'Status', kind: 'select', options: opts(STATUS_LABELS),
+          help: 'Closed only after the latest quarterly review found the actions effective.' },
+      ],
+    },
+    {
+      title: 'Responsibility and review',
+      side: true,
+      fields: [
         ...RESPONSIBILITY, ...REVIEW,
         { name: 'last_reviewed', label: 'Date last reviewed', kind: 'date' },
         { name: 'comments', label: 'Comments', kind: 'textarea', wide: true },
@@ -140,8 +182,6 @@ export function riskGroups(ratingChip: (p: unknown, e: unknown) => ReactNode): G
         { name: 'expected_results', label: 'Expected results', kind: 'textarea', wide: true },
         { name: 'evidence_reference', label: 'Referenced evidence of review', kind: 'textarea', wide: true },
         { name: 'ineffectiveness_action', label: 'Required action for ineffectiveness', kind: 'textarea', wide: true },
-        { name: 'status', label: 'Status', kind: 'select', options: opts(STATUS_LABELS),
-          help: 'Closed only after the latest quarterly review found the actions effective.' },
       ],
     },
   ];

@@ -31,7 +31,7 @@ export function History({ events }: { events: HistoryEvent[] }) {
           <li key={e.id} className="border-l-2 border-divider pl-3">
             <p>
               <b>{e.kind_display}</b> · {e.actor} · <span className="text-neutral-600">{formatDateTime(e.created_at)}</span>
-              {e.import_file && <span className="text-neutral-600"> · {e.import_file}</span>}
+              {e.import_file && !e.note.includes(e.import_file) && <span className="text-neutral-600"> · {e.import_file}</span>}
             </p>
             {e.note && <p className="text-xs text-neutral-600">{e.note}</p>}
             {Object.entries(e.changes).length > 0 && e.kind !== 'created' && e.kind !== 'imported' && (
