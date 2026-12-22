@@ -58,3 +58,12 @@ export function openBlob(blob: Blob, filename: string, download = false): void {
   }
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
+
+/** Section numbers as printed: '1', '2', … and '' for appendices. */
+export function sectionNumbers(sections: { appendix?: boolean }[]): string[] {
+  let n = 0;
+  return sections.map((s) => (s.appendix ? '' : String(++n)));
+}
+
+/** SOPs and work instructions print a Contents page and number their sub-sections (8.1, 8.2 …). */
+export const SOP_LAYOUT: DocumentCategory[] = ['operational_sop', 'work_instruction', 'functional_sop'];

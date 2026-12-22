@@ -30,7 +30,8 @@ from .services import (
     title_case,
 )
 from .docx_import import DocxImportError, parse as parse_docx, to_json as docx_json
-from .constants import DOCX_MIME_TYPES, MAX_DOCUMENT_BYTES
+from .constants import DOCX_MIME_TYPES, MAX_DOCUMENT_BYTES, PDF_MIME_TYPES
+from .pdf_import import parse as parse_pdf
 
 
 def service_call(fn):
@@ -208,7 +209,11 @@ class DocumentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets
             parser_classes=[MultiPartParser, FormParser],
             throttle_classes=[ScopedRateThrottle], throttle_scope='uploads')
     def import_docx(self, request):
-        """Preview (``apply`` false) or register an approved document from its Word file."""
+        """
+        Preview (``apply`` false) or register an approved document from its Word
+        file, or from its approved PDF when the Word source is gone (the PDF is
+        then also kept as the approval evidence).
+        """
         if not request.user.has_capability(Capability.OHS_MANAGE):
             return Response({'detail': 'Only the HSE Manager imports approved documents.'},
                             status=status.HTTP_403_FORBIDDEN)
@@ -216,27 +221,34 @@ class DocumentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets
         serializer.is_valid(raise_exception=True)
         data = dict(serializer.validated_data)
         upload = data.pop('file')
-        if not upload.name.lower().endswith('.docx') or upload.size > MAX_DOCUMENT_BYTES:
-            return Response({'detail': 'Choose a Word file (.docx) of 25 MB or less.'},
+        name = upload.name.lower()
+        is_pdf = name.endswith('.pdf')
+        if not (is_pdf or name.endswith('.docx')) or upload.size > MAX_DOCUMENT_BYTES:
+            return Response({'detail': 'Choose a Word file (.docx) or the approved PDF, of 25 MB or less.'},
                             status=status.HTTP_400_BAD_REQUEST)
-        if upload.content_type not in DOCX_MIME_TYPES | {'application/octet-stream'}:
-            return Response({'detail': 'Choose a Word file (.docx).'}, status=status.HTTP_400_BAD_REQUEST)
+        allowed = (PDF_MIME_TYPES if is_pdf else DOCX_MIME_TYPES) | {'application/octet-stream'}
+        if upload.content_type not in allowed:
+            return Response({'detail': 'Choose a Word file (.docx) or the approved PDF.'},
+                            status=status.HTTP_400_BAD_REQUEST)
         try:
-            parsed = parse_docx(upload)
+            parsed = parse_pdf(upload) if is_pdf else parse_docx(upload)
         except DocxImportError as exc:
             return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-        evidence = data.pop('approved_pdf', None)
+        if is_pdf:
+            upload.seek(0)
+        evidence = data.pop('approved_pdf', None) or (upload if is_pdf else None)
         apply = data.pop('apply')
         if not apply:
             preview = docx_json(parsed)
             preview['suggested_title'] = title_case(parsed['title'])
+            preview['source'] = 'pdf' if is_pdf else 'docx'
             preview['already_registered'] = Document.objects.filter(
                 organization_id=request.user.organization_id, doc_number=parsed['doc_number'],
             ).exists()
             return Response(preview)
         result, error = service_call(lambda: DocumentService.import_docx(
             organization_id=request.user.organization_id, parsed=parsed, by=request.user, overrides=data,
-            evidence=evidence,
+            evidence=evidence, source='PDF' if is_pdf else 'Word',
         ))
         if error:
             return error

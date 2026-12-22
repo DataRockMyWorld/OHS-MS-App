@@ -129,13 +129,29 @@ PRINTED_TYPE: dict[str, str] = {
     DocumentCategory.POLICY:                'POLICY',
     DocumentCategory.MANUAL:                'SYSTEM MANUAL',
     DocumentCategory.SYSTEM_PROCEDURE:      'SYSTEM PROCEDURE',
-    DocumentCategory.OPERATIONAL_SOP:       'STANDARD OPERATING PROCEDURE',
+    DocumentCategory.OPERATIONAL_SOP:       'OPERATIONS STANDARD OPERATING PROCEDURE',
     DocumentCategory.WORK_INSTRUCTION:      'WORK INSTRUCTION',
     DocumentCategory.FUNCTIONAL_SOP:        'STANDARD OPERATING PROCEDURE',
     DocumentCategory.FORM:                  'FORM',
     DocumentCategory.TEMPORARY_INSTRUCTION: 'TEMPORARY INSTRUCTION',
     DocumentCategory.OTHER:                 'CONTROLLED DOCUMENT',
 }
+
+# SOPs and instructions print the document number in the footer band, a Contents
+# page and numbered sub-sections (as the approved GPS-OPS-SOP PDFs).
+SOP_LAYOUT_CATEGORIES = frozenset({
+    DocumentCategory.OPERATIONAL_SOP, DocumentCategory.WORK_INSTRUCTION, DocumentCategory.FUNCTIONAL_SOP,
+})
+
+# Who owns a document when an import doesn't say (the preparer otherwise).
+DEFAULT_OWNER_ROLE: dict[str, str] = {
+    DocumentCategory.OPERATIONAL_SOP:  'Operations Manager',
+    DocumentCategory.WORK_INSTRUCTION: 'Operations Manager',
+}
+
+# The Managing Director's approval covers any document: approving above the
+# required authority needs no delegation.
+TOP_APPROVAL_AUTHORITY = 'Managing Director'
 
 DOCX_MIME_TYPES = {'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip'}
 LOGO_MIME_TYPES = {'image/png', 'image/jpeg'}

@@ -11,6 +11,8 @@ The text of a document written in the app.
     ]}
 
 Sections are numbered when printed (1., 2., …), so headings carry no number.
+A section with ``"appendix": true`` is printed unnumbered under its own
+heading (for example "Appendix A — Decision guide"), after the numbered ones.
 A table's first row is its header. ``widths`` are relative column widths and
 optional. Text is plain: ``**…**`` marks bold, a line break starts a new line.
 """
@@ -102,7 +104,10 @@ def clean(content) -> dict:
                         raise ContentError(f'{at}: column widths do not match the columns.')
                     item['widths'] = [round(float(w), 3) for w in widths]
                 cleaned.append(item)
-        out.append({'heading': heading, 'blocks': cleaned})
+        entry = {'heading': heading, 'blocks': cleaned}
+        if section.get('appendix') is True:
+            entry['appendix'] = True
+        out.append(entry)
     return {'sections': out}
 
 

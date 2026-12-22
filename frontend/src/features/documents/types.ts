@@ -288,6 +288,8 @@ export type Block =
 
 export interface DocSection {
   heading: string;
+  /** Printed unnumbered under its own heading, e.g. "Appendix A — Decision guide". */
+  appendix?: boolean;
   blocks: Block[];
 }
 
@@ -308,6 +310,8 @@ export interface ImportPerson {
 }
 
 export interface ImportPreview {
+  /** Read from the Word file or, when the Word source is gone, the approved PDF. */
+  source: 'docx' | 'pdf';
   title: string;
   suggested_title: string;
   doc_number: string;

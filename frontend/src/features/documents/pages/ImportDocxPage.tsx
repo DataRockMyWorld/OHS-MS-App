@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { cn, formatDate } from '@/lib/utils';
 import { documentsApi } from '../api/documentsApi';
 import { ContentView } from '../components/ContentEditor';
-import { apiError, ghost, input, label, primary, today } from '../format';
+import { apiError, ghost, input, label, primary, sectionNumbers, today } from '../format';
 import { useDocumentMutation } from '../hooks/useDocuments';
 import type { ImportPerson, ImportPreview } from '../types';
 
@@ -31,9 +31,9 @@ function PersonRow({ heading, person, date, onDate, required }: {
 }
 
 /**
- * Bring an approved document in from its Word file: the text becomes the
- * editable master and the PDF is produced in the GPS layout. Nothing is saved
- * until Import.
+ * Bring an approved document in from its Word file, or from its approved PDF
+ * when the Word source is gone: the text becomes the editable master and the
+ * PDF is produced in the GPS layout. Nothing is saved until Import.
  */
 export default function ImportDocxPage() {
   const navigate = useNavigate();
@@ -47,9 +47,10 @@ export default function ImportDocxPage() {
   const [dates, setDates] = useState<Dates>({ prepared_on: '', reviewed_on: '', approved_on: '', effective_date: '' });
   const [showText, setShowText] = useState(false);
 
+  const fromPdf = Boolean(file?.name.toLowerCase().endsWith('.pdf'));
   const apply = useDocumentMutation(() => documentsApi.importDocx(file!, {
     title, change_summary: summary, ...dates,
-  }, approvedPdf));
+  }, fromPdf ? null : approvedPdf));
 
   async function read(chosen: File) {
     setFile(chosen);
@@ -78,29 +79,36 @@ export default function ImportDocxPage() {
   const blocked = !preview || preview.already_registered || !title.trim() || !dates.approved_on || !dates.effective_date
     || (needsSummary && !summary.trim());
   const set = (key: keyof Dates) => (v: string) => setDates((d) => ({ ...d, [key]: v }));
+  const numbers = sectionNumbers(preview?.content.sections ?? []);
+  const sop = /STANDARD OPERATING|INSTRUCTION/i.test(preview?.type_text ?? '');
   const tables = preview?.content.sections.reduce((n, s) => n + s.blocks.filter((b) => b.type === 'table').length, 0) ?? 0;
 
   return (
     <div className="mx-auto max-w-4xl space-y-5 px-4 py-5 lg:px-8 lg:py-8">
       <Link to="/documents/register" className="link text-sm">← Register</Link>
       <header className="space-y-1">
-        <h1 className="font-heading text-[26px] font-medium text-ink">Import an approved document from Word</h1>
+        <h1 className="font-heading text-[26px] font-medium text-ink">Import an approved document</h1>
         <p className="text-sm text-neutral-600">
-          The text becomes the editable master and the controlled PDF is produced in the GPS layout. Approval names and dates
-          are read from the footer, earlier revisions from the cover. Nothing is saved until you import.
+          From its Word file, or from the approved PDF when the Word file is gone. The text becomes the editable master and the
+          controlled PDF is produced in the GPS layout. Approval names and dates are read from the footer, earlier revisions
+          from the cover. Nothing is saved until you import.
         </p>
       </header>
 
       <section className="card space-y-3 p-5">
         <label className="block">
-          <span className={label}>Word file (.docx)</span>
-          <input type="file" className="block text-sm" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          <span className={label}>Word file (.docx) or approved PDF</span>
+          <input type="file" className="block text-sm"
+                 accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                  onChange={(e) => { const f = e.target.files?.[0]; if (f) void read(f); }} />
         </label>
-        <label className="block">
-          <span className={label}>The approved PDF, as signed (optional: kept as the approval evidence)</span>
-          <input type="file" className="block text-sm" accept="application/pdf" onChange={(e) => setApprovedPdf(e.target.files?.[0] ?? null)} />
-        </label>
+        {file && !fromPdf && (
+          <label className="block">
+            <span className={label}>The approved PDF, as signed (optional: kept as the approval evidence)</span>
+            <input type="file" className="block text-sm" accept="application/pdf" onChange={(e) => setApprovedPdf(e.target.files?.[0] ?? null)} />
+          </label>
+        )}
+        {fromPdf && <p className="text-xs text-neutral-600">The text is read from the PDF, and the PDF itself is kept as the approval evidence.</p>}
         {reading && <p className="text-sm text-neutral-600">Reading {file?.name}…</p>}
         {readError ? <p role="alert" className="text-sm text-red-700">{apiError(readError)}</p> : null}
       </section>
@@ -170,11 +178,17 @@ export default function ImportDocxPage() {
                 <button type="button" className="link" onClick={() => setShowText((v) => !v)}>{showText ? 'Hide the text' : 'Show the text'}</button>
               </p>
               {!showText && (
-                <ol className="list-decimal space-y-0.5 pl-6 text-neutral-700">
-                  {preview.content.sections.map((s, i) => <li key={i}>{s.heading}</li>)}
+                <ol className="space-y-0.5 pl-1 text-neutral-700">
+                  {preview.content.sections.map((s, i) => (
+                    <li key={i}><span className="inline-block w-6 tabular-nums text-neutral-500">{numbers[i] && `${numbers[i]}.`}</span>{s.heading}</li>
+                  ))}
                 </ol>
               )}
-              {showText && <div className="max-h-[520px] overflow-y-auto rounded border border-divider p-4"><ContentView content={preview.content} /></div>}
+              {showText && (
+                <div className="max-h-[520px] overflow-y-auto rounded border border-divider p-4">
+                  <ContentView content={preview.content} numberSubheadings={sop} />
+                </div>
+              )}
             </div>
           </section>
 
@@ -184,7 +198,7 @@ export default function ImportDocxPage() {
               {apply.isPending ? 'Importing and producing the PDF…' : `Import ${preview.doc_number} Rev ${preview.revision_label}`}
             </button>
             <Link to="/documents/register" className={ghost}>Cancel</Link>
-            {!approvedPdf && <span className="text-xs text-neutral-600">No signed PDF attached: the import itself is recorded as the evidence trail.</span>}
+            {!approvedPdf && !fromPdf && <span className="text-xs text-neutral-600">No signed PDF attached: the import itself is recorded as the evidence trail.</span>}
           </div>
           {apply.error ? <p role="alert" className="text-sm text-red-700">{apiError(apply.error)}</p> : null}
           <p className="text-xs text-neutral-600">

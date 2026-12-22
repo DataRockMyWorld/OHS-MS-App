@@ -2,9 +2,15 @@
 Controlled PDF of a document written in the app, in the GPS layout:
 
 - cover: logo, title, document type and number, revision history;
-- body: numbered sections with paragraphs, sub-headings, bullets and tables;
+- body: numbered sections with paragraphs, sub-headings, bullets and tables,
+  then unnumbered appendices;
 - every page: the Prepared / Reviewed / Approved band and
   "Revision · Effective date · Controlled document · Page x of y".
+
+``layout='sop'`` (SOPs and work instructions, as the approved GPS-OPS-SOP PDFs)
+adds a Contents page, numbers sub-sections (8.1, 8.2 …), sets tables in 8 pt,
+starts the first appendix on a new page and puts the document number at the
+start of the footer band.
 
 ``render`` takes plain data (see ``services.pdf_data``), so it never reads the
 database. Body text is Carlito (metric-compatible with Calibri, SIL OFL);
@@ -80,6 +86,14 @@ def _styles() -> dict:
         'cell': ParagraphStyle('cell', fontName='Carlito', fontSize=10, leading=12.2, textColor=colors.black),
         'cell_head': ParagraphStyle('cell_head', fontName='Carlito-Bold', fontSize=10, leading=12.2,
                                     textColor=colors.black),
+        'sop_subheading': ParagraphStyle('sop_subheading', fontName='Carlito-Bold', fontSize=11, leading=14,
+                                         spaceBefore=4, spaceAfter=4, textColor=colors.black, keepWithNext=1),
+        'sop_cell': ParagraphStyle('sop_cell', fontName='Carlito', fontSize=8, leading=9.6, textColor=colors.black),
+        'sop_cell_head': ParagraphStyle('sop_cell_head', fontName='Carlito-Bold', fontSize=8, leading=9.6,
+                                        textColor=colors.black),
+        'contents_title': ParagraphStyle('contents_title', fontName='Carlito-Bold', fontSize=13, leading=16,
+                                         spaceAfter=8, textColor=colors.black),
+        'contents': ParagraphStyle('contents', fontName='Carlito', fontSize=10, leading=16, textColor=colors.black),
         'footer_head': ParagraphStyle('footer_head', fontName='Helvetica-Bold', fontSize=6.5, leading=8,
                                       alignment=TA_CENTER, textColor=colors.white),
         'footer_cell': ParagraphStyle('footer_cell', fontName='Helvetica-Bold', fontSize=6.5, leading=8,
@@ -116,8 +130,9 @@ def _footer(data: dict, s: dict, page: int, total: int) -> Table:
     draft = data['draft']
     effective = fmt_date(data.get('effective_date')) or 'To be confirmed'
     status = 'Approval confirmation required' if draft else 'Controlled document - uncontrolled when printed'
+    number = f"{escape(data['doc_number'])}&nbsp;&nbsp;&nbsp; " if data.get('layout') == 'sop' else ''
     band = Paragraph(
-        f"Revision {escape(data['revision_label'])}&nbsp;&nbsp;&nbsp; Effective date: {effective}&nbsp;&nbsp;&nbsp; "
+        f"{number}Revision {escape(data['revision_label'])}&nbsp;&nbsp;&nbsp; Effective date: {effective}&nbsp;&nbsp;&nbsp; "
         f"{status}&nbsp;&nbsp;&nbsp; Page <font size=9>{page}</font> of <font size=9>{total}</font>",
         s['footer_band'],
     )
@@ -173,26 +188,40 @@ def _history(data: dict, s: dict) -> Table:
     return table
 
 
-def _body_table(block: dict, s: dict) -> Table:
+def _body_table(block: dict, s: dict, sop: bool = False) -> Table:
     rows = block['rows']
     columns = len(rows[0])
     widths = block.get('widths') or [1] * columns
     total = sum(widths)
     available = TEXT_W
     col_widths = [available * w / total for w in widths]
-    data = [[Paragraph(rich(c), s['cell_head']) for c in rows[0]]]
-    data += [[Paragraph(rich(c), s['cell']) for c in row] for row in rows[1:]]
+    head, cell = (s['sop_cell_head'], s['sop_cell']) if sop else (s['cell_head'], s['cell'])
+    data = [[Paragraph(rich(c), head) for c in rows[0]]]
+    data += [[Paragraph(rich(c), cell) for c in row] for row in rows[1:]]
     table = Table(data, colWidths=col_widths, repeatRows=1, hAlign='LEFT')
+    pad = (1.5, 2.5) if sop else (5, 6)
     table.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, 0), HEADER_GREY),
         ('GRID', (0, 0), (-1, -1), 0.5, BODY_LINE),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
         ('LEFTPADDING', (0, 0), (-1, -1), 5),
         ('RIGHTPADDING', (0, 0), (-1, -1), 5),
-        ('TOPPADDING', (0, 0), (-1, -1), 5),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+        ('TOPPADDING', (0, 0), (-1, -1), pad[0]),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), pad[1]),
     ]))
     return table
+
+
+def numbering(sections: list) -> list[str]:
+    """'1', '2', … for sections, '' for appendices (printed under their own heading)."""
+    out, number = [], 0
+    for section in sections:
+        if section.get('appendix'):
+            out.append('')
+        else:
+            number += 1
+            out.append(str(number))
+    return out
 
 
 def _story(data: dict, s: dict) -> list:
@@ -218,23 +247,46 @@ def _story(data: dict, s: dict) -> list:
         _history(data, s),
         PageBreak(),
     ]
-    for number, section in enumerate(data['content']['sections'], start=1):
-        heading = Paragraph(f'{number}.&nbsp;&nbsp;{rich(section["heading"])}', s['heading'])
+    sop = data.get('layout') == 'sop'
+    sections = data['content']['sections']
+    numbers = numbering(sections)
+    if sop:
+        story.append(Paragraph('Contents', s['contents_title']))
+        for number, section in zip(numbers, sections):
+            label = f'{number}. {rich(section["heading"])}' if number else rich(section['heading'])
+            story.append(Paragraph(label, s['contents']))
+        story.append(PageBreak())
+    first_appendix = True
+    for number, section in zip(numbers, sections):
+        if number:
+            heading = Paragraph(f'{number}.&nbsp;&nbsp;{rich(section["heading"])}', s['heading'])
+        else:
+            heading = Paragraph(rich(section['heading']), s['heading'])
+            if sop and first_appendix:
+                story.append(PageBreak())
+            first_appendix = False
         flowables = []
+        sub = 0
         for block in section['blocks']:
             kind = block['type']
             if kind == 'paragraph':
                 flowables.append(Paragraph(rich(block['text']), s['body']))
+            elif kind == 'subheading' and sop:
+                sub += 1
+                label = f'{number}.{sub}&nbsp;' if number else ''
+                flowables.append(Paragraph(label + rich(block['text']), s['sop_subheading']))
             elif kind == 'subheading':
                 flowables.append(Paragraph(rich(block['text']), s['subheading']))
             elif kind == 'bullets':
+                # SOPs: bullet at the margin, text at 0.25 in (as the approved SOP PDFs).
+                indent = 18 if sop else INDENT + 14
                 flowables.append(ListFlowable(
-                    [ListItem(Paragraph(rich(item), s['bullet']), leftIndent=14) for item in block['items']],
-                    bulletType='bullet', start='•', leftIndent=INDENT + 14, bulletFontName='Carlito',
-                    bulletFontSize=10, spaceAfter=5,
+                    [ListItem(Paragraph(rich(item), s['bullet']), leftIndent=indent) for item in block['items']],
+                    bulletType='bullet', start='•', leftIndent=indent, bulletDedent=18 if sop else 'auto',
+                    bulletFontName='Carlito', bulletFontSize=10, spaceAfter=5,
                 ))
             else:
-                flowables += [_body_table(block, s), Spacer(1, 8)]
+                flowables += [_body_table(block, s, sop), Spacer(1, 8)]
         # Headings and sub-headings keep with what follows (keepWithNext).
         story += [heading, *flowables]
     return story

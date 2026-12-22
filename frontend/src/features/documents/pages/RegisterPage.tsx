@@ -39,6 +39,14 @@ function inState(d: DocumentListItem, state: string): boolean {
   }
 }
 
+/** SOPs belong to a department, named by the code in their ID (HSP-750 §4: PREFIX-OPS-SOP01, PREFIX-HSE-SOP01). */
+const DEPARTMENTS: [string, string][] = [['OPS', 'Operations'], ['HSE', 'OHS'], ['FIN', 'Finance & Stores']];
+
+function departmentOf(docNumber: string): string {
+  const code = docNumber.split('-')[1] ?? '';
+  return DEPARTMENTS.find(([c]) => c === code)?.[1] ?? 'Other';
+}
+
 type Row = DocumentListItem & { ref: string };
 
 const dash = <span className="text-neutral-400">—</span>;
@@ -54,7 +62,10 @@ function inEffect(d: Row) {
   );
 }
 
-function columns(external: boolean): Column<Row>[] {
+function columns(external: boolean, sops: boolean): Column<Row>[] {
+  const department: Column<Row>[] = sops
+    ? [{ key: 'department', label: 'Department', width: 110, sort: (d) => departmentOf(d.doc_number), render: (d) => departmentOf(d.doc_number) }]
+    : [];
   return [
     { key: 'ref', label: 'ID', width: 130, sort: (d) => d.doc_number,
       render: (d) => (
@@ -63,8 +74,9 @@ function columns(external: boolean): Column<Row>[] {
           {d.legacy_id && <span className="block text-[11px] text-neutral-500">was {d.legacy_id}</span>}
         </span>
       ) },
-    { key: 'title', label: 'Title', width: 320, sort: (d) => d.title,
+    { key: 'title', label: 'Title', width: sops ? 260 : 320, sort: (d) => d.title,
       render: (d) => <>{d.title}{d.site_name && <span className="block text-xs text-neutral-600">{d.site_name}{d.customer_project && ` · ${d.customer_project}`}</span>}</> },
+    ...department,
     external
       ? { key: 'issuer', label: 'Issuer', width: 170, sort: (d) => d.issuer || null, render: (d) => d.issuer || dash }
       : { key: 'owner', label: 'Owner', width: 150, sort: (d) => d.owner?.full_name ?? d.owner_role, render: (d) => d.owner?.full_name ?? d.owner_role },
@@ -173,6 +185,8 @@ export default function RegisterPage() {
   const [params, setParams] = useSearchParams();
   const tab = params.get('external') === '1' ? 'external' : TYPE_TABS.some((t) => t.key === params.get('tab')) ? params.get('tab')! : 'system';
   const state = params.get('state') ?? '';
+  const sops = tab === 'sops';
+  const dept = sops ? params.get('dept') ?? '' : '';
   const q = (params.get('q') ?? '').trim().toLowerCase();
   const { data = [], isLoading } = useDocuments({});
   const controller = can.maintainDocuments(user);
@@ -187,6 +201,7 @@ export default function RegisterPage() {
   const go = (key: string) => {
     const next = new URLSearchParams(params);
     next.delete('external');
+    next.delete('dept');
     next.delete('sort');
     next.delete('dir');
     if (key === 'system') next.delete('tab'); else next.set('tab', key);
@@ -204,10 +219,11 @@ export default function RegisterPage() {
   const categories = TYPE_TABS.find((t) => t.key === tab)!.categories;
   const rows: Row[] = useMemo(() => data
     .filter((d) => categories.includes(d.category) && inState(d, state))
+    .filter((d) => !dept || departmentOf(d.doc_number) === dept)
     .filter((d) => !q || [d.doc_number, d.title, d.legacy_id, d.owner_role, d.issuer].some((v) => v?.toLowerCase().includes(q)))
     .map((d) => ({ ...d, ref: d.doc_number }))
     .sort((a, b) => a.doc_number.localeCompare(b.doc_number, undefined, { numeric: true })),
-  [data, categories, state, q]);
+  [data, categories, state, q, dept]);
   const tabs = TYPE_TABS.filter((t) => t.key !== 'other' || counts.other > 0 || tab === 'other')
     .map((t) => ({ key: t.key, label: t.label, count: counts[t.key] }));
 
@@ -217,7 +233,7 @@ export default function RegisterPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-heading text-[26px] font-medium text-ink">Documents</h1>
           <div className="flex flex-wrap gap-2">
-            {manager && !external && <Link to="/documents/import" className={secondary}>Import from Word</Link>}
+            {manager && !external && <Link to="/documents/import" className={secondary}>Import document</Link>}
             {controller && (
               <Link to={external ? '/documents/new?category=external' : '/documents/new'} className={primary}>
                 {external ? 'Register external document' : 'Register document'}
@@ -236,15 +252,25 @@ export default function RegisterPage() {
           <option value="">Any status</option>
           {STATES.map(([k, t]) => <option key={k} value={k}>{t}</option>)}
         </select>
+        {sops && (
+          <select className={cn(input, 'w-auto')} value={dept} onChange={(e) => set('dept', e.target.value)} aria-label="Department">
+            <option value="">All departments</option>
+            {DEPARTMENTS.map(([, name]) => <option key={name} value={name}>{name}</option>)}
+          </select>
+        )}
       </RegisterToolbar>
 
       {isLoading ? <p className="text-sm text-neutral-600">Loading…</p> : (
         <>
           <div className="hidden sm:block">
-            <RegisterTable columns={columns(external)} rows={rows} rowLink={(d) => `/documents/${d.id}`} fullText
-                           empty={state || q ? 'Nothing here matches.' : 'Nothing registered yet.'} />
+            <RegisterTable columns={columns(external, sops)} rows={rows} rowLink={(d) => `/documents/${d.id}`} fullText
+                           empty={state || q || dept ? 'Nothing here matches.' : 'Nothing registered yet.'} />
           </div>
-          <Cards sections={[{ label: TYPE_TABS.find((t) => t.key === tab)!.label, rows }]} to={(d) => `/documents/${d.id}`}
+          <Cards sections={sops
+            ? [...DEPARTMENTS.map(([, name]) => name), 'Other']
+              .map((name) => ({ label: name, rows: rows.filter((d) => departmentOf(d.doc_number) === name) }))
+              .filter((s) => s.rows.length > 0)
+            : [{ label: TYPE_TABS.find((t) => t.key === tab)!.label, rows }]} to={(d) => `/documents/${d.id}`}
                  title={(d) => d.title}
                  meta={(d) => (d.is_withdrawn ? <StateTag state="withdrawn" /> : d.current
                    ? <span className="text-xs text-neutral-600">{revisionLabel(d.current, d.category)}</span>

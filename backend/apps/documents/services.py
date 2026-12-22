@@ -41,6 +41,9 @@ from .constants import (
     ChangeRequestStatus,
     ChangeType,
     DEFAULT_APPROVAL_AUTHORITY,
+    DEFAULT_OWNER_ROLE,
+    SOP_LAYOUT_CATEGORIES,
+    TOP_APPROVAL_AUTHORITY,
     DistributionMethod,
     DocumentCategory,
     DocumentEvent,
@@ -112,6 +115,15 @@ def _require(user, capability: str, message: str) -> None:
 
 def _same_person(a: str, b: str) -> bool:
     return bool(a and b) and ' '.join(a.lower().split()) == ' '.join(b.lower().split())
+
+
+def _may_approve(authority: str, role: str) -> bool:
+    """The required authority, or the Managing Director above it."""
+    return not authority or _same_person(authority, role) or _same_person(TOP_APPROVAL_AUTHORITY, role)
+
+
+def _above_authority(authority: str, role: str) -> bool:
+    return bool(authority) and not _same_person(authority, role) and _same_person(TOP_APPROVAL_AUTHORITY, role)
 
 
 def _history(document: Document, event: str, actor, comment: str = '', revision=None) -> None:
@@ -290,6 +302,7 @@ def pdf_data(revision: DocumentRevision) -> dict:
                      {'name': revision.approver_name, 'role': revision.approver_role, 'date': revision.approved_on}),
         'history': rows,
         'content': revision.content,
+        'layout': 'sop' if document.category in SOP_LAYOUT_CATEGORIES else 'procedure',
         'draft': draft,
         'logo': _logo_bytes(document.organization_id),
     }
@@ -575,7 +588,7 @@ class DocumentService:
             raise DocumentServiceError('Review and approval dates cannot be in the future.')
         delegation = data.get('delegation_reference', '').strip()
         authority = document.approval_authority
-        if authority and not _same_person(authority, data['approver_role']) and not delegation:
+        if not _may_approve(authority, data['approver_role']) and not delegation:
             raise DocumentServiceError(
                 f'{authority} approves this type of document. Record the delegation or approval matrix entry '
                 'that allows a different approver.'
@@ -888,9 +901,11 @@ class DocumentService:
 
     @staticmethod
     @transaction.atomic
-    def import_docx(*, organization_id, parsed: dict, by, overrides: dict | None = None, evidence=None) -> Document:
+    def import_docx(*, organization_id, parsed: dict, by, overrides: dict | None = None, evidence=None,
+                    source: str = 'Word') -> Document:
         """
-        Register an approved document from its Word file: the text becomes the
+        Register an approved document from its Word file (or, when the Word
+        source is gone, its approved PDF: ``source='PDF'``): the text becomes the
         editable master, the footer gives Prepared / Reviewed / Approved and the
         effective date, the cover gives earlier revision history. The revision
         is recorded as approved and released (no notifications: it is already
@@ -937,7 +952,8 @@ class DocumentService:
         settings = DocumentService.settings_for(organization_id)
         document = Document.objects.create(
             organization_id=organization_id, doc_number=doc_number, title=title, category=category,
-            owner_role=overrides.get('owner_role') or prepared.get('role') or 'HSE Manager',
+            owner_role=(overrides.get('owner_role') or DEFAULT_OWNER_ROLE.get(category)
+                        or prepared.get('role') or 'HSE Manager'),
             approval_authority=DEFAULT_APPROVAL_AUTHORITY.get(category, approved['role']),
             review_period_months=settings.review_period_months, created_by=by,
         )
@@ -950,7 +966,7 @@ class DocumentService:
                 reviewed_by=row['reviewed'][:150], approved_by=row['approved'][:150], position=position,
             )
         delegation = ''
-        if document.approval_authority and not _same_person(document.approval_authority, approved['role']):
+        if not _may_approve(document.approval_authority, approved['role']):
             delegation = 'As approved on the imported document'
         revision = DocumentRevision.objects.create(
             organization_id=organization_id, document=document, revision_number=number,
@@ -973,9 +989,11 @@ class DocumentService:
             settings.save()
         _store_pdf(revision)
         revision.save()
+        above = (f', above the required authority ({document.approval_authority})'
+                 if _above_authority(document.approval_authority, approved['role']) else '')
         _history(document, DocumentEvent.IMPORTED, by,
-                 f'{doc_number} Rev {revision_label(number)} imported from Word: approved by {approved["name"]} '
-                 f'({approved["role"]}) on {approved_on:%d %b %Y}, effective {effective:%d %b %Y}.', revision)
+                 f'{doc_number} Rev {revision_label(number)} imported from {source}: approved by {approved["name"]} '
+                 f'({approved["role"]}{above}) on {approved_on:%d %b %Y}, effective {effective:%d %b %Y}.', revision)
         return document
 
 # ── Change requests ─────────────────────────────────────────────────────────────

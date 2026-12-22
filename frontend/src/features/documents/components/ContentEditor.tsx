@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, TrashIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { cn } from '@/lib/utils';
 import { documentsApi } from '../api/documentsApi';
-import { apiError, ghost, openBlob, primary, secondary } from '../format';
+import { apiError, ghost, openBlob, primary, secondary, sectionNumbers, SOP_LAYOUT } from '../format';
 import { docKeys, useDocumentMutation } from '../hooks/useDocuments';
 import type { Block, DocContent, DocSection, DocumentDetail, Revision } from '../types';
 
@@ -51,22 +51,29 @@ function TableView({ block }: { block: Extract<Block, { type: 'table' }> }) {
 }
 
 /** The approved text, laid out like the PDF body. */
-export function ContentView({ content }: { content: DocContent }) {
+export function ContentView({ content, numberSubheadings = false }: { content: DocContent; numberSubheadings?: boolean }) {
+  const numbers = sectionNumbers(content.sections);
   return (
     <article className="space-y-5 text-[14px] leading-relaxed text-ink">
-      {content.sections.map((section, s) => (
+      {content.sections.map((section, s) => {
+        let sub = 0;
+        return (
         <section key={s} id={`section-${s}`} className="space-y-2.5">
-          <h3 className="font-heading text-[17px] font-semibold">{s + 1}. {section.heading}</h3>
+          <h3 className="font-heading text-[17px] font-semibold">{numbers[s] && `${numbers[s]}. `}{section.heading}</h3>
           {section.blocks.map((block, b) => {
             if (block.type === 'paragraph') return <p key={b}><RichText text={block.text} /></p>;
-            if (block.type === 'subheading') return <h4 key={b} className="pt-1 font-semibold">{block.text}</h4>;
+            if (block.type === 'subheading') {
+              sub += 1;
+              return <h4 key={b} className="pt-1 font-semibold">{numberSubheadings && numbers[s] && `${numbers[s]}.${sub} `}{block.text}</h4>;
+            }
             if (block.type === 'bullets') {
               return <ul key={b} className="list-disc space-y-1 pl-6">{block.items.map((item, i) => <li key={i}><RichText text={item} /></li>)}</ul>;
             }
             return <TableView key={b} block={block} />;
           })}
         </section>
-      ))}
+        );
+      })}
     </article>
   );
 }
@@ -219,6 +226,7 @@ function tidy(content: DocContent): DocContent {
   return {
     sections: content.sections.map((s) => ({
       heading: s.heading.trim(),
+      ...(s.appendix ? { appendix: true } : {}),
       blocks: s.blocks.flatMap((b): Block[] => {
         if (b.type === 'bullets') {
           const items = b.items.map((i) => i.trim()).filter(Boolean);
@@ -289,6 +297,13 @@ export default function ContentEditor({ document, revision }: { document: Docume
   const setSections = (next: DocSection[]) => setDraft({ sections: next });
   const setSection = (patch: Partial<DocSection>) => setSections(sections.map((s, i) => (i === current ? { ...s, ...patch } : s)));
   const setBlocks = (blocks: Block[]) => setSection({ blocks });
+  const numbers = sectionNumbers(sections);
+  const sop = SOP_LAYOUT.includes(document.category);
+  const setAppendix = (on: boolean) => setSections(sections.map((s, i) => {
+    if (i !== current) return s;
+    const { appendix: _drop, ...rest } = s;
+    return on ? { ...rest, appendix: true } : rest;
+  }));
 
   const outline = (
     <nav aria-label="Sections" className="card p-2 lg:sticky lg:top-4">
@@ -301,7 +316,7 @@ export default function ContentEditor({ document, revision }: { document: Docume
             }} aria-current={editable && i === current ? 'true' : undefined}
                     className={cn('flex w-full gap-2 rounded px-2 py-1.5 text-left',
                       editable && i === current ? 'bg-accent-100 font-semibold text-accent-800' : 'text-neutral-700 hover:bg-ink/[0.05]')}>
-              <span className="w-5 shrink-0 text-right tabular-nums text-neutral-500">{i + 1}.</span>
+              <span className="w-5 shrink-0 text-right tabular-nums text-neutral-500">{numbers[i] ? `${numbers[i]}.` : '·'}</span>
               <span className="min-w-0">{s.heading || <i className="text-neutral-500">Untitled</i>}</span>
             </button>
           </li>
@@ -321,7 +336,7 @@ export default function ContentEditor({ document, revision }: { document: Docume
       <div className="flex flex-wrap items-center gap-2">
         <p className="mr-auto text-sm text-neutral-700">
           {editable
-            ? <>Rev {revision.revision_number} draft. Sections are numbered when printed; wrap words in <code className="rounded bg-ink/[0.06] px-1">**double stars**</code> for bold.</>
+            ? <>Rev {revision.revision_number} draft. Sections{sop && ' and sub-headings'} are numbered when printed, appendices are not; wrap words in <code className="rounded bg-ink/[0.06] px-1">**double stars**</code> for bold.</>
             : <>Rev {revision.revision_number} as approved. Start a revision to change the text.</>}
         </p>
         <button type="button" className={secondary} disabled={previewing || dirty}
@@ -336,10 +351,13 @@ export default function ContentEditor({ document, revision }: { document: Docume
         {editable ? (
           <div className="card min-w-0 space-y-3 p-4 sm:p-5">
             <div className="flex items-center gap-2 border-b border-divider pb-3">
-              <span className="font-heading text-lg tabular-nums text-neutral-500">{current + 1}.</span>
+              {numbers[current] && <span className="font-heading text-lg tabular-nums text-neutral-500">{numbers[current]}.</span>}
               <input className="min-w-0 flex-1 bg-transparent font-heading text-lg font-semibold text-ink focus:outline-none"
                      aria-label="Section heading" placeholder="Section heading" value={section.heading}
                      onChange={(e) => setSection({ heading: e.target.value })} />
+              <label className="flex shrink-0 items-center gap-1.5 text-xs text-neutral-600" title="Printed without a number, after the numbered sections">
+                <input type="checkbox" checked={Boolean(section.appendix)} onChange={(e) => setAppendix(e.target.checked)} /> Appendix
+              </label>
               <IconButton label="Move section up" disabled={current === 0} onClick={() => { setSections(move(sections, current, -1)); setSelected(current - 1); }}>
                 <ArrowUpIcon className="h-4 w-4" />
               </IconButton>
@@ -347,7 +365,7 @@ export default function ContentEditor({ document, revision }: { document: Docume
                 <ArrowDownIcon className="h-4 w-4" />
               </IconButton>
               <IconButton label="Delete section" disabled={sections.length === 1} onClick={() => {
-                if (window.confirm(`Delete section ${current + 1}${section.heading ? ` “${section.heading}”` : ''}?`)) {
+                if (window.confirm(`Delete ${numbers[current] ? `section ${numbers[current]}` : 'this appendix'}${section.heading ? ` “${section.heading}”` : ''}?`)) {
                   setSections(sections.filter((_, i) => i !== current));
                   setSelected(Math.max(0, current - 1));
                 }
@@ -367,7 +385,7 @@ export default function ContentEditor({ document, revision }: { document: Docume
             <div className="-mx-3"><AddBlock onAdd={(type) => setBlocks([...section.blocks, newBlock(type)])} /></div>
           </div>
         ) : (
-          <div className="card min-w-0 p-5 sm:p-7"><ContentView content={draft} /></div>
+          <div className="card min-w-0 p-5 sm:p-7"><ContentView content={draft} numberSubheadings={sop} /></div>
         )}
       </div>
 

@@ -359,3 +359,151 @@ class CapabilityTests(DocumentTestCase):
         with self.assertRaises(DocumentServiceError):
             DocumentService.import_docx(organization_id=self.org.id, parsed=parse(word_file(number='GPS-HSP-997')),
                                         by=self.officer)
+
+
+SOP_TEXT = {'sections': [
+    {'heading': 'Purpose', 'blocks': [
+        {'type': 'paragraph', 'text': 'This procedure sets the minimum controls from receipt of a job instruction to the '
+                                      'decision to start work, and prevents exposure to uncontrolled fuel hazards.'},
+    ]},
+    {'heading': 'Procedure', 'blocks': [
+        {'type': 'subheading', 'text': 'Receive the assignment'},
+        {'type': 'bullets', 'items': [
+            'The Operations Manager reviews the request and designates the Chief of Worksite for the job, recording '
+            'the designation in the existing job record before the team leaves.',
+            'Confirm the station, equipment and work scope.',
+        ]},
+        {'type': 'subheading', 'text': 'Arrive and obtain authorisation'},
+        {'type': 'paragraph', 'text': '**1.** Report to the station representative and obtain permission.'},
+        {'type': 'table', 'rows': [['Record', 'Responsible'], ['Toolbox-talk form', 'Chief of Worksite'],
+                                   ['Permit to work', 'HSE and Operations']], 'widths': [1, 1]},
+    ]},
+    {'heading': 'Appendix A — Decision guide (reference only)', 'appendix': True, 'blocks': [
+        {'type': 'table', 'rows': [['Decision', 'Outcome'], ['Is the job clear?', 'Scope confirmed.']]},
+        {'type': 'paragraph', 'text': 'This guide summarises the procedure.'},
+    ]},
+]}
+
+
+def sop_pdf(number='GPS-OPS-SOP99', name='GPS-OPS-SOP99_Synthetic_Rev00.pdf') -> SimpleUploadedFile:
+    """An approved SOP PDF in the GPS layout, made by the app's own renderer (the round trip of the PDF reader)."""
+    from apps.documents import pdf as document_pdf
+    people = {
+        'prepared': {'name': 'Pat Preparer', 'role': 'HSE Manager', 'date': None},
+        'reviewed': {'name': 'Rita Reviewer', 'role': 'Operations Manager', 'date': None},
+        'approved': {'name': 'Max Director', 'role': 'Managing Director', 'date': date(2026, 11, 14)},
+    }
+    content = document_pdf.render({
+        'organization': 'Synthetic Org', 'doc_number': number, 'title': 'Synthetic Site Arrival Procedure',
+        'type_label': 'OPERATIONS STANDARD OPERATING PROCEDURE', 'revision_label': '00',
+        'effective_date': date(2026, 12, 1), **people, 'content': SOP_TEXT, 'layout': 'sop', 'draft': False,
+        'logo': PNG,
+        'history': [{'revision': '00', 'date': date(2026, 11, 14), 'description': 'Initial controlled issue',
+                     'prepared': 'Pat Preparer', 'reviewed': 'Rita Reviewer', 'approved': 'Max Director'}],
+    })
+    return SimpleUploadedFile(name, content, content_type='application/pdf')
+
+
+def without_widths(blocks: list) -> list:
+    return [{k: v for k, v in b.items() if k != 'widths'} for b in blocks]
+
+
+class SopLayoutTests(DocumentTestCase):
+    """SOPs print a Contents page, numbered sub-sections, appendices and the ID in the footer band."""
+
+    def test_appendix_sections_are_kept_and_unnumbered(self):
+        from apps.documents.pdf import numbering
+        cleaned = clean(SOP_TEXT)
+        self.assertTrue(cleaned['sections'][2]['appendix'])
+        self.assertNotIn('appendix', cleaned['sections'][0])
+        self.assertEqual(numbering(cleaned['sections']), ['1', '2', ''])
+
+    def test_sop_prints_contents_numbered_subsections_and_its_id_in_the_footer(self):
+        import pdfplumber
+        content = sop_pdf().read()
+        with pdfplumber.open(io.BytesIO(content)) as document:
+            text = [page.extract_text() or '' for page in document.pages]
+        self.assertTrue(text[1].startswith('Contents'))
+        self.assertIn('Appendix A — Decision guide', text[1])
+        body = '\n'.join(text[2:])
+        self.assertIn('2.1 Receive the assignment', body)
+        self.assertIn('2.2 Arrive and obtain authorisation', body)
+        self.assertIn('GPS-OPS-SOP99 Revision 00', text[0])
+        self.assertTrue(text[-1].lstrip().startswith('Appendix A'))  # appendices start a new page
+        self.assertIn('OPERATIONS STANDARD OPERATING PROCEDURE', text[0])
+
+    def test_system_procedures_keep_their_layout(self):
+        document = self.register(number='GPS-HSP-500', title='Leadership Procedure')
+        self.assertEqual(pdf_data(self.draft(document))['layout'], 'procedure')
+        sop = self.register(number='GPS-OPS-SOP01', category='operational_sop', title='Site Arrival')
+        self.assertEqual(pdf_data(self.draft(sop))['layout'], 'sop')
+
+    def test_md_approves_above_the_required_authority(self):
+        sop = self.register(number='GPS-OPS-SOP02', category='operational_sop', title='Preventive Maintenance')
+        self.assertEqual(sop.approval_authority, 'Operations Manager')
+        revision = self.draft(sop)
+        DocumentService.save_content(revision=revision, content=SOP_TEXT, by=self.hse)
+        DocumentService.update_revision(revision=revision, data={'author_name': 'Pat Preparer',
+                                                                 'author_role': 'HSE Manager'}, by=self.hse)
+        with self.assertRaisesMessage(DocumentServiceError, 'Operations Manager approves'):
+            self.approve(revision, approver_role='HSE Manager')
+        approved = self.approve(revision)  # the Managing Director, no delegation needed
+        self.assertEqual((approved.status, approved.delegation_reference), ('approved', ''))
+
+
+class PdfImportTests(DocumentTestCase):
+    """Approved documents whose Word source is gone are read from their PDF."""
+
+    def test_reads_cover_body_and_footer_from_the_pdf(self):
+        from apps.documents.pdf_import import parse as parse_pdf
+        parsed = parse_pdf(sop_pdf())
+        self.assertEqual(parsed['doc_number'], 'GPS-OPS-SOP99')
+        self.assertEqual(parsed['title'], 'SYNTHETIC SITE ARRIVAL PROCEDURE')
+        self.assertEqual(parsed['type_text'], 'OPERATIONS STANDARD OPERATING PROCEDURE')
+        footer = parsed['footer']
+        self.assertEqual((footer['revision_label'], footer['effective_date']), ('00', date(2026, 12, 1)))
+        self.assertEqual(footer['approved']['date'], date(2026, 11, 14))
+        self.assertIsNone(footer['prepared']['date'])  # "Not separately recorded" is never guessed
+        self.assertEqual(parsed['history'][0]['description'], 'Initial controlled issue')
+        # The text comes back as written: numbers belong to the layout, not the text.
+        sections = parsed['content']['sections']
+        self.assertEqual([s['heading'] for s in sections],
+                         ['Purpose', 'Procedure', 'Appendix A — Decision guide (reference only)'])
+        self.assertTrue(sections[2].get('appendix'))
+        for got, want in zip(sections, SOP_TEXT['sections']):
+            self.assertEqual(without_widths(got['blocks']), without_widths(want['blocks']))
+
+    def test_text_free_pdfs_are_refused(self):
+        from reportlab.pdfgen import canvas
+        from apps.documents.pdf_import import PdfImportError, parse as parse_pdf
+        buffer = io.BytesIO()
+        drawing = canvas.Canvas(buffer)
+        drawing.rect(50, 50, 200, 200)
+        drawing.save()
+        with self.assertRaisesMessage(PdfImportError, 'no text'):
+            parse_pdf(io.BytesIO(buffer.getvalue()))
+        with self.assertRaises(PdfImportError):
+            parse_pdf(io.BytesIO(b'%PDF-1.4 not really'))
+
+    def test_api_imports_an_approved_sop_from_its_pdf(self):
+        url = f'{API}/documents/import-docx/'
+        response = client_for(self.hse).post(url, {'file': sop_pdf()}, format='multipart')
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual((response.data['source'], response.data['doc_number']), ('pdf', 'GPS-OPS-SOP99'))
+        self.assertEqual(client_for(self.officer).post(url, {'file': sop_pdf()}, format='multipart').status_code, 403)
+        response = client_for(self.hse).post(url, {'file': sop_pdf(), 'apply': 'true'}, format='multipart')
+        self.assertEqual(response.status_code, 201, response.data)
+        document = Document.objects.get(pk=response.data['id'])
+        self.assertEqual((document.category, document.owner_role, document.approval_authority),
+                         ('operational_sop', 'Operations Manager', 'Operations Manager'))
+        revision = document.revisions.get()
+        self.assertEqual((revision.status, revision.approved_on, revision.effective_date),
+                         ('released', date(2026, 11, 14), date(2026, 12, 1)))
+        self.assertEqual(revision.delegation_reference, '')  # the MD approved, above the required authority
+        self.assertEqual(revision.approval_evidence_name, 'GPS-OPS-SOP99_Synthetic_Rev00.pdf')
+        self.assertTrue(revision.file_sha256)
+        note = DocumentHistory.objects.get(document=document, event='imported').comment
+        self.assertIn('imported from PDF', note)
+        self.assertIn('above the required authority (Operations Manager)', note)
+        bad = SimpleUploadedFile('notes.txt', b'hello', content_type='text/plain')
+        self.assertEqual(client_for(self.hse).post(url, {'file': bad}, format='multipart').status_code, 400)

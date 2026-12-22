@@ -201,6 +201,12 @@ Reviewed / Approved footer, all filled from the revision record, never from the 
 by `record_approval` and then fixed; previews of drafts carry a DRAFT mark. `docx_import.py` reads GPS Word files; import
 records approval and release (HSE Manager). See `docs/gps-remodel/17-milestone-15.md`.
 
+Approved documents whose Word file is gone are imported from their PDF (M16, `pdf_import.py`, pdfplumber; same result
+shape as the Word reader, the PDF kept as evidence). SOPs and work instructions (`SOP_LAYOUT_CATEGORIES`) print the SOP
+layout: Contents page, numbered sub-sections, ID in the footer band; sections may be appendices (`"appendix": true`,
+unnumbered). The MD may approve any document without a delegation (`_may_approve`). The register's SOP department comes
+from the ID code (OPS/HSE/FIN). See `docs/gps-remodel/18-milestone-16.md`.
+
 ### Monthly reports
 
 `apps/monthly_reports`: figures are computed by `services.compute()` from the records — never typed
