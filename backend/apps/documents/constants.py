@@ -120,8 +120,25 @@ class DocumentEvent(models.TextChoices):
     COPY_ISSUED      = 'copy_issued',      'Controlled copy issued'
     COPY_WITHDRAWN   = 'copy_withdrawn',   'Controlled copy withdrawn'
     DISTRIBUTED      = 'distributed',      'Distribution recorded'
+    CONTENT_SAVED    = 'content_saved',    'Text changed'
+    IMPORTED         = 'imported',         'Imported from Word'
 
 
+# What the cover says under DOCUMENT TYPE.
+PRINTED_TYPE: dict[str, str] = {
+    DocumentCategory.POLICY:                'POLICY',
+    DocumentCategory.MANUAL:                'SYSTEM MANUAL',
+    DocumentCategory.SYSTEM_PROCEDURE:      'SYSTEM PROCEDURE',
+    DocumentCategory.OPERATIONAL_SOP:       'STANDARD OPERATING PROCEDURE',
+    DocumentCategory.WORK_INSTRUCTION:      'WORK INSTRUCTION',
+    DocumentCategory.FUNCTIONAL_SOP:        'STANDARD OPERATING PROCEDURE',
+    DocumentCategory.FORM:                  'FORM',
+    DocumentCategory.TEMPORARY_INSTRUCTION: 'TEMPORARY INSTRUCTION',
+    DocumentCategory.OTHER:                 'CONTROLLED DOCUMENT',
+}
+
+DOCX_MIME_TYPES = {'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip'}
+LOGO_MIME_TYPES = {'image/png', 'image/jpeg'}
 PDF_MIME_TYPES = {'application/pdf'}
 SOURCE_MIME_TYPES = {
     'application/msword',

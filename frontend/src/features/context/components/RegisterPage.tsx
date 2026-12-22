@@ -22,9 +22,9 @@ export function RegisterTabs({ name, tabs, tab, onTab }: {
 }
 
 /** Search, the few filters given as children, and any filter a link brought in as a removable chip. */
-export function RegisterToolbar({ placeholder, params, set, linked = {}, children }: {
+export function RegisterToolbar({ placeholder, params, set, linked = {}, fullText = true, children }: {
   placeholder: string; params: URLSearchParams; set: (key: string, value: string) => void;
-  linked?: Record<string, (value: string) => string>; children?: ReactNode;
+  linked?: Record<string, (value: string) => string>; fullText?: boolean; children?: ReactNode;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -36,9 +36,11 @@ export function RegisterToolbar({ placeholder, params, set, linked = {}, childre
           {linked[k](params.get(k)!)} ×
         </button>
       ))}
-      <label className="ml-auto hidden items-center gap-1.5 text-xs text-neutral-700 sm:inline-flex">
-        <input type="checkbox" checked={params.get('full') === '1'} onChange={(e) => set('full', e.target.checked ? '1' : '')} /> Full text
-      </label>
+      {fullText && (
+        <label className="ml-auto hidden items-center gap-1.5 text-xs text-neutral-700 sm:inline-flex">
+          <input type="checkbox" checked={params.get('full') === '1'} onChange={(e) => set('full', e.target.checked ? '1' : '')} /> Full text
+        </label>
+      )}
     </div>
   );
 }

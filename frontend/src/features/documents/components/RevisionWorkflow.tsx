@@ -53,12 +53,21 @@ function DraftDetails({ document, revision }: { document: DocumentDetail; revisi
   const external = document.category === 'external';
   const [values, setValues] = useState({
     change_type: revision.change_type, change_summary: revision.change_summary, author_name: revision.author_name,
-    edition: revision.edition, technical_reviewer_name: revision.technical_reviewer_name,
+    author_role: revision.author_role, prepared_on: revision.prepared_on ?? '', edition: revision.edition, technical_reviewer_name: revision.technical_reviewer_name,
     technical_reviewed_on: revision.technical_reviewed_on ?? '',
   });
   const save = useDocumentMutation(() => documentsApi.updateRevision(revision.id, {
-    ...values, technical_reviewed_on: values.technical_reviewed_on || null,
+    ...values, technical_reviewed_on: values.technical_reviewed_on || null, prepared_on: values.prepared_on || null,
   }));
+  const [previewing, setPreviewing] = useState<unknown>(null);
+  async function preview() {
+    setPreviewing(null);
+    try {
+      openBlob(await documentsApi.preview(revision.id), `${document.doc_number}_Rev${String(revision.revision_number).padStart(2, '0')}_preview.pdf`);
+    } catch (e) {
+      setPreviewing(e);
+    }
+  }
   const upload = useDocumentMutation(({ kind, file }: { kind: 'file' | 'source'; file: File }) =>
     documentsApi.upload(revision.id, kind, file));
   const set = (key: keyof typeof values, value: string) => setValues((v) => ({ ...v, [key]: value }));
@@ -85,8 +94,12 @@ function DraftDetails({ document, revision }: { document: DocumentDetail; revisi
               <input className={input} type="date" max={today()} value={values.technical_reviewed_on} onChange={(e) => set('technical_reviewed_on', e.target.value)} /></label>
           </>
         ) : (
-          <label><span className={label}>Author</span>
-            <input className={input} value={values.author_name} onChange={(e) => set('author_name', e.target.value)} /></label>
+          <fieldset className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <legend className={cn(label, 'sm:col-span-3')}>Prepared by{revision.has_content && ' (printed in the footer)'}</legend>
+            <input className={input} aria-label="Author" placeholder="Name" value={values.author_name} onChange={(e) => set('author_name', e.target.value)} />
+            <input className={input} aria-label="Author's role" placeholder="Role" value={values.author_role} onChange={(e) => set('author_role', e.target.value)} />
+            <input className={input} aria-label="Prepared on" type="date" max={today()} value={values.prepared_on} onChange={(e) => set('prepared_on', e.target.value)} />
+          </fieldset>
         )}
         <label>
           <span className={label}>{external ? 'Changes assessed (what changed, and controls or training updated)' : 'Revision history: changed sections and reason'}</span>
@@ -96,6 +109,13 @@ function DraftDetails({ document, revision }: { document: DocumentDetail; revisi
       <button type="button" className={secondary} disabled={save.isPending} onClick={() => save.mutate(undefined)}>Save draft details</button>
       {save.error && <p role="alert" className="text-sm text-red-700">{apiError(save.error)}</p>}
 
+      {revision.has_content ? (
+        <div className="space-y-2 border-t border-divider pt-3 text-sm">
+          <p><b>Controlled copy (PDF):</b> produced from the text when approval is recorded, then fixed.</p>
+          <button type="button" className={secondary} onClick={() => void preview()}>Preview PDF</button>
+          {previewing ? <p role="alert" className="text-red-700">{apiError(previewing)}</p> : null}
+        </div>
+      ) : (
       <div className="space-y-2 border-t border-divider pt-3 text-sm">
         <p>
           <b>{external ? 'Document (PDF, optional with a link)' : 'Controlled copy (PDF)'}:</b>{' '}
@@ -114,6 +134,7 @@ function DraftDetails({ document, revision }: { document: DocumentDetail; revisi
         {upload.isPending && <p className="text-neutral-600">Uploading…</p>}
         {upload.error && <p role="alert" className="text-red-700">{apiError(upload.error)}</p>}
       </div>
+      )}
     </div>
   );
 }
@@ -122,7 +143,8 @@ function ApprovalForm({ document, revision }: { document: DocumentDetail; revisi
   const editorial = revision.change_type === 'editorial';
   const temporary = document.category === 'temporary_instruction';
   const [values, setValues] = useState({
-    technical_reviewer_name: '', technical_reviewer_role: '', technical_reviewed_on: '',
+    technical_reviewer_name: revision.technical_reviewer_name, technical_reviewer_role: revision.technical_reviewer_role,
+    technical_reviewed_on: revision.technical_reviewed_on ?? '',
     ohs_reviewed_on: today(), approver_name: '', approver_role: document.approval_authority, approved_on: today(),
     delegation_reference: '',
   });
@@ -168,8 +190,11 @@ function ApprovalForm({ document, revision }: { document: DocumentDetail; revisi
         <input type="file" accept="application/pdf,image/jpeg,image/png,.eml,.msg" className="block text-sm"
                onChange={(e) => setEvidence(e.target.files?.[0] ?? null)} />
       </label>
+      {revision.has_content && (
+        <p className="text-xs text-neutral-600">Recording the approval produces the controlled PDF with these names and dates, and fixes it.</p>
+      )}
       <button type="button" className={primary} disabled={record.isPending || !evidence} onClick={() => record.mutate(undefined)}>
-        Record approval
+        {record.isPending && revision.has_content ? 'Recording and producing the PDF…' : 'Record approval'}
       </button>
       {record.error && <p role="alert" className="text-sm text-red-700">{apiError(record.error)}</p>}
     </div>

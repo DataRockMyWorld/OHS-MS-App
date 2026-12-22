@@ -1,7 +1,7 @@
 import apiClient from '@/lib/axios';
 import type {
-  Attention, ChangeRequest, ControlledCopy, Distribution, DocumentDetail, DocumentListItem, DocumentSettings,
-  DocumentWrite, NumberSuggestion, RecordClass, RetainedRecord, Revision,
+  Attention, ChangeRequest, ContentResponse, ControlledCopy, DocContent, Distribution, DocumentDetail, DocumentListItem,
+  DocumentSettings, DocumentWrite, ImportPreview, NumberSuggestion, RecordClass, RetainedRecord, Revision,
 } from '../types';
 
 interface Paginated<T> { count: number; results: T[] }
@@ -48,11 +48,20 @@ export const documentsApi = {
   settings: () => apiClient.get<DocumentSettings>('/document-settings/').then((r) => r.data),
   updateSettings: (body: Partial<DocumentSettings>) =>
     apiClient.patch<DocumentSettings>('/document-settings/', body).then((r) => r.data),
+  logo: () => apiClient.get<Blob>('/document-settings/logo/', { responseType: 'blob' }).then((r) => r.data),
+  setLogo: (file: File) =>
+    apiClient.post<DocumentSettings>('/document-settings/logo/', form({ file }), multipart).then((r) => r.data),
+  /** Word import: without ``apply`` it returns the preview and writes nothing. */
+  previewDocx: (file: File) =>
+    apiClient.post<ImportPreview>('/documents/import-docx/', form({ file }), multipart).then((r) => r.data),
+  importDocx: (file: File, fields: Record<string, string>, approvedPdf: File | null) =>
+    apiClient.post<DocumentDetail>('/documents/import-docx/', form({ ...fields, file, approved_pdf: approvedPdf, apply: 'true' }),
+      multipart).then((r) => r.data),
 
   // Revisions
   updateRevision: (id: string, body: Partial<Pick<Revision,
-    'change_type' | 'change_summary' | 'author_name' | 'edition' | 'technical_reviewer_name' |
-    'technical_reviewer_role' | 'technical_reviewed_on'>>) =>
+    'change_type' | 'change_summary' | 'author_name' | 'author_role' | 'prepared_on' | 'edition' |
+    'technical_reviewer_name' | 'technical_reviewer_role' | 'technical_reviewed_on'>>) =>
     apiClient.patch<Revision>(`/document-revisions/${id}/`, body).then((r) => r.data),
   upload: (id: string, kind: 'file' | 'source', file: File) =>
     apiClient.post<Revision>(`/document-revisions/${id}/upload/`, form({ kind, file }), multipart).then((r) => r.data),
@@ -69,6 +78,13 @@ export const documentsApi = {
   file: (id: string, kind: 'file' | 'source' | 'evidence' = 'file') =>
     apiClient.get<Blob>(`/document-revisions/${id}/file/`, { params: { kind }, responseType: 'blob', timeout: 120_000 })
       .then((r) => r.data),
+  content: (id: string) =>
+    apiClient.get<ContentResponse>(`/document-revisions/${id}/content/`).then((r) => r.data),
+  saveContent: (id: string, content: DocContent) =>
+    apiClient.put<ContentResponse>(`/document-revisions/${id}/content/`, { content }).then((r) => r.data),
+  /** The PDF as it prints now (drafts carry the DRAFT mark). */
+  preview: (id: string) =>
+    apiClient.get<Blob>(`/document-revisions/${id}/preview/`, { responseType: 'blob', timeout: 120_000 }).then((r) => r.data),
   distribution: (id: string) =>
     apiClient.get<Distribution[]>(`/document-revisions/${id}/distribution/`).then((r) => r.data),
   recordDistribution: (id: string, body: { recipient?: string | null; recipient_name?: string; method: string; note?: string }) =>

@@ -118,6 +118,10 @@ export interface Revision {
   change_summary: string;
   change_request_reference: string | null;
   author_name: string;
+  author_role: string;
+  prepared_on: string | null;
+  /** Written in the app: the PDF is generated from the text. */
+  has_content: boolean;
   has_file: boolean;
   file_name: string;
   file_size: number | null;
@@ -223,6 +227,8 @@ export interface DocumentDetail extends DocumentListItem {
   copies: ControlledCopy[] | null;
   change_requests: ChangeRequest[] | null;
   history: HistoryEntry[] | null;
+  /** Revision history rows from before the app (read from the Word cover). */
+  history_entries: { revision: string; date: string | null; description: string; prepared_by: string; reviewed_by: string; approved_by: string }[];
   technical_review_label: string;
 }
 
@@ -268,7 +274,54 @@ export interface Attention {
 export interface DocumentSettings {
   id_prefix: string;
   review_period_months: number;
+  has_logo: boolean;
   updated_at: string;
+}
+
+// ── Documents written in the app ──────────────────────────────────────────────
+
+export type Block =
+  | { type: 'paragraph'; text: string }
+  | { type: 'subheading'; text: string }
+  | { type: 'bullets'; items: string[] }
+  | { type: 'table'; rows: string[][]; widths?: number[] };
+
+export interface DocSection {
+  heading: string;
+  blocks: Block[];
+}
+
+/** Sections are numbered when printed; **bold** marks bold text. */
+export interface DocContent {
+  sections: DocSection[];
+}
+
+export interface ContentResponse {
+  content: DocContent | null;
+  editable: boolean;
+}
+
+export interface ImportPerson {
+  name: string;
+  role: string;
+  date: string | null;
+}
+
+export interface ImportPreview {
+  title: string;
+  suggested_title: string;
+  doc_number: string;
+  type_text: string;
+  revision_label: string;
+  effective_date: string | null;
+  prepared: ImportPerson;
+  reviewed: ImportPerson;
+  approved: ImportPerson;
+  history: { revision: string; date: string | null; description: string; prepared: string; reviewed: string; approved: string }[];
+  content: DocContent;
+  has_logo: boolean;
+  warnings: string[];
+  already_registered: boolean;
 }
 
 export interface RecordClass {

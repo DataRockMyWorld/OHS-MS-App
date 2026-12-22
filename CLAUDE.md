@@ -194,6 +194,13 @@ served only through API views that check access (`can_read_revision_file`): memb
 revision's PDF; drafts, superseded files, sources and evidence are for `documents.maintain`. The
 frontend fetches files as blobs (`documentsApi.file`). See `docs/gps-remodel/05-milestone-4.md`.
 
+Documents can also be written in the app (M15): `DocumentRevision.content` holds sections → blocks (`content.py`,
+`**bold**` markup), editable only while draft. `pdf.py` (ReportLab, Carlito font shipped under `fonts/`) prints the GPS
+layout: cover, revision history (`RevisionHistoryEntry` rows from Word, then released revisions) and the Prepared /
+Reviewed / Approved footer, all filled from the revision record, never from the text. The controlled PDF is produced
+by `record_approval` and then fixed; previews of drafts carry a DRAFT mark. `docx_import.py` reads GPS Word files; import
+records approval and release (HSE Manager). See `docs/gps-remodel/17-milestone-15.md`.
+
 ### Monthly reports
 
 `apps/monthly_reports`: figures are computed by `services.compute()` from the records — never typed

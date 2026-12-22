@@ -46,6 +46,7 @@ const PITargetsPage = lazy(() => import('@/features/observations/pages/PITargets
 const DocumentLibraryPage = lazy(() => import('@/features/documents/pages/LibraryPage'));
 const DocumentRegisterPage = lazy(() => import('@/features/documents/pages/RegisterPage'));
 const NewDocumentPage = lazy(() => import('@/features/documents/pages/NewDocumentPage'));
+const ImportDocxPage = lazy(() => import('@/features/documents/pages/ImportDocxPage'));
 const DocumentDetailPage = lazy(() => import('@/features/documents/pages/DocumentDetailPage'));
 const ChangeRequestsPage = lazy(() => import('@/features/documents/pages/ChangeRequestsPage'));
 const RecordsPage = lazy(() => import('@/features/documents/pages/RecordsPage'));
@@ -310,6 +311,10 @@ export const router = createBrowserRouter([
       {
         path: 'documents/new',
         element: <RequireCapability capability="documents.maintain"><NewDocumentPage /></RequireCapability>,
+      },
+      {
+        path: 'documents/import',
+        element: <RequireCapability capability="ohs.manage"><ImportDocxPage /></RequireCapability>,
       },
       {
         path: 'documents/change-requests',

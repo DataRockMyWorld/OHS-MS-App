@@ -177,6 +177,15 @@ class PermissionMatrixTests(TestCase):
         self.assertEqual(
             client_for(officer).patch('/api/v1/document-settings/', {'id_prefix': 'X'}, format='json').status_code, 403,
         )
+        # Writing and previewing documents: controllers; importing approved documents and the logo: HSE Manager.
+        for user, code in expectations.items():
+            with self.subTest(user=user.username, check='logo'):
+                self.assertEqual(client_for(user).get('/api/v1/document-settings/logo/').status_code,
+                                 404 if code == 200 else 403)
+        for user in (officer, self.staff, self.observer, self.viewer):
+            with self.subTest(user=user.username, check='import'):
+                self.assertEqual(client_for(user).post('/api/v1/documents/import-docx/', {}, format='multipart')
+                                 .status_code, 403)
 
     # ── Records ─────────────────────────────────────────────────────────────
 

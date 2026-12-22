@@ -50,6 +50,7 @@ class RevisionSerializer(serializers.ModelSerializer):
     superseded_on = serializers.SerializerMethodField()
     change_type_display = serializers.CharField(source='get_change_type_display', read_only=True)
     has_file = serializers.SerializerMethodField()
+    has_content = serializers.SerializerMethodField()
     ohs_reviewer = PersonSerializer(read_only=True)
     released_by = PersonSerializer(read_only=True)
     approval_recorded_by = PersonSerializer(read_only=True)
@@ -66,7 +67,7 @@ class RevisionSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'document', 'revision_number', 'edition', 'status', 'state', 'state_display', 'superseded_on',
             'change_type', 'change_type_display', 'change_summary', 'change_request_reference', 'author_name',
-            'has_file', 'file_name', 'file_size', 'file_sha256', 'source_file_name',
+            'author_role', 'prepared_on', 'has_content', 'has_file', 'file_name', 'file_size', 'file_sha256', 'source_file_name',
             'technical_reviewer_name', 'technical_reviewer_role', 'technical_reviewed_on',
             'ohs_reviewer', 'ohs_reviewed_on', 'approver_name', 'approver_role', 'approved_on',
             'delegation_reference', 'approval_evidence_name', 'approval_recorded_by', 'approval_recorded_at',
@@ -93,6 +94,9 @@ class RevisionSerializer(serializers.ModelSerializer):
     def get_has_file(self, obj):
         return bool(obj.file)
 
+    def get_has_content(self, obj):
+        return obj.content is not None
+
     def to_representation(self, obj):
         data = super().to_representation(obj)
         user = _user(self.context)
@@ -105,7 +109,7 @@ class RevisionSerializer(serializers.ModelSerializer):
 class RevisionUpdateSerializer(TenantScopedSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = DocumentRevision
-        fields = ['change_type', 'change_summary', 'author_name', 'author', 'edition',
+        fields = ['change_type', 'change_summary', 'author_name', 'author', 'author_role', 'prepared_on', 'edition',
                   'technical_reviewer_name', 'technical_reviewer_role', 'technical_reviewed_on']
 
 
@@ -312,6 +316,7 @@ class DocumentDetailSerializer(DocumentListSerializer):
     copies = serializers.SerializerMethodField()
     change_requests = serializers.SerializerMethodField()
     history = serializers.SerializerMethodField()
+    history_entries = serializers.SerializerMethodField()
     technical_review_label = serializers.SerializerMethodField()
     audience_job_roles = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
     withdrawn_by = PersonSerializer(read_only=True)
@@ -320,7 +325,8 @@ class DocumentDetailSerializer(DocumentListSerializer):
         fields = DocumentListSerializer.Meta.fields + [
             'review_period_months', 'master_location', 'record_class', 'external_url', 'site',
             'audience_job_roles', 'withdrawn_at', 'withdrawn_by', 'withdrawal_reason', 'created_at',
-            'children', 'revisions', 'reviews', 'copies', 'change_requests', 'history', 'technical_review_label',
+            'children', 'revisions', 'reviews', 'copies', 'change_requests', 'history', 'history_entries',
+            'technical_review_label',
         ]
         read_only_fields = fields
 
@@ -370,6 +376,14 @@ class DocumentDetailSerializer(DocumentListSerializer):
             return None
         return HistorySerializer(obj.history.select_related('actor')[:200], many=True).data
 
+    def get_history_entries(self, obj):
+        """Revision history rows from before the app (imported from the Word cover)."""
+        return [
+            {'revision': e.revision_label, 'date': e.entry_date, 'description': e.description,
+             'prepared_by': e.prepared_by, 'reviewed_by': e.reviewed_by, 'approved_by': e.approved_by}
+            for e in obj.history_entries.all()
+        ]
+
     def get_technical_review_label(self, obj):
         return TECHNICAL_REVIEW_LABEL.get(obj.category, DEFAULT_TECHNICAL_REVIEW_LABEL)
 
@@ -391,10 +405,36 @@ class DocumentWriteSerializer(TenantScopedSerializerMixin, serializers.ModelSeri
 
 
 class SettingsSerializer(serializers.ModelSerializer):
+    has_logo = serializers.SerializerMethodField()
+
     class Meta:
         model = DocumentControlSettings
-        fields = ['id_prefix', 'review_period_months', 'updated_at']
-        read_only_fields = ['updated_at']
+        fields = ['id_prefix', 'review_period_months', 'has_logo', 'updated_at']
+        read_only_fields = ['has_logo', 'updated_at']
+
+    def get_has_logo(self, obj):
+        return bool(obj.logo)
+
+
+class ContentSerializer(serializers.Serializer):
+    content = serializers.JSONField()
+
+
+class LogoSerializer(serializers.Serializer):
+    file = serializers.FileField()
+
+
+class ImportDocxSerializer(serializers.Serializer):
+    """Upload a Word file; ``apply`` false gives the preview only."""
+    file = serializers.FileField()
+    approved_pdf = serializers.FileField(required=False)
+    apply = serializers.BooleanField(default=False)
+    title = serializers.CharField(required=False, allow_blank=True, max_length=255)
+    change_summary = serializers.CharField(required=False, allow_blank=True, max_length=2000)
+    approved_on = serializers.DateField(required=False, allow_null=True)
+    effective_date = serializers.DateField(required=False, allow_null=True)
+    prepared_on = serializers.DateField(required=False, allow_null=True)
+    reviewed_on = serializers.DateField(required=False, allow_null=True)
 
 
 # ── Records ───────────────────────────────────────────────────────────────────

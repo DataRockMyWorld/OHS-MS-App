@@ -2,7 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from .views import (
-    ChangeRequestViewSet, ControlledCopyViewSet, DocumentSettingsView, DocumentViewSet, RecordClassViewSet,
+    ChangeRequestViewSet, ControlledCopyViewSet, DocumentLogoView, DocumentSettingsView, DocumentViewSet, RecordClassViewSet,
     RecordViewSet, RevisionViewSet,
 )
 
@@ -16,5 +16,6 @@ router.register(r'records', RecordViewSet, basename='record')
 
 urlpatterns = [
     path('document-settings/', DocumentSettingsView.as_view(), name='document-settings'),
+    path('document-settings/logo/', DocumentLogoView.as_view(), name='document-logo'),
     path('', include(router.urls)),
 ]

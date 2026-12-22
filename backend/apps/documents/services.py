@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
+from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import Max, Q
 from django.utils import timezone
@@ -34,6 +35,8 @@ from apps.accounts.capabilities import Capability
 from apps.accounts.models import Notification, NotificationType
 from apps.accounts.services import AccessService
 from apps.core.numbering import next_reference
+from . import pdf as document_pdf
+from .content import ContentError, clean as clean_content, duplicate as duplicate_content
 from .constants import (
     ChangeRequestStatus,
     ChangeType,
@@ -46,7 +49,9 @@ from .constants import (
     MAX_DOCUMENT_BYTES,
     MAX_EVIDENCE_BYTES,
     MAX_RECORD_BYTES,
+    LOGO_MIME_TYPES,
     PDF_MIME_TYPES,
+    PRINTED_TYPE,
     RECORD_MIME_TYPES,
     REVIEW_DUE_SOON_DAYS,
     ReviewOutcome,
@@ -66,6 +71,7 @@ from .models import (
     Record,
     RecordClass,
     RecordFile,
+    RevisionHistoryEntry,
 )
 
 User = get_user_model()
@@ -207,6 +213,104 @@ def audience_member_ids(document: Document, on: date | None = None) -> list:
 
 
 # ── Register ────────────────────────────────────────────────────────────────────
+
+
+# ── Documents written in the app ────────────────────────────────────────────────
+
+SMALL_WORDS = {'a', 'an', 'and', 'as', 'at', 'by', 'for', 'in', 'of', 'on', 'or', 'the', 'to', 'with'}
+ACRONYMS = {'OHS', 'HSE', 'ISO', 'PPE', 'SOP', 'HIRA', 'MD', 'GPS'}
+
+
+def title_case(text: str) -> str:
+    """'HAZARD IDENTIFICATION, RISK ASSESSMENT AND CONTROL' → 'Hazard Identification, Risk Assessment and Control'."""
+    words = text.split()
+    out = []
+    for index, word in enumerate(words):
+        core = word.strip(',.;:()')
+        if core.upper() in ACRONYMS:
+            out.append(word.upper())
+        elif index and core.lower() in SMALL_WORDS:
+            out.append(word.lower())
+        else:
+            out.append('-'.join(part[:1].upper() + part[1:].lower() for part in word.split('-')))
+    return ' '.join(out)
+
+
+def revision_label(number: int) -> str:
+    return f'{number:02d}'
+
+
+def _logo_bytes(organization_id) -> bytes | None:
+    settings = DocumentControlSettings.objects.filter(organization_id=organization_id).first()
+    if not settings or not settings.logo:
+        return None
+    try:
+        with settings.logo.open('rb') as handle:
+            return handle.read()
+    except OSError:
+        return None
+
+
+def pdf_data(revision: DocumentRevision) -> dict:
+    """Everything the PDF prints, read from the register and the revision's own record."""
+    document = revision.document
+    draft = revision.status == RevisionStatus.DRAFT
+    author = revision.author_name or (revision.author.full_name if revision.author else '')
+
+    history = {}
+    for entry in document.history_entries.all():
+        history[entry.revision_label] = {
+            'revision': entry.revision_label, 'date': entry.entry_date, 'description': entry.description,
+            'prepared': entry.prepared_by, 'reviewed': entry.reviewed_by, 'approved': entry.approved_by,
+        }
+    earlier = document.revisions.filter(
+        status=RevisionStatus.RELEASED, revision_number__lt=revision.revision_number,
+    )
+    for rev in list(earlier) + [revision]:
+        label = revision_label(rev.revision_number)
+        history[label] = {
+            'revision': label, 'date': rev.approved_on, 'description': rev.change_summary,
+            'prepared': rev.author_name or (rev.author.full_name if rev.author else ''),
+            'reviewed': rev.technical_reviewer_name,
+            'approved': '' if rev.status == RevisionStatus.DRAFT else rev.approver_name,
+        }
+    rows = [history[key] for key in sorted(history, key=lambda k: (not k.isdigit(), int(k) if k.isdigit() else 0, k))]
+
+    return {
+        'organization': document.organization.name,
+        'doc_number': document.doc_number,
+        'title': document.title,
+        'type_label': PRINTED_TYPE.get(document.category, 'CONTROLLED DOCUMENT'),
+        'revision_label': revision_label(revision.revision_number),
+        'effective_date': None if draft else revision.effective_date,
+        'prepared': {'name': author, 'role': revision.author_role, 'date': revision.prepared_on},
+        'reviewed': {'name': revision.technical_reviewer_name, 'role': revision.technical_reviewer_role,
+                     'date': revision.technical_reviewed_on},
+        'approved': ({'name': '', 'role': document.approval_authority, 'date': None} if draft else
+                     {'name': revision.approver_name, 'role': revision.approver_role, 'date': revision.approved_on}),
+        'history': rows,
+        'content': revision.content,
+        'draft': draft,
+        'logo': _logo_bytes(document.organization_id),
+    }
+
+
+def render_revision_pdf(revision: DocumentRevision) -> bytes:
+    if revision.content is None:
+        raise DocumentServiceError('This revision is controlled as an uploaded PDF; it has no text to print.')
+    return document_pdf.render(pdf_data(revision))
+
+
+def _store_pdf(revision: DocumentRevision) -> None:
+    """Generate the controlled PDF of an approved revision, with its fingerprint. Saved by the caller."""
+    content = render_revision_pdf(revision)
+    name = f'{revision.document.doc_number}_Rev{revision_label(revision.revision_number)}.pdf'
+    if revision.file:
+        revision.file.delete(save=False)
+    revision.file.save(name, ContentFile(content), save=False)
+    revision.file_name, revision.file_size = name, len(content)
+    revision.file_sha256 = hashlib.sha256(content).hexdigest()
+
 
 class DocumentService:
 
@@ -384,10 +488,12 @@ class DocumentService:
         number = 0 if top is None else top + 1
         if change_type is None:
             change_type = ChangeType.NEW if number == 0 else ChangeType.SUBSTANTIVE
+        # A document written in the app carries its text into the next draft.
+        previous = live.filter(content__isnull=False).order_by('-revision_number').first()
         revision = DocumentRevision.objects.create(
             organization_id=document.organization_id, document=document, revision_number=number,
             change_type=change_type, change_summary=change_summary, change_request=change_request,
-            author_name='', created_by=by,
+            author_name='', created_by=by, content=duplicate_content(previous.content) if previous else None,
         )
         _history(document, DocumentEvent.DRAFT_STARTED, by,
                  f'Rev {number} draft started' + (f' from {change_request.reference_number}' if change_request else '') + '.',
@@ -421,6 +527,8 @@ class DocumentService:
     def upload(*, revision: DocumentRevision, kind: str, file, by) -> DocumentRevision:
         """Attach the controlled PDF (``file``) or the editable source (``source``) to a draft."""
         DocumentService._open(revision, by)
+        if kind == 'file' and revision.content is not None:
+            raise DocumentServiceError('This document is written in the app; its PDF is generated on approval.')
         if kind == 'file':
             digest = check_upload(file, allowed=PDF_MIME_TYPES, max_bytes=MAX_DOCUMENT_BYTES, label='The controlled copy')
             if revision.file:
@@ -450,8 +558,11 @@ class DocumentService:
             raise DocumentServiceError('External documents are checked, not approved; record the edition instead.')
         if revision.status != RevisionStatus.DRAFT:
             raise DocumentServiceError('Approval can be recorded only for a draft.')
-        if not revision.file:
+        authored = revision.content is not None
+        if not revision.file and not authored:
             raise DocumentServiceError('Upload the PDF that was approved first.')
+        if authored and not (revision.author_name.strip() and revision.author_role.strip()):
+            raise DocumentServiceError('Record who prepared the document and their role (printed in the footer).')
         if revision.revision_number > 0 and not revision.change_summary.strip():
             raise DocumentServiceError('Record the changed sections and the reason in the revision history.')
         today = timezone.localdate()
@@ -498,6 +609,9 @@ class DocumentService:
         revision.approval_evidence, revision.approval_evidence_name = evidence, evidence.name
         revision.approval_recorded_by, revision.approval_recorded_at = by, timezone.now()
         revision.status = RevisionStatus.APPROVED
+        if authored:
+            # The controlled PDF carries the approval, so it is generated now and then fixed.
+            _store_pdf(revision)
         revision.save()
         _history(document, DocumentEvent.APPROVAL, by,
                  f"Rev {revision.revision_number} approved by {revision.approver_name} ({revision.approver_role}) "
@@ -521,6 +635,10 @@ class DocumentService:
         revision.technical_reviewed_on = revision.ohs_reviewed_on = revision.approved_on = None
         revision.ohs_reviewer = revision.approval_recorded_by = revision.approval_recorded_at = None
         revision.approval_evidence = ''
+        if revision.content is not None and revision.file:
+            # The generated PDF printed the voided approval.
+            revision.file.delete(save=False)
+            revision.file, revision.file_name, revision.file_size, revision.file_sha256 = '', '', None, ''
         revision.status = RevisionStatus.DRAFT
         revision.save()
         _history(revision.document, DocumentEvent.RETURNED, by,
@@ -730,6 +848,135 @@ class DocumentService:
                  f'Rev {revision.revision_number} distributed to {name} ({record.get_method_display().lower()}).', revision)
         return record
 
+    @staticmethod
+    @transaction.atomic
+    def save_content(*, revision: DocumentRevision, content, by) -> DocumentRevision:
+        """Save the text of a draft. Starting to write in the app replaces an uploaded PDF."""
+        DocumentService._open(revision, by)
+        if revision.document.category == DocumentCategory.EXTERNAL:
+            raise DocumentServiceError('External documents are not written in the app.')
+        try:
+            cleaned = clean_content(content)
+        except ContentError as exc:
+            raise DocumentServiceError(str(exc)) from exc
+        note = ''
+        if revision.content is None and revision.file:
+            revision.file.delete(save=False)
+            revision.file, revision.file_name, revision.file_size, revision.file_sha256 = '', '', None, ''
+            note = ' The uploaded PDF was replaced by the text written in the app.'
+        if cleaned == revision.content:
+            return revision
+        revision.content = cleaned
+        revision.save()
+        _history(revision.document, DocumentEvent.CONTENT_SAVED, by,
+                 f'Rev {revision.revision_number} text changed.{note}', revision)
+        return revision
+
+    @staticmethod
+    @transaction.atomic
+    def set_logo(*, organization_id, file, by) -> DocumentControlSettings:
+        _require(by, Capability.OHS_MANAGE, 'Only the HSE Manager changes the document logo.')
+        check_upload(file, allowed=LOGO_MIME_TYPES, max_bytes=MAX_EVIDENCE_BYTES, label='The logo',
+                     extensions={'.png', '.jpg', '.jpeg'})
+        settings = DocumentService.settings_for(organization_id)
+        if settings.logo:
+            settings.logo.delete(save=False)
+        settings.logo = file
+        settings.updated_by = by
+        settings.save()
+        return settings
+
+    @staticmethod
+    @transaction.atomic
+    def import_docx(*, organization_id, parsed: dict, by, overrides: dict | None = None, evidence=None) -> Document:
+        """
+        Register an approved document from its Word file: the text becomes the
+        editable master, the footer gives Prepared / Reviewed / Approved and the
+        effective date, the cover gives earlier revision history. The revision
+        is recorded as approved and released (no notifications: it is already
+        in use), and its PDF is generated in the GPS layout. The original signed
+        PDF, when given, is kept as the approval evidence.
+        """
+        _require(by, Capability.OHS_MANAGE, 'Only the HSE Manager imports approved documents.')
+        overrides = {k: v for k, v in (overrides or {}).items() if v not in (None, '')}
+        footer = parsed['footer']
+        doc_number = DocumentService._clean_number(
+            DocumentCategory.SYSTEM_PROCEDURE, overrides.get('doc_number') or parsed['doc_number'])
+        if Document.objects.filter(organization_id=organization_id, doc_number=doc_number).exists():
+            raise DocumentServiceError(f'{doc_number} is already registered; start a new revision instead.')
+        type_text = (parsed.get('type_text') or '').upper()
+        category = overrides.get('category') or next(
+            (c for c, label in PRINTED_TYPE.items() if label == type_text), DocumentCategory.SYSTEM_PROCEDURE)
+        title = (overrides.get('title') or title_case(parsed['title'])).strip()
+        if not title:
+            raise DocumentServiceError('Record the title.')
+        label = footer.get('revision_label') or ''
+        if not label.isdigit():
+            raise DocumentServiceError('The revision number could not be read.')
+        number = int(label)
+        prepared, reviewed, approved = footer['prepared'], footer['reviewed'], footer['approved']
+        approved_on = overrides.get('approved_on') or approved.get('date')
+        effective = overrides.get('effective_date') or footer.get('effective_date')
+        if not approved_on:
+            raise DocumentServiceError('Record the approval date; the footer does not give one.')
+        if not effective:
+            raise DocumentServiceError('Record the effective date; the footer does not give one.')
+        if effective < approved_on:
+            raise DocumentServiceError('The effective date cannot be before the approval date.')
+        if not approved.get('name') or not approved.get('role'):
+            raise DocumentServiceError('The footer does not say who approved the document.')
+        own_row = next((h for h in parsed['history'] if h['revision'] == revision_label(number)), None)
+        summary = overrides.get('change_summary') or (own_row['description'] if own_row else '')
+        if number > 0 and not summary.strip():
+            raise DocumentServiceError(f'The revision history has no row for Rev {revision_label(number)}; '
+                                       'record what changed.')
+        if evidence is not None:
+            check_upload(evidence, allowed=EVIDENCE_MIME_TYPES, max_bytes=MAX_DOCUMENT_BYTES,
+                         label='The approved PDF')
+
+        settings = DocumentService.settings_for(organization_id)
+        document = Document.objects.create(
+            organization_id=organization_id, doc_number=doc_number, title=title, category=category,
+            owner_role=overrides.get('owner_role') or prepared.get('role') or 'HSE Manager',
+            approval_authority=DEFAULT_APPROVAL_AUTHORITY.get(category, approved['role']),
+            review_period_months=settings.review_period_months, created_by=by,
+        )
+        for position, row in enumerate(parsed['history']):
+            if row['revision'] == revision_label(number):
+                continue
+            RevisionHistoryEntry.objects.create(
+                organization_id=organization_id, document=document, revision_label=row['revision'][:10],
+                entry_date=row['date'], description=row['description'], prepared_by=row['prepared'][:150],
+                reviewed_by=row['reviewed'][:150], approved_by=row['approved'][:150], position=position,
+            )
+        delegation = ''
+        if document.approval_authority and not _same_person(document.approval_authority, approved['role']):
+            delegation = 'As approved on the imported document'
+        revision = DocumentRevision.objects.create(
+            organization_id=organization_id, document=document, revision_number=number,
+            status=RevisionStatus.RELEASED, change_type=ChangeType.NEW if number == 0 else ChangeType.SUBSTANTIVE,
+            change_summary=summary, author_name=prepared.get('name', ''), author_role=prepared.get('role', ''),
+            prepared_on=overrides.get('prepared_on') or prepared.get('date'),
+            technical_reviewer_name=reviewed.get('name', ''), technical_reviewer_role=reviewed.get('role', ''),
+            technical_reviewed_on=overrides.get('reviewed_on') or reviewed.get('date'),
+            approver_name=approved['name'], approver_role=approved['role'], approved_on=approved_on,
+            delegation_reference=delegation, approval_recorded_by=by, approval_recorded_at=timezone.now(),
+            effective_date=effective, review_due=add_months(effective, document.review_period_months),
+            released_by=by, released_at=timezone.now(), content=parsed['content'], created_by=by,
+        )
+        if evidence is not None:
+            revision.approval_evidence, revision.approval_evidence_name = evidence, evidence.name
+        if not settings.logo and parsed.get('logo'):
+            # The first imported document gives the cover logo (before its own PDF is produced).
+            data, ext = parsed['logo']
+            settings.logo.save(f'logo.{ext}', ContentFile(data), save=False)
+            settings.save()
+        _store_pdf(revision)
+        revision.save()
+        _history(document, DocumentEvent.IMPORTED, by,
+                 f'{doc_number} Rev {revision_label(number)} imported from Word: approved by {approved["name"]} '
+                 f'({approved["role"]}) on {approved_on:%d %b %Y}, effective {effective:%d %b %Y}.', revision)
+        return document
 
 # ── Change requests ─────────────────────────────────────────────────────────────
 

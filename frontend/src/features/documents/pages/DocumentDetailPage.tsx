@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { can } from '@/lib/permissions';
 import { cn, formatDate } from '@/lib/utils';
+import { RegisterTabs } from '@/features/context/components/RegisterPage';
 import ChangeRequestForm from '../components/ChangeRequestForm';
+import ContentEditor from '../components/ContentEditor';
 import ControlPanel from '../components/ControlPanel';
 import PdfPreview from '../components/PdfPreview';
 import RevisionWorkflow, { ApprovalSummary } from '../components/RevisionWorkflow';
@@ -42,6 +44,7 @@ export default function DocumentDetailPage() {
   const { data: document, isLoading, error } = useDocument(id!);
   const [requesting, setRequesting] = useState(false);
   const [sent, setSent] = useState(false);
+  const [params, setParams] = useSearchParams();
 
   if (isLoading) return <p className="px-4 py-8 text-sm text-neutral-600 lg:px-8">Loading…</p>;
   if (error || !document) {
@@ -57,6 +60,16 @@ export default function DocumentDetailPage() {
   const external = document.category === 'external';
   const current = document.revisions.find((r) => r.state === 'current' || r.state === 'expired' || r.state === 'withdrawn');
   const pending = document.revisions.find((r) => ['draft', 'approved', 'scheduled'].includes(r.state)) ?? null;
+  // The text tab shows the revision being prepared, or else the latest written in the app.
+  const textRevision = (pending && (pending.has_content || pending.state === 'draft') ? pending : null)
+    ?? document.revisions.find((r) => r.has_content && r.state !== 'cancelled') ?? null;
+  const showText = controller && !external && Boolean(textRevision);
+  const tab = showText && params.get('tab') === 'text' ? 'text' : 'overview';
+  const setTab = (key: string) => {
+    const next = new URLSearchParams(params);
+    if (key === 'text') next.set('tab', 'text'); else next.delete('tab');
+    setParams(next, { replace: true });
+  };
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-5 lg:px-8 lg:py-8">
@@ -88,6 +101,18 @@ export default function DocumentDetailPage() {
         )}
       </header>
 
+      {showText && (
+        <div className="mt-5">
+          <RegisterTabs name="Document views" tab={tab} onTab={setTab} tabs={[
+            { key: 'overview', label: 'Overview' },
+            { key: 'text', label: textRevision!.state === 'draft' ? `Text · Rev ${textRevision!.revision_number} draft` : 'Text' },
+          ]} />
+        </div>
+      )}
+
+      {tab === 'text' && textRevision ? (
+        <div className="mt-5"><ContentEditor key={textRevision.id} document={document} revision={textRevision} /></div>
+      ) : (
       <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="min-w-0 space-y-5">
           <section className="card p-4 sm:p-5 space-y-3">
@@ -158,6 +183,7 @@ export default function DocumentDetailPage() {
           {controller && <ControlPanel document={document} />}
         </aside>
       </div>
+      )}
     </div>
   );
 }

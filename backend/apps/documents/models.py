@@ -25,6 +25,10 @@ def revision_upload_path(instance, filename):
     )
 
 
+def settings_upload_path(instance, filename):
+    return f"organizations/{instance.organization_id}/documents/settings/{filename}"
+
+
 def record_upload_path(instance, filename):
     return f"organizations/{instance.organization_id}/records/{instance.record_id}/{filename}"
 
@@ -37,6 +41,8 @@ class DocumentControlSettings(models.Model):
     # e.g. "GPS" → GPS-HSP-750. Empty until the HSE Manager sets it; IDs are then entered by hand.
     id_prefix = models.CharField(max_length=10, blank=True)
     review_period_months = models.PositiveSmallIntegerField(default=DEFAULT_REVIEW_PERIOD_MONTHS)
+    # Printed on the cover of documents written in the app (taken from the first imported Word file).
+    logo = models.FileField(upload_to=settings_upload_path, max_length=255, blank=True)
     updated_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+',
     )
@@ -150,6 +156,12 @@ class DocumentRevision(models.Model):
     )
     author_name = models.CharField(max_length=150, blank=True)
     author = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    # Footer "Prepared by": the author's role and the date the draft was prepared.
+    author_role = models.CharField(max_length=120, blank=True)
+    prepared_on = models.DateField(null=True, blank=True)
+    # The text, for documents written in the app (sections → blocks, see content.py).
+    # Null for documents controlled as uploaded PDFs. Fixed once approval is recorded.
+    content = models.JSONField(null=True, blank=True)
 
     file = models.FileField(upload_to=revision_upload_path, max_length=255, blank=True)
     file_name = models.CharField(max_length=255, blank=True)
@@ -212,6 +224,29 @@ class DocumentRevision(models.Model):
 
     def __str__(self):
         return f"{self.document.doc_number} Rev {self.revision_number}"
+
+
+class RevisionHistoryEntry(models.Model):
+    """
+    A row of the cover's revision history that predates the app (read from the
+    Word file on import). Revisions released in the app add their own rows.
+    """
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    organization = models.ForeignKey('core.Organization', on_delete=models.CASCADE, related_name='+')
+    document = models.ForeignKey(Document, on_delete=models.CASCADE, related_name='history_entries')
+    revision_label = models.CharField(max_length=10)
+    entry_date = models.DateField(null=True, blank=True)
+    description = models.TextField(blank=True)
+    prepared_by = models.CharField(max_length=150, blank=True)
+    reviewed_by = models.CharField(max_length=150, blank=True)
+    approved_by = models.CharField(max_length=150, blank=True)
+    position = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ['position']
+
+    def __str__(self):
+        return f"{self.document.doc_number} Rev {self.revision_label}"
 
 
 class DocumentReview(models.Model):

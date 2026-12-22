@@ -196,6 +196,15 @@ class TenantIsolationTests(TestCase):
         self.assertEqual(client.delete(f'/api/v1/context/issues/{self.issue_a.id}/').status_code, 404)
         self.assertEqual(client.post(f'/api/v1/context/imports/{self.context_import_a.id}/apply/').status_code, 404)
         self.assertFalse(ContextIssue.objects.get(id=self.issue_a.id).is_deleted)
+        draft_a = self.document_a.revisions.get()
+        text = {'sections': [{'heading': 'Hijacked', 'blocks': [{'type': 'paragraph', 'text': 'x'}]}]}
+        for url in (f'/api/v1/document-revisions/{draft_a.id}/content/',
+                    f'/api/v1/document-revisions/{draft_a.id}/preview/'):
+            self.assertEqual(client.get(url).status_code, 404)
+        self.assertEqual(client.put(f'/api/v1/document-revisions/{draft_a.id}/content/', {'content': text},
+                                    format='json').status_code, 404)
+        draft_a.refresh_from_db()
+        self.assertIsNone(draft_a.content)
 
     def test_hira_validation_actions_stay_in_their_organization(self):
         client = client_for(self.admin_b)

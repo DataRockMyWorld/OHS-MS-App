@@ -1,7 +1,7 @@
 import mimetypes
 
 from django.db.models import Q
-from django.http import FileResponse
+from django.http import FileResponse, HttpResponse
 from django.utils import timezone
 from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action
@@ -18,7 +18,7 @@ from .models import (
     ControlledCopy, Document, DocumentChangeRequest, DocumentRevision, Record, RecordClass, RecordFile,
 )
 from .serializers import (
-    ApprovalSerializer, ChangeRequestCreateSerializer, ChangeRequestSerializer, CopyCreateSerializer, CopySerializer,
+    ApprovalSerializer, ChangeRequestCreateSerializer, ContentSerializer, ImportDocxSerializer, LogoSerializer, ChangeRequestSerializer, CopyCreateSerializer, CopySerializer,
     CorrectionSerializer, DisposalSerializer, DistributionCreateSerializer, DistributionSerializer,
     DocumentDetailSerializer, DocumentListSerializer, DocumentWriteSerializer, ReasonSerializer, RecordClassSerializer,
     RecordCreateSerializer, RecordSerializer, ReleaseSerializer, ReviewSerializer, RevisionSerializer,
@@ -26,8 +26,11 @@ from .serializers import (
 )
 from .services import (
     ChangeRequestService, DocumentPermissionError, DocumentService, DocumentServiceError, RecordService, attention,
-    can_read_revision_file, is_controller, revision_states, sees_register,
+    can_read_revision_file, is_controller, render_revision_pdf, revision_label, revision_states, sees_register,
+    title_case,
 )
+from .docx_import import DocxImportError, parse as parse_docx, to_json as docx_json
+from .constants import DOCX_MIME_TYPES, MAX_DOCUMENT_BYTES
 
 
 def service_call(fn):
@@ -61,6 +64,7 @@ class DocumentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets
     """
     permission_classes = [requires(read=None, write=Capability.DOCUMENTS_MAINTAIN)]
     pagination_class = None
+    throttle_scope = None  # set per action (uploads)
 
     def base_queryset(self):
         return (
@@ -200,6 +204,46 @@ class DocumentViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets
             parent=parent, clause=request.query_params.get('clause', ''),
         ))
 
+    @action(detail=False, methods=['post'], url_path='import-docx',
+            parser_classes=[MultiPartParser, FormParser],
+            throttle_classes=[ScopedRateThrottle], throttle_scope='uploads')
+    def import_docx(self, request):
+        """Preview (``apply`` false) or register an approved document from its Word file."""
+        if not request.user.has_capability(Capability.OHS_MANAGE):
+            return Response({'detail': 'Only the HSE Manager imports approved documents.'},
+                            status=status.HTTP_403_FORBIDDEN)
+        serializer = ImportDocxSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = dict(serializer.validated_data)
+        upload = data.pop('file')
+        if not upload.name.lower().endswith('.docx') or upload.size > MAX_DOCUMENT_BYTES:
+            return Response({'detail': 'Choose a Word file (.docx) of 25 MB or less.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        if upload.content_type not in DOCX_MIME_TYPES | {'application/octet-stream'}:
+            return Response({'detail': 'Choose a Word file (.docx).'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            parsed = parse_docx(upload)
+        except DocxImportError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        evidence = data.pop('approved_pdf', None)
+        apply = data.pop('apply')
+        if not apply:
+            preview = docx_json(parsed)
+            preview['suggested_title'] = title_case(parsed['title'])
+            preview['already_registered'] = Document.objects.filter(
+                organization_id=request.user.organization_id, doc_number=parsed['doc_number'],
+            ).exists()
+            return Response(preview)
+        result, error = service_call(lambda: DocumentService.import_docx(
+            organization_id=request.user.organization_id, parsed=parsed, by=request.user, overrides=data,
+            evidence=evidence,
+        ))
+        if error:
+            return error
+        response = self._detail(result)
+        response.status_code = status.HTTP_201_CREATED
+        return response
+
     @action(detail=False, methods=['get'])
     def attention(self, request):
         if not is_controller(request.user):
@@ -318,6 +362,39 @@ class RevisionViewSet(mixins.RetrieveModelMixin, viewsets.GenericViewSet):
             return not_found()
         return serve(field, name, attachment=True)
 
+    @action(detail=True, methods=['get', 'put'])
+    def content(self, request, pk=None):
+        """The text of a revision written in the app (document controllers)."""
+        revision = self.get_object()
+        if not is_controller(request.user):
+            return not_found()
+        if request.method == 'GET':
+            return Response({'content': revision.content, 'editable': revision.status == RevisionStatus.DRAFT})
+        serializer = ContentSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        result, error = service_call(lambda: DocumentService.save_content(
+            revision=revision, content=serializer.validated_data['content'], by=request.user,
+        ))
+        return error or Response({'content': result.content, 'editable': True})
+
+    @action(detail=True, methods=['get'])
+    def preview(self, request, pk=None):
+        """The PDF as it prints now: a draft carries the DRAFT mark. Controllers only."""
+        revision = self.get_object()
+        if not is_controller(request.user):
+            return not_found()
+        if revision.content is None:
+            return not_found()
+        result, error = service_call(lambda: render_revision_pdf(revision))
+        if error:
+            return error
+        name = f'{revision.document.doc_number}_Rev{revision_label(revision.revision_number)}_preview.pdf'
+        response = HttpResponse(result, content_type='application/pdf')
+        response['Content-Disposition'] = f'inline; filename="{name}"'
+        response['Cache-Control'] = 'private, no-store'
+        response['X-Content-Type-Options'] = 'nosniff'
+        return response
+
     @action(detail=True, methods=['get', 'post'])
     def distribution(self, request, pk=None):
         revision = self.get_object()
@@ -393,6 +470,26 @@ class ChangeRequestViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, vie
             request=change_request, by=request.user, reason=serializer.validated_data['reason'],
         ))
         return error or Response(ChangeRequestSerializer(result).data)
+
+
+class DocumentLogoView(APIView):
+    """The logo printed on the cover of documents written in the app."""
+    permission_classes = [requires(read=Capability.DOCUMENTS_MAINTAIN, write=Capability.OHS_MANAGE)]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def get(self, request):
+        settings = DocumentService.settings_for(request.user.organization_id)
+        if not settings.logo:
+            return not_found()
+        return serve(settings.logo, settings.logo.name.rsplit('/', 1)[-1])
+
+    def post(self, request):
+        serializer = LogoSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        result, error = service_call(lambda: DocumentService.set_logo(
+            organization_id=request.user.organization_id, file=serializer.validated_data['file'], by=request.user,
+        ))
+        return error or Response(SettingsSerializer(result).data)
 
 
 class DocumentSettingsView(APIView):

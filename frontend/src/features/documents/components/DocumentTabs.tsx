@@ -6,13 +6,11 @@ import { cn } from '@/lib/utils';
 /** Sub-navigation of the Documents module; each tab appears only for members who can open it. */
 export default function DocumentTabs() {
   const { user } = useAuth();
-  const { pathname, search } = useLocation();
+  const { pathname } = useLocation();
   const register = can.viewDocumentRegister(user);
-  const external = new URLSearchParams(search).get('external') === '1';
   const tabs = [
     { to: '/documents', label: 'Library', active: pathname === '/documents', show: true },
-    { to: '/documents/register', label: 'Master register', active: pathname === '/documents/register' && !external, show: register },
-    { to: '/documents/register?external=1', label: 'External documents', active: pathname === '/documents/register' && external, show: register },
+    { to: '/documents/register', label: 'Master register', active: pathname === '/documents/register', show: register },
     { to: '/documents/change-requests', label: 'Change requests', active: pathname === '/documents/change-requests', show: true },
     { to: '/documents/records', label: 'Records', active: pathname === '/documents/records', show: hasCapability(user, 'records.view_all') },
     { to: '/documents/retention', label: 'Retention schedule', active: pathname === '/documents/retention', show: register },
