@@ -158,16 +158,23 @@ class PermissionMatrixTests(TestCase):
                 self.assertEqual(client_for(user).get('/api/v1/training/attention/').status_code, code)
         # Everyone sees their own training record.
         self.assertEqual(client_for(self.staff).get('/api/v1/training/me/').status_code, 200)
-        # The HSE Manager imports the workbooks and invites employees; record keepers do not.
+        # The HSE Manager invites employees and deletes competencies; record keepers do not.
         from apps.training.services import EmployeeService
+        from apps.training.services import RequirementService
         employee = EmployeeService.save(organization_id=self.org.id, by=keeper, data={'name': 'Pat Permission'})
+        requirement = RequirementService.save(organization_id=self.org.id, by=self.hse, data={'name': 'Unused course'})
         for user, code in {keeper: 403, self.staff: 403}.items():
             with self.subTest(user=user.username):
-                self.assertEqual(client_for(user).post('/api/v1/training/workbook/import/', {}).status_code, 403)
+                self.assertEqual(client_for(user).delete(f'/api/v1/training/requirements/{requirement.id}/').status_code,
+                                 403)
                 self.assertEqual(client_for(user).post(f'/api/v1/training/employees/{employee.id}/invite/',
                                                        {'email': 'pat@example.test'}, format='json').status_code, 403)
         self.assertEqual(client_for(self.hse).post(f'/api/v1/training/employees/{employee.id}/invite/',
                                                    {'email': 'pat@example.test'}, format='json').status_code, 200)
+        self.assertEqual(client_for(self.hse).delete(f'/api/v1/training/requirements/{requirement.id}/').json(),
+                         {'result': 'deleted'})
+        # Staff cannot delete employees or planned sessions.
+        self.assertEqual(client_for(self.staff).delete(f'/api/v1/training/employees/{employee.id}/').status_code, 403)
 
     def test_password_links_are_public(self):
         from rest_framework.test import APIClient

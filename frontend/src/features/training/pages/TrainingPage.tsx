@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
 import { can, hasCapability } from '@/lib/permissions';
-import { cn, formatDate } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import RegisterTable, { type Column } from '@/features/context/components/RegisterTable';
 import { RegisterTabs, RegisterToolbar } from '@/features/context/components/RegisterPage';
 import { DocumentControl } from '@/features/context/components/Header';
@@ -10,19 +10,19 @@ import { Cards } from '@/features/context/pages/ContextPage';
 import { matches } from '@/features/context/format';
 import MatrixGrid, { MatrixKey } from '../components/MatrixGrid';
 import RecordPanel from '../components/RecordPanel';
-import { AUTH_STATUS_TONE, input, primary, secondary, sessionDate } from '../format';
-import { useAuthorizations, useEmployees, useMatrix, useOverview, useRequirements, useSessions } from '../hooks/useTraining';
+import { trainingApi } from '../api/trainingApi';
+import { apiError, input, openBlob, primary, secondary, sessionDate } from '../format';
+import { useEmployees, useMatrix, useOverview, useRequirements, useSessions, useTrainingMutation } from '../hooks/useTraining';
 import {
-  CATEGORY_LABELS, LOGIN_LABELS, SESSION_STATUS_LABELS, type Authorization, type CompactCell, type Employee, type EmployeeStub,
+  CATEGORY_LABELS, LOGIN_LABELS, SESSION_STATUS_LABELS, type CompactCell, type Employee, type EmployeeStub,
   type Requirement, type RequirementStub, type SessionSummary,
 } from '../types';
 
 const dash = <span className="text-neutral-400">—</span>;
 const text = (v: string | null | undefined) => v || dash;
-const date = (v: string | null) => (v ? formatDate(v) : dash);
 
 const TABS = [
-  ['matrix', 'Matrix'], ['employees', 'Employees'], ['competencies', 'Competencies'], ['plan', 'Plan'], ['authorizations', 'Authorizations'],
+  ['matrix', 'Matrix'], ['employees', 'Employees'], ['competencies', 'Competencies'], ['plan', 'Plan'],
 ] as const;
 type Tab = (typeof TABS)[number][0];
 
@@ -50,7 +50,7 @@ function MatrixTab({ params, set }: { params: URLSearchParams; set: (k: string, 
     if (!data) return { employees: [], requirements: [], roles: [] as string[] };
     const cell = (e: EmployeeStub, r: RequirementStub) => data.cells[e.id]?.[r.id];
     let reqs = data.requirements.filter((r) => !category || r.category === category);
-    let emps = data.employees.filter((e) => (!role || e.job_role_name === role) && matches(q, [e.employee_id, e.name, e.job_role_name]));
+    let emps = data.employees.filter((e) => (!role || e.job_role_name === role) && matches(q, [e.name, e.job_role_name]));
     if (test) {
       emps = emps.filter((e) => reqs.some((r) => { const c = cell(e, r); return c && test(c); }));
       reqs = reqs.filter((r) => emps.some((e) => { const c = cell(e, r); return c && test(c); }));
@@ -88,7 +88,7 @@ function MatrixTab({ params, set }: { params: URLSearchParams; set: (k: string, 
             <li key={e.id}>
               <Link to={`/training/employees/${e.id}`} className="block space-y-0.5 px-3 py-2.5 hover:bg-accent-100">
                 <p className="flex items-baseline justify-between gap-2">
-                  <span><b className="font-mono text-xs text-accent-800">{e.employee_id}</b> <span className="text-sm text-ink">{e.name}</span></span>
+                  <span className="text-sm text-ink">{e.name}</span>
                   <span className={cn('text-xs', gaps ? 'font-semibold text-red-800' : 'text-emerald-800')}>{gaps ? `✕ ${gaps} gap${gaps === 1 ? '' : 's'}` : '✓ no gaps'}</span>
                 </p>
                 <p className="text-xs text-neutral-600">{e.job_role_name || 'No role'}{pending > 0 && ` · ${pending} not assessed`}</p>
@@ -105,13 +105,10 @@ function MatrixTab({ params, set }: { params: URLSearchParams; set: (k: string, 
 // ── Employees ───────────────────────────────────────────────────────────────────
 
 const EMPLOYEE_COLUMNS: Column<Employee>[] = [
-  { key: 'id', label: 'Employee ID', width: 96, sort: (e) => e.employee_id,
-    render: (e) => <Link to={`/training/employees/${e.id}`} onClick={(ev) => ev.stopPropagation()} className="font-mono hover:underline">{e.employee_id}</Link> },
-  { key: 'name', label: 'Employee name', width: 200, sort: (e) => e.name, render: (e) => <b className="font-medium">{e.name}</b> },
+  { key: 'name', label: 'Employee', width: 220, sort: (e) => e.name,
+    render: (e) => <Link to={`/training/employees/${e.id}`} onClick={(ev) => ev.stopPropagation()} className="font-medium hover:underline">{e.name}</Link> },
   { key: 'role', label: 'Job role', width: 200, sort: (e) => e.job_role_name || null, render: (e) => text(e.job_role_name) },
-  { key: 'previous', label: 'Previous role', width: 180, sort: (e) => e.previous_role || null, render: (e) => text(e.previous_role) },
   { key: 'location', label: 'Duties / location', width: 160, render: (e) => text(e.duties_location) },
-  { key: 'roster', label: 'Roster status', width: 100, sort: (e) => e.roster_status_display, render: (e) => e.roster_status_display },
   { key: 'gaps', label: 'Gaps', width: 70, sort: (e) => e.gaps ?? 0, app: true,
     render: (e) => (e.gaps ? <span className="font-semibold text-red-800">{e.gaps}</span> : <span className="text-emerald-800">0</span>) },
   { key: 'login', label: 'App access', width: 110, sort: (e) => e.login, app: true,
@@ -123,13 +120,13 @@ function EmployeesTab({ params, set }: { params: URLSearchParams; set: (k: strin
   const q = params.get('q') ?? '';
   const roster = params.get('roster') ?? 'active';
   const rows = data.filter((e) => (roster === 'all' || e.roster_status === roster)
-    && matches(q, [e.employee_id, e.name, e.job_role_name, e.previous_role, e.email]));
+    && matches(q, [e.name, e.job_role_name, e.duties_location, e.email]));
   return (
     <>
-      <RegisterToolbar placeholder="Search ID, name, role…" params={params} set={set} fullText={false}>
+      <RegisterToolbar placeholder="Search name, role, email…" params={params} set={set} fullText={false}>
         <select className={cn(input, 'w-auto')} value={roster} onChange={(e) => set('roster', e.target.value === 'active' ? '' : e.target.value)} aria-label="Roster status">
           <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
+          <option value="inactive">Retired</option>
           <option value="all">All</option>
         </select>
       </RegisterToolbar>
@@ -138,8 +135,8 @@ function EmployeesTab({ params, set }: { params: URLSearchParams; set: (k: strin
           <div className="hidden sm:block">
             <RegisterTable columns={EMPLOYEE_COLUMNS} rows={rows} fullText={false} rowLink={(e) => `/training/employees/${e.id}`} empty="No employees match." />
           </div>
-          <Cards sections={[{ label: 'Employees', rows: rows.map((e) => ({ ...e, ref: e.employee_id })) }]} to={(e) => `/training/employees/${e.id}`}
-                 title={(e) => `${e.name} · ${e.job_role_name || 'No role'}`}
+          <Cards sections={[{ label: 'Employees', rows: rows.map((e) => ({ ...e, ref: e.name })) }]} to={(e) => `/training/employees/${e.id}`}
+                 title={(e) => e.job_role_name || 'No role'}
                  meta={(e) => <span className={cn('text-xs', e.gaps ? 'font-semibold text-red-800' : 'text-neutral-600')}>{e.gaps ? `${e.gaps} gaps` : LOGIN_LABELS[e.login]}</span>} />
         </>
       )}
@@ -156,10 +153,10 @@ function CompetenciesTab({ params, set }: { params: URLSearchParams; set: (k: st
   const q = params.get('q') ?? '';
   const category = params.get('category') ?? '';
   const columns = useMemo<Column<Requirement>[]>(() => [
-    { key: 'code', label: 'ID', width: 72, sort: (r) => r.code,
-      render: (r) => <Link to={`/training/competencies/${r.id}`} onClick={(e) => e.stopPropagation()} className="font-mono hover:underline">{r.code}</Link> },
-    { key: 'name', label: 'Competency', width: 220, sort: (r) => r.name,
-      render: (r) => <span className={cn('font-medium', !r.in_programme && 'text-neutral-500')}>{r.name}{!r.in_programme && <span className="block text-xs font-normal">Excluded from current programme</span>}</span> },
+    { key: 'name', label: 'Competency', width: 240, sort: (r) => r.name,
+      render: (r) => <Link to={`/training/competencies/${r.id}`} onClick={(e) => e.stopPropagation()}
+                           className={cn('font-medium hover:underline', !r.in_programme && 'text-neutral-500')}>
+        {r.name}{!r.in_programme && <span className="block text-xs font-normal">Excluded from current programme</span>}</Link> },
     { key: 'category', label: 'Category', width: 100, sort: (r) => r.category_display, render: (r) => r.category_display },
     { key: 'critical', label: 'Critical', width: 70, sort: (r) => (r.critical ? 0 : 1),
       render: (r) => (r.critical ? <span className="font-semibold text-red-800">Yes</span> : 'No') },
@@ -170,24 +167,27 @@ function CompetenciesTab({ params, set }: { params: URLSearchParams; set: (k: st
       render: (r) => <span className="block text-center">{r.levels[role.id] ?? <span className="text-neutral-400">N/A</span>}</span>,
     })),
     { key: 'criteria', label: 'Verification criteria', width: 300, long: true, render: (r) => text(r.criteria) },
-    { key: 'basis', label: 'Basis', width: 220, long: true, render: (r) => text(r.basis) },
   ], [data?.roles]);
   if (isLoading || !data) return <p className="text-sm text-neutral-600">Loading…</p>;
-  const rows = data.requirements.filter((r) => r.is_active && (!category || r.category === category) && matches(q, [r.code, r.name, r.criteria, r.basis]));
+  const retired = params.get('retired') === '1';
+  const rows = data.requirements.filter((r) => r.is_active !== retired && (!category || r.category === category) && matches(q, [r.name, r.criteria, r.basis]));
   return (
     <>
-      <RegisterToolbar placeholder="Search ID, competency, criteria…" params={params} set={set}>
+      <RegisterToolbar placeholder="Search competency or criteria…" params={params} set={set}>
         <select className={cn(input, 'w-auto')} value={category} onChange={(e) => set('category', e.target.value)} aria-label="Category">
           <option value="">All categories</option>
           {(['general', 'operational', 'technical', 'management'] as const).map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}
         </select>
+        <label className="inline-flex items-center gap-1.5 text-sm text-neutral-700">
+          <input type="checkbox" checked={retired} onChange={(e) => set('retired', e.target.checked ? '1' : '')} /> Retired
+        </label>
       </RegisterToolbar>
       <p className="text-xs text-neutral-600">Role matrix: M mandatory · C conditional, required only when the employee is assigned that activity · A awareness · N/A not required.</p>
       <div className="hidden sm:block">
         <RegisterTable columns={columns} rows={rows} fullText={params.get('full') === '1'} rowLink={(r) => `/training/competencies/${r.id}`} empty="No competencies match." />
       </div>
-      <Cards sections={[{ label: 'Competencies', rows: rows.map((r) => ({ ...r, ref: r.code })) }]} to={(r) => `/training/competencies/${r.id}`}
-             title={(r) => r.name} meta={(r) => <span className="text-xs text-neutral-600">{r.category_display}{r.critical && ' · critical'}</span>} />
+      <Cards sections={[{ label: 'Competencies', rows: rows.map((r) => ({ ...r, ref: r.name })) }]} to={(r) => `/training/competencies/${r.id}`}
+             title={(r) => r.criteria || r.category_display} meta={(r) => <span className="text-xs text-neutral-600">{r.category_display}{r.critical && ' · critical'}</span>} />
     </>
   );
 }
@@ -195,10 +195,8 @@ function CompetenciesTab({ params, set }: { params: URLSearchParams; set: (k: st
 // ── Plan ────────────────────────────────────────────────────────────────────────
 
 const PLAN_COLUMNS: Column<SessionSummary>[] = [
-  { key: 'ref', label: 'Plan ID', width: 96, sort: (s) => s.plan_ref || s.reference_number,
-    render: (s) => <Link to={`/training/sessions/${s.id}`} onClick={(e) => e.stopPropagation()} className="font-mono hover:underline">{s.plan_ref || s.reference_number}</Link> },
-  { key: 'title', label: 'Training topic', width: 240, sort: (s) => s.title, render: (s) => <b className="font-medium">{s.title}</b> },
-  { key: 'reqs', label: 'Competency', width: 110, render: (s) => (s.requirements.length ? s.requirements.map((r) => r.code).join(', ') : <span className="text-amber-800">Not linked</span>) },
+  { key: 'title', label: 'Training topic', width: 260, sort: (s) => s.title,
+    render: (s) => <Link to={`/training/sessions/${s.id}`} onClick={(e) => e.stopPropagation()} className="font-medium hover:underline">{s.title}</Link> },
   { key: 'target', label: 'Target group', width: 180, long: true, render: (s) => text(s.target_group) },
   { key: 'gaps', label: 'Baseline gaps', width: 80, sort: (s) => s.baseline_gaps, render: (s) => s.baseline_gaps ?? dash },
   { key: 'trainer', label: 'Facilitator', width: 150, sort: (s) => s.trainer_name || null, render: (s) => text(s.trainer_name) },
@@ -210,7 +208,6 @@ const PLAN_COLUMNS: Column<SessionSummary>[] = [
     render: (s) => s.status_display },
   { key: 'attendance', label: 'Attendance', width: 100,
     render: (s) => (s.attended !== null || s.invited !== null ? `${s.attended ?? '—'} of ${s.invited ?? '—'}` : dash) },
-  { key: 'evidence', label: 'Evidence', width: 180, long: true, render: (s) => text(s.evidence) },
 ];
 
 function PlanTab({ params, set, year }: { params: URLSearchParams; set: (k: string, v: string) => void; year: number }) {
@@ -219,12 +216,12 @@ function PlanTab({ params, set, year }: { params: URLSearchParams; set: (k: stri
   const { data, isLoading } = useSessions({ year: picked });
   const q = params.get('q') ?? '';
   const rows = (data?.results ?? []).filter((s) => (!status || s.status === status)
-    && matches(q, [s.plan_ref, s.reference_number, s.title, s.target_group, s.trainer_name, ...s.requirements.map((r) => r.code)]));
+    && matches(q, [s.title, s.target_group, s.trainer_name, ...s.requirements.map((r) => r.name)]));
   const years = [...new Set([...(data?.years ?? []), year])].sort();
   const total = rows.reduce((n, s) => n + (s.budget ? Number(s.budget) : 0), 0);
   return (
     <>
-      <RegisterToolbar placeholder="Search topic, ID, facilitator…" params={params} set={set} linked={{}}>
+      <RegisterToolbar placeholder="Search topic, group, facilitator…" params={params} set={set} linked={{}}>
         <select className={cn(input, 'w-auto')} value={picked} onChange={(e) => set('year', e.target.value === String(year) ? '' : e.target.value)} aria-label="Programme year">
           {years.map((y) => <option key={y} value={y}>{y}{y < year ? ' delivery' : ' plan'}</option>)}
         </select>
@@ -242,75 +239,9 @@ function PlanTab({ params, set, year }: { params: URLSearchParams; set: (k: stri
           <div className="hidden sm:block">
             <RegisterTable columns={PLAN_COLUMNS} rows={rows} fullText={params.get('full') === '1'} rowLink={(s) => `/training/sessions/${s.id}`} empty={`Nothing planned for ${picked}.`} />
           </div>
-          <Cards sections={[{ label: `${picked}`, rows: rows.map((s) => ({ ...s, ref: s.plan_ref || s.reference_number })) }]}
-                 to={(s) => `/training/sessions/${s.id}`} title={(s) => s.title}
+          <Cards sections={[{ label: `${picked}`, rows: rows.map((s) => ({ ...s, ref: s.title })) }]}
+                 to={(s) => `/training/sessions/${s.id}`} title={(s) => s.target_group || s.trainer_name || ''}
                  meta={(s) => <span className="text-xs text-neutral-600">{s.status_display} · {sessionDate(s)}</span>} />
-        </>
-      )}
-    </>
-  );
-}
-
-// ── Authorizations ──────────────────────────────────────────────────────────────
-
-const AUTH_COLUMNS: Column<Authorization>[] = [
-  { key: 'employee', label: 'Employee', width: 180, sort: (a) => a.employee.name,
-    render: (a) => <Link to={`/training/authorizations/${a.id}`} onClick={(e) => e.stopPropagation()} className="hover:underline">
-      <span className="font-mono text-xs text-neutral-500">{a.employee.employee_id}</span> {a.employee.name}</Link> },
-  { key: 'task', label: 'Task', width: 200, sort: (a) => a.task.code, render: (a) => <><b className="font-mono font-medium">{a.task.code}</b> {a.task.task}</> },
-  { key: 'scope', label: 'Scope / model', width: 160, long: true, render: (a) => text(a.scope) },
-  { key: 'aref', label: 'Assessment ref', width: 110, render: (a) => text(a.assessment_ref) },
-  { key: 'adate', label: 'Assessed', width: 96, sort: (a) => a.assessment_date, render: (a) => date(a.assessment_date) },
-  { key: 'assessor', label: 'Assessor', width: 130, render: (a) => text(a.assessor) },
-  { key: 'rating', label: 'Rating', width: 64, sort: (a) => a.rating || null, render: (a) => text(a.rating) },
-  { key: 'critical', label: 'Critical criteria', width: 90, render: (a) => text(a.critical_result) },
-  { key: 'hse', label: 'HSE verification', width: 96, render: (a) => text(a.hse_verification) },
-  { key: 'decision', label: 'Operations decision', width: 120, sort: (a) => a.decision, render: (a) => a.decision },
-  { key: 'approver', label: 'Approver', width: 130, render: (a) => text(a.approver) },
-  { key: 'reassess', label: 'Reassessment due', width: 104, sort: (a) => a.reassessment_due, render: (a) => date(a.reassessment_due) },
-  { key: 'annual', label: 'Annual review due', width: 104, sort: (a) => a.annual_review_due, render: (a) => date(a.annual_review_due) },
-  { key: 'credential', label: 'Credential expiry', width: 104, sort: (a) => a.credential_expiry, render: (a) => date(a.credential_expiry) },
-  { key: 'restrictions', label: 'Restrictions', width: 180, long: true, render: (a) => text(a.restrictions) },
-  { key: 'status', label: 'Current status', width: 120, sort: (a) => a.status,
-    cellClass: (a) => AUTH_STATUS_TONE[a.status], render: (a) => <span className="text-xs font-medium">{a.status}</span> },
-];
-
-function AuthorizationsTab({ params, set }: { params: URLSearchParams; set: (k: string, v: string) => void }) {
-  const { data, isLoading } = useAuthorizations();
-  const q = params.get('q') ?? '';
-  const status = params.get('status') ?? '';
-  const superseded = params.get('superseded') === '1';
-  const rows = (data?.results ?? []).filter((a) => (superseded || !a.is_superseded)
-    && (!status || (status === 'hold' ? ['Hold / verify', 'Review overdue'].includes(a.status) : a.status === status))
-    && matches(q, [a.employee.name, a.employee.employee_id, a.task.code, a.task.task, a.scope, a.assessor, a.approver]));
-  return (
-    <>
-      <RegisterToolbar placeholder="Search employee, task, scope…" params={params} set={set} linked={{ status: (v) => (v === 'hold' ? 'Hold / verify or overdue' : v) }}>
-        <label className="inline-flex items-center gap-1.5 text-sm text-neutral-700">
-          <input type="checkbox" checked={superseded} onChange={(e) => set('superseded', e.target.checked ? '1' : '')} /> Show superseded
-        </label>
-      </RegisterToolbar>
-      {isLoading || !data ? <p className="text-sm text-neutral-600">Loading…</p> : (
-        <>
-          <div className="hidden sm:block">
-            <RegisterTable columns={AUTH_COLUMNS} rows={rows} fullText={params.get('full') === '1'} rowLink={(a) => `/training/authorizations/${a.id}`}
-                           empty={data.results.length ? 'No authorizations match.' : 'No task authorization recorded yet.'} />
-          </div>
-          <Cards sections={[{ label: 'Task authorizations', rows: rows.map((a) => ({ ...a, ref: a.task.code })) }]} to={(a) => `/training/authorizations/${a.id}`}
-                 title={(a) => `${a.employee.name} · ${a.task.task}${a.scope ? ` (${a.scope})` : ''}`}
-                 meta={(a) => <span className={cn('rounded-sm px-1.5 py-0.5 text-xs', AUTH_STATUS_TONE[a.status])}>{a.status}</span>} />
-          <details className="card p-4 text-sm sm:p-5">
-            <summary className="cursor-pointer font-medium text-ink">Task catalogue ({data.tasks.length}) · technical and critical criteria (GPS-HRF-720-008)</summary>
-            <ul className="mt-3 divide-y divide-divider">
-              {data.tasks.map((t) => (
-                <li key={t.id} className="grid gap-1 py-2 sm:grid-cols-[220px_1fr_1fr] sm:gap-4">
-                  <b className="font-medium"><span className="font-mono">{t.code}</span> {t.task}</b>
-                  <p className="text-neutral-700"><span className="text-neutral-500">Technical:</span> {t.technical_criteria || '—'}</p>
-                  <p className="text-neutral-700"><span className="text-neutral-500">Critical:</span> {t.critical_criteria || '—'}</p>
-                </li>
-              ))}
-            </ul>
-          </details>
         </>
       )}
     </>
@@ -345,10 +276,9 @@ const ADD: Partial<Record<Tab, [string, string, 'keeper' | 'manager']>> = {
   employees: ['/training/employees/new', 'Add employee', 'keeper'],
   competencies: ['/training/competencies/new', 'Add competency', 'manager'],
   plan: ['/training/sessions/new', 'Plan a session', 'keeper'],
-  authorizations: ['/training/authorizations/new', 'Record authorization', 'keeper'],
 };
 
-/** Competence and training (GPS-HSP-720): the GPS-HRF-720-004 workbook's sheets, and the 720-009 authorization register. */
+/** Competence and training (GPS-HSP-720): the app is the record; GPS-HRF-720-004 is exported from it. */
 export default function TrainingPage() {
   const { user } = useAuth();
   const viewer = can.viewTrainingMatrix(user);
@@ -356,6 +286,9 @@ export default function TrainingPage() {
   const keeper = can.maintainTraining(user);
   const [params, setParams] = useSearchParams();
   const { data: overview } = useOverview(viewer);
+  const exporter = useTrainingMutation(async () => {
+    openBlob(await trainingApi.exportWorkbook(), 'GPS-HRF-720-004_Competence_Training_Management.xlsx', true);
+  });
   if (!viewer) return <Navigate to="/training/me" replace />;
 
   const tab = (params.get('tab') ?? 'matrix') as Tab;
@@ -377,7 +310,12 @@ export default function TrainingPage() {
           <h1 className="font-heading text-[26px] font-medium text-ink">Training and competence</h1>
           <div className="flex flex-wrap gap-2">
             <Link to="/training/me" className={secondary}>My training</Link>
-            {manager && <Link to="/training/import" className={secondary}>Import / export</Link>}
+            {manager && (
+              <button type="button" className={secondary} disabled={exporter.isPending} onClick={() => exporter.mutate(undefined)}
+                      title="GPS-HRF-720-004, produced from the records in the app">
+                {exporter.isPending ? 'Exporting…' : 'Export workbook'}
+              </button>
+            )}
             {add && (add[2] === 'manager' ? manager : keeper) && <Link className={primary} to={add[0]}>{add[1]}</Link>}
           </div>
         </div>
@@ -386,9 +324,10 @@ export default function TrainingPage() {
             key, label,
             count: (overview?.counts as Record<string, number> | undefined)?.[key],
             due: key === 'matrix' ? !!s && s.gaps > 0 && 'competence gaps'
-              : key === 'plan' ? !!s && s.sessions_overdue + s.evaluations_due > 0 && 'sessions overdue or due an evaluation'
-                : key === 'authorizations' && !!s && s.authorizations_hold > 0 && 'authorizations on hold or overdue',
+              : key === 'employees' ? !!s && s.authorizations_overdue > 0 && 'task authorizations due for review'
+                : key === 'plan' && !!s && s.sessions_overdue + s.evaluations_due > 0 && 'sessions overdue or due an evaluation',
           }))} />
+        {exporter.error && <p role="alert" className="text-sm text-red-700">{apiError(exporter.error)}</p>}
         {overview?.control && <DocumentControl c={overview.control} manager={manager} />}
         {tab === 'matrix' && <Standing onPick={(st) => go('matrix', { status: st })} />}
       </div>
@@ -396,7 +335,6 @@ export default function TrainingPage() {
       {tab === 'employees' && <EmployeesTab key="e" {...toolbar} />}
       {tab === 'competencies' && <CompetenciesTab key="c" {...toolbar} />}
       {tab === 'plan' && <PlanTab key="p" {...toolbar} year={overview?.year ?? new Date().getFullYear()} />}
-      {tab === 'authorizations' && <AuthorizationsTab key="a" {...toolbar} />}
     </div>
   );
 }

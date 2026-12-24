@@ -10,8 +10,7 @@ export const trainingKeys = {
   profile: (id: string) => ['training', 'profile', id] as const,
   me: ['training', 'me'] as const,
   record: (e: string, r: string) => ['training', 'record', e, r] as const,
-  authorizations: ['training', 'authorizations'] as const,
-  authorization: (id: string) => ['training', 'authorization', id] as const,
+  logins: ['training', 'logins'] as const,
   sessions: (p: object) => ['training', 'sessions', p] as const,
   session: (id: string) => ['training', 'session', id] as const,
 };
@@ -26,10 +25,7 @@ export const useProfile = (id: string | undefined) =>
 export const useMyTraining = (enabled = true) => useQuery({ queryKey: trainingKeys.me, queryFn: trainingApi.me, enabled });
 export const useRecord = (e: string, r: string) =>
   useQuery({ queryKey: trainingKeys.record(e, r), queryFn: () => trainingApi.record(e, r), enabled: Boolean(e && r) });
-export const useAuthorizations = (enabled = true) =>
-  useQuery({ queryKey: trainingKeys.authorizations, queryFn: trainingApi.authorizations, enabled });
-export const useAuthorization = (id: string) =>
-  useQuery({ queryKey: trainingKeys.authorization(id), queryFn: () => trainingApi.authorization(id), enabled: Boolean(id) });
+export const useLogins = (enabled = true) => useQuery({ queryKey: trainingKeys.logins, queryFn: trainingApi.logins, enabled });
 export const useSessions = (p: { year?: number | string; status?: string }, enabled = true) =>
   useQuery({ queryKey: trainingKeys.sessions(p), queryFn: () => trainingApi.sessions(p), enabled });
 export const useSession = (id: string) =>

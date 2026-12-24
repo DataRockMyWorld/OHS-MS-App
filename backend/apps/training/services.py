@@ -14,9 +14,12 @@ Rules:
   refresher date is expired, an unmet requirement. Attendance never closes a gap.
 - A verified record with no evidence date (the workbook's Closed) is flagged
   "evidence date needed"; no refresher runs until a date is recorded.
-- Task authorization is the 720-009 register (TaskAuthorization): Operations
-  authorizes after HSE verification; a decided row is never edited, a new decision
-  supersedes it. The current status is computed by ``authorization_status``.
+- Task authorization (HSP-720 §8): Operations authorizes independent work in a
+  competency's scope. "Authorized" needs that competence verified and in date, and a
+  review date; supervised or restricted work needs its limits. A decision is never
+  edited, a new one supersedes it. The status is computed by ``authorization_status``.
+- Delete removes a competency, employee or planned session only when nothing was ever
+  recorded against it; otherwise it is retired (records and evidence are kept).
 - Sessions are planned, then held (attendance per invitee) and later evaluated for
   effectiveness; each is a separate step.
 - Every record change writes a CompetenceEvent; authorization changes write an
@@ -36,12 +39,12 @@ from apps.accounts.invites import InviteError, awaiting_first_login, create_invi
 from apps.accounts.services import AccessService, AccessServiceError
 from apps.core.numbering import next_reference
 from .constants import (
-    Attendance, AuthorizationStatus, CellStatus, CompetenceState, CriticalResult, Decision, Effectiveness, EventKind,
-    EVIDENCE_MIME_TYPES, EXPIRING_SOON_DAYS, Level, MAX_EVIDENCE_BYTES, OPEN_SESSION_STATUSES, Rating, RosterStatus,
-    SessionStatus, TASKS, Verification,
+    Attendance, AuthorizationStatus, CellStatus, CompetenceState, Decision, Effectiveness, EventKind,
+    EVIDENCE_MIME_TYPES, EXPIRING_SOON_DAYS, Level, MAX_EVIDENCE_BYTES, OPEN_SESSION_STATUSES, RosterStatus,
+    SessionStatus,
 )
 from .models import (
-    AuthorizationEvent, AuthorizationTask, CompetenceEvent, CompetenceRecord, CompetenceRequirement, Employee,
+    AuthorizationEvent, CompetenceEvent, CompetenceRecord, CompetenceRequirement, Employee,
     RoleRequirement, SessionAttendee, TaskAuthorization, TrainingSession, WorkerApplicability,
 )
 
@@ -133,6 +136,23 @@ class RequirementService:
         if levels is not None:
             set_levels(requirement, levels)
         return requirement
+
+
+    @staticmethod
+    @transaction.atomic
+    def remove(*, requirement: CompetenceRequirement, by) -> str:
+        """Delete a competency nothing was recorded against; otherwise retire it. Returns 'deleted' or 'retired'."""
+        _require(by, Capability.OHS_MANAGE, 'Only the HSE Manager maintains the competency catalogue.')
+        used = (CompetenceRecord.objects.filter(requirement=requirement).exists()
+                or WorkerApplicability.objects.filter(requirement=requirement).exists()
+                or requirement.sessions.exists() or requirement.authorizations.exists())
+        if used:
+            if requirement.is_active:
+                requirement.is_active = False
+                requirement.save(update_fields=['is_active', 'updated_at'])
+            return 'retired'
+        requirement.delete()
+        return 'deleted'
 
 
 def set_levels(requirement: CompetenceRequirement, levels: dict) -> None:
@@ -317,26 +337,63 @@ class EmployeeService:
         role = data.get('job_role', employee.job_role if employee else None)
         if role is not None and role.organization_id != organization_id:
             raise TrainingServiceError('Job role not found.')
+        user = data.get('user')
+        if user is not None:
+            if user.organization_id != organization_id or not user.is_active:
+                raise TrainingServiceError('That login is not an active member of this organization.')
+            linked = Employee.objects.filter(user=user)
+            if employee is not None:
+                linked = linked.exclude(pk=employee.pk)
+            if linked.exists():
+                raise TrainingServiceError(f'{user.email} is already linked to another employee.')
+            data['email'] = user.email
         new_id = str(data.pop('employee_id', '') or '').strip().upper()
         if employee is None:
             new_id = new_id or next_employee_id(organization_id)
             if Employee.objects.filter(organization_id=organization_id, employee_id=new_id).exists():
                 raise TrainingServiceError(f'{new_id} is already used; employee IDs are never reused.')
             employee = Employee.objects.create(organization_id=organization_id, employee_id=new_id, **data)
+            if user is not None and employee.job_role:
+                EmployeeService._sync_role(employee, by)
             return employee
         if new_id and new_id != employee.employee_id:
             raise TrainingServiceError('An employee ID is permanent.')
         role_changed = 'job_role' in data and data['job_role'] != employee.job_role
+        newly_linked = user is not None and user.pk != employee.user_id
         for field, value in data.items():
             setattr(employee, field, value)
         employee.save()
-        if role_changed and employee.user_id:
-            try:
-                AccessService.assign_job_role(user=employee.user, job_role=employee.job_role,
-                                              effective_from=timezone.localdate(), assigned_by=by)
-            except AccessServiceError as exc:
-                raise TrainingServiceError(str(exc)) from exc
+        if (role_changed or newly_linked) and employee.user_id and employee.job_role:
+            EmployeeService._sync_role(employee, by)
         return employee
+
+    @staticmethod
+    def _sync_role(employee: Employee, by) -> None:
+        """The login's job role follows the employee register."""
+        current = employee.user.job_role_assignments.filter(effective_to__isnull=True).first()
+        if current and current.job_role_id == employee.job_role_id:
+            return
+        try:
+            AccessService.assign_job_role(user=employee.user, job_role=employee.job_role,
+                                          effective_from=timezone.localdate(), assigned_by=by)
+        except AccessServiceError as exc:
+            raise TrainingServiceError(str(exc)) from exc
+
+    @staticmethod
+    @transaction.atomic
+    def remove(*, employee: Employee, by) -> str:
+        """Delete an employee with no training history and no login; otherwise retire them (roster Inactive)."""
+        _require(by, Capability.TRAINING_MAINTAIN, 'Only training record keepers maintain the employee register.')
+        used = (employee.user_id or CompetenceRecord.objects.filter(employee=employee).exists()
+                or WorkerApplicability.objects.filter(employee=employee).exists()
+                or SessionAttendee.objects.filter(employee=employee).exists() or employee.authorizations.exists())
+        if used:
+            if employee.roster_status != RosterStatus.INACTIVE:
+                employee.roster_status = RosterStatus.INACTIVE
+                employee.save(update_fields=['roster_status', 'updated_at'])
+            return 'retired'
+        employee.delete()
+        return 'deleted'
 
     @staticmethod
     @transaction.atomic
@@ -515,147 +572,74 @@ class RecordService:
         RecordService._event(record, EventKind.APPLICABILITY, summary, by)
 
 
-# ── Task authorization (GPS-HRF-720-009) ─────────────────────────────────────────
-
-def ensure_tasks(organization_id) -> None:
-    """The 720-009 task catalogue, when the organization has none yet."""
-    if AuthorizationTask.objects.filter(organization_id=organization_id).exclude(code='M6').exists():
-        return
-    for code, task, technical, critical in TASKS:
-        AuthorizationTask.objects.get_or_create(
-            organization_id=organization_id, code=code,
-            defaults={'task': task, 'technical_criteria': technical, 'critical_criteria': critical},
-        )
-
+# ── Task authorization (HSP-720 §8) ─────────────────────────────────────────────
 
 def authorization_status(a: TaskAuthorization, today: date | None = None) -> str:
-    """The register's Current status formula (GPS-HRF-720-009, column W)."""
     today = today or timezone.localdate()
     if a.is_superseded:
         return AuthorizationStatus.SUPERSEDED
-    if not (a.task_id and a.scope and a.assessment_ref):
-        return AuthorizationStatus.PENDING
-    if a.decision == Decision.RESTRICTED:
-        return AuthorizationStatus.RESTRICTED
-    in_date = lambda d: d is not None and d >= today  # noqa: E731
-    credential_ok = a.credential_expiry is None or a.credential_expiry >= today
-    if a.decision == Decision.SUPERVISED:
-        ok = (a.restrictions and a.approver and a.authorization_date and a.authorization_ref
-              and in_date(a.reassessment_due) and in_date(a.annual_review_due) and credential_ok)
-        return AuthorizationStatus.SUPERVISED if ok else AuthorizationStatus.HOLD
-    if a.decision != Decision.AUTHORIZED:
-        return AuthorizationStatus.PENDING
-    if authorization_missing(a):
-        return AuthorizationStatus.HOLD
-    if a.reassessment_due < today or a.annual_review_due < today or not credential_ok:
+    if a.review_due and a.review_due < today:
         return AuthorizationStatus.REVIEW_OVERDUE
-    return AuthorizationStatus.AUTHORIZED
-
-
-def authorization_missing(a) -> list[str]:
-    """What the 720-007 decision rule still needs before independent work can be authorized."""
-    missing = []
-    if a.rating not in (Rating.INDEPENDENT, Rating.ADVANCED):
-        missing.append('a rating of 2 or 3')
-    if a.critical_result not in (CriticalResult.PASSED, CriticalResult.NA):
-        missing.append('critical criteria passed')
-    if a.hse_verification != Verification.PASSED or not a.hse_reviewer or not a.hse_date:
-        missing.append('HSE verification passed, with reviewer and date')
-    if not (a.approver and a.authorization_date and a.authorization_ref):
-        missing.append('the Operations approver, authorization date and reference')
-    if not (a.reassessment_due and a.annual_review_due):
-        missing.append('the reassessment and annual review due dates')
-    if not a.evidence_ref and not a.file:
-        missing.append('the evidence reference')
-    return missing
-
-
-AUTH_FIELDS = ['scope', 'assessment_ref', 'assessment_date', 'assessor', 'rating', 'critical_result', 'hse_verification',
-               'hse_reviewer', 'hse_date', 'decision', 'approver', 'authorization_date', 'authorization_ref',
-               'reassessment_due', 'annual_review_due', 'credential_expiry', 'evidence_ref', 'restrictions']
+    return a.decision
 
 
 class AuthorizationService:
 
     @staticmethod
-    def _check(a: TaskAuthorization) -> None:
-        if not a.scope.strip():
-            raise TrainingServiceError('Record the scope, model and limits.')
-        if same_person(a.assessor, a.employee.name):
-            raise TrainingServiceError('An employee cannot assess their own competence.')
-        for field, label in (('assessment_date', 'assessment date'), ('hse_date', 'HSE verification date'),
-                             ('authorization_date', 'authorization date')):
-            _not_future(getattr(a, field), label)
-        if a.hse_date and a.assessment_date and a.hse_date < a.assessment_date:
-            raise TrainingServiceError('HSE verification comes after the assessment.')
-        if a.decision == Decision.AUTHORIZED:
-            missing = authorization_missing(a)
-            if missing:
-                raise TrainingServiceError('Independent work can be authorized only with ' + '; '.join(missing) + '.')
-            if a.authorization_date < a.hse_date:
-                raise TrainingServiceError('Operations authorizes after HSE verification.')
-        elif a.decision == Decision.SUPERVISED and not a.restrictions.strip():
-            raise TrainingServiceError('Record the supervision and restrictions.')
-        elif a.decision == Decision.RESTRICTED and not a.restrictions.strip():
-            raise TrainingServiceError('Record the restrictions.')
-        if a.decision != Decision.PENDING and not (a.approver and a.authorization_date):
-            raise TrainingServiceError('Record the Operations approver and the decision date.')
-
-    @staticmethod
-    def _event(a, kind, summary, by):
-        AuthorizationEvent.objects.create(organization_id=a.organization_id, authorization=a, kind=kind,
-                                          summary=summary, actor=by)
-
-    @staticmethod
     @transaction.atomic
-    def record(*, organization_id, employee: Employee, task: AuthorizationTask, data: dict, by, file=None) -> TaskAuthorization:
-        """A new register row. A decided row for the same employee, task and scope is superseded, never overwritten."""
-        _require(by, Capability.TRAINING_MAINTAIN, 'Only training record keepers keep the authorization register.')
-        if employee.organization_id != organization_id or task.organization_id != organization_id:
-            raise TrainingServiceError('Employee or task not found.')
-        a = TaskAuthorization(organization_id=organization_id, employee=employee, task=task, created_by=by,
-                              **{k: v for k, v in data.items() if k in AUTH_FIELDS})
-        a.scope = a.scope.strip()
+    def record(*, organization_id, employee: Employee, requirement: CompetenceRequirement, data: dict, by,
+               file=None) -> TaskAuthorization:
+        """
+        Record Operations' decision for an employee and a competency's scope. A current decision
+        for the same employee, competency and scope is superseded, never overwritten.
+        """
+        _require(by, Capability.TRAINING_MAINTAIN, 'Only training record keepers record authorizations.')
+        if employee.organization_id != organization_id or requirement.organization_id != organization_id:
+            raise TrainingServiceError('Employee or competency not found.')
+        a = TaskAuthorization(
+            organization_id=organization_id, employee=employee, requirement=requirement, created_by=by,
+            scope=str(data.get('scope', '')).strip(), decision=data.get('decision') or '',
+            approver=' '.join(str(data.get('approver', '')).split()), authorized_on=data.get('authorized_on'),
+            review_due=data.get('review_due'), restrictions=str(data.get('restrictions', '')).strip(),
+        )
+        if not a.scope:
+            raise TrainingServiceError('Record the scope: the tasks, equipment or sites covered.')
+        if a.decision not in Decision.values:
+            raise TrainingServiceError('Choose the decision: Authorized, Supervised only or Restricted.')
+        if not (a.approver and a.authorized_on):
+            raise TrainingServiceError('Record who approved it (Operations) and the date.')
+        _not_future(a.authorized_on, 'authorization date')
+        if same_person(a.approver, employee.name):
+            raise TrainingServiceError('An employee cannot authorize their own work.')
+        if a.review_due and a.review_due <= a.authorized_on:
+            raise TrainingServiceError('The review date comes after the authorization date.')
+        if a.decision == Decision.AUTHORIZED:
+            record = CompetenceRecord.objects.filter(employee=employee, requirement=requirement).first()
+            verified = record and record.competence_state == CompetenceState.VERIFIED
+            if not verified:
+                raise TrainingServiceError(f'Independent work needs {requirement.name} verified first; '
+                                           'authorize supervised work until then.')
+            if record.valid_until and record.valid_until < a.authorized_on:
+                raise TrainingServiceError(f'{requirement.name} expired on {record.valid_until:%d %b %Y}; '
+                                           'refresh it before authorizing.')
+            if not a.review_due:
+                raise TrainingServiceError('Set the date the authorization is to be reviewed.')
+        elif not a.restrictions:
+            raise TrainingServiceError('Record the supervision or restrictions that apply.')
         if file is not None:
             _check_file(file)
             a.file, a.file_name = file, file.name
-        AuthorizationService._check(a)
         previous = list(TaskAuthorization.objects.select_for_update().filter(
-            employee=employee, task=task, scope__iexact=a.scope, is_superseded=False))
+            employee=employee, requirement=requirement, scope__iexact=a.scope, is_superseded=False))
         a.save()
-        AuthorizationService._event(a, 'recorded', f'{task.code} {a.scope}: {a.get_decision_display()}'
-                                    + (f' by {a.approver} on {a.authorization_date:%d %b %Y}' if a.authorization_date else '')
-                                    + '.', by)
+        AuthorizationEvent.objects.create(
+            organization_id=organization_id, authorization=a, kind='recorded', actor=by,
+            summary=f'{requirement.name} ({a.scope}): {a.decision} by {a.approver} on {a.authorized_on:%d %b %Y}.')
         for old in previous:
             old.is_superseded, old.superseded_by = True, a
             old.save(update_fields=['is_superseded', 'superseded_by', 'updated_at'])
-            AuthorizationService._event(old, 'superseded', 'Superseded by a new decision.', by)
-        return a
-
-    @staticmethod
-    @transaction.atomic
-    def update(*, authorization: TaskAuthorization, data: dict, by, file=None) -> TaskAuthorization:
-        """Fill in a pending row (assessment, HSE verification, then the decision). A decided row is fixed."""
-        _require(by, Capability.TRAINING_MAINTAIN, 'Only training record keepers keep the authorization register.')
-        a = TaskAuthorization.objects.select_for_update().select_related('employee', 'task').get(pk=authorization.pk)
-        if a.is_superseded or a.decision != Decision.PENDING:
-            raise TrainingServiceError('A decided or superseded row is kept as it is; record a new decision instead.')
-        changed = []
-        for field in AUTH_FIELDS:
-            if field in data and data[field] != getattr(a, field):
-                setattr(a, field, data[field])
-                changed.append(TaskAuthorization._meta.get_field(field).verbose_name)
-        if file is not None:
-            _check_file(file)
-            a.file, a.file_name = file, file.name
-            changed.append('evidence file')
-        AuthorizationService._check(a)
-        a.save()
-        if changed:
-            summary = 'Updated: ' + ', '.join(changed) + '.'
-            if a.decision != Decision.PENDING:
-                summary = f'Decision: {a.get_decision_display()} by {a.approver}. ' + summary
-            AuthorizationService._event(a, 'updated', summary, by)
+            AuthorizationEvent.objects.create(organization_id=organization_id, authorization=old, kind='superseded',
+                                              actor=by, summary='Superseded by a new decision.')
         return a
 
 
@@ -803,6 +787,17 @@ class SessionService:
         return session
 
     @staticmethod
+    @transaction.atomic
+    def remove(*, session: TrainingSession, by) -> str:
+        """Delete a session that has not been held. A completed session is a training record and is kept."""
+        SessionService._check(by)
+        session = TrainingSession.objects.select_for_update().get(pk=session.pk)
+        if session.status == SessionStatus.HELD or session.actual_date:
+            raise TrainingServiceError('A completed session is a training record and cannot be deleted.')
+        session.delete()
+        return 'deleted'
+
+    @staticmethod
     def gap_candidates(organization_id, requirement: CompetenceRequirement) -> list:
         """Employees for whom the competency is required and not met: participants for 'Plan session for gaps'."""
         today = timezone.localdate()
@@ -826,7 +821,7 @@ def attention(organization_id, today: date | None = None) -> dict:
     sessions = TrainingSession.objects.filter(organization_id=organization_id)
     authorizations = TaskAuthorization.objects.filter(organization_id=organization_id, is_superseded=False,
                                                       employee__roster_status=RosterStatus.ACTIVE)
-    statuses = [authorization_status(a, today) for a in authorizations]
+    overdue = sum(1 for a in authorizations if authorization_status(a, today) == AuthorizationStatus.REVIEW_OVERDUE)
     return {
         **counts,
         'assessments_pending': counts['not_assessed'],
@@ -834,7 +829,6 @@ def attention(organization_id, today: date | None = None) -> dict:
                                             planned_date__lt=today).count(),
         'evaluations_due': sessions.filter(status=SessionStatus.HELD, effectiveness=Effectiveness.PENDING,
                                            follow_up_date__lte=today).count(),
-        'authorizations_hold': sum(1 for s in statuses if s in (AuthorizationStatus.HOLD,
-                                                                AuthorizationStatus.REVIEW_OVERDUE)),
+        'authorizations_overdue': overdue,
     }
 

@@ -103,51 +103,36 @@ export interface Summary {
   assessments_pending: number;
   sessions_overdue: number;
   evaluations_due: number;
-  authorizations_hold: number;
+  authorizations_overdue: number;
 }
 
 export interface Overview {
   summary: Summary;
-  counts: { employees: number; competencies: number; plan: number; authorizations: number };
+  counts: { employees: number; competencies: number; plan: number };
   year: number;
   control: import('@/features/context/types').RegisterControl;
 }
 
+export type Decision = 'Authorized' | 'Supervised only' | 'Restricted';
+export type AuthorizationStatus = Decision | 'Review overdue' | 'Superseded';
+
+/** Operations' authorization of independent work in a competency's scope (HSP-720 §8). */
 export interface Authorization {
   id: string;
   employee: EmployeeStub;
-  task: { id: string; code: string; task: string; technical_criteria?: string; critical_criteria?: string };
+  requirement: { id: string; name: string };
   scope: string;
-  assessment_ref: string;
-  assessment_date: string | null;
-  assessor: string;
-  rating: '' | '0' | '1' | '2' | '3' | 'NA' | 'NE';
-  critical_result: '' | 'Passed' | 'Failed' | 'Pending' | 'N/A';
-  hse_verification: '' | 'Passed' | 'Failed' | 'Pending';
-  hse_reviewer: string;
-  hse_date: string | null;
-  decision: 'Authorized' | 'Supervised only' | 'Restricted' | 'Pending';
+  decision: Decision;
   approver: string;
-  authorization_date: string | null;
-  authorization_ref: string;
-  reassessment_due: string | null;
-  annual_review_due: string | null;
-  credential_expiry: string | null;
-  evidence_ref: string;
+  authorized_on: string;
+  review_due: string | null;
+  restrictions: string;
   has_file: boolean;
   file_name: string;
-  restrictions: string;
   is_superseded: boolean;
   status: AuthorizationStatus;
-  editable: boolean;
-  missing: string[];
   events?: { id: string; kind: string; summary: string; actor: string; created_at: string }[];
 }
-
-export type AuthorizationStatus = 'Authorized' | 'Supervised only' | 'Restricted' | 'Hold / verify' | 'Review overdue'
-  | 'Pending' | 'Superseded';
-
-export interface Task { id: string; code: string; task: string; technical_criteria: string; critical_criteria: string }
 
 export interface Profile {
   employee: Employee | null;
@@ -235,13 +220,6 @@ export interface SessionDetail extends SessionSummary {
   attendees: { employee: EmployeeStub; attendance: 'invited' | 'attended' | 'absent'; note: string }[];
 }
 
-export interface ImportResult {
-  applied: boolean;
-  file_name: string;
-  parts: { key: string; label: string; new: number; changed: number; unchanged: number }[];
-  changes: { part: string; ref: string; outcome: 'new' | 'changed'; detail: string }[];
-  messages: string[];
-  total_changes: number;
-}
+export interface Login { id: string; name: string; email: string }
 
 export interface InviteResult { invite_link: string; email_sent: boolean }

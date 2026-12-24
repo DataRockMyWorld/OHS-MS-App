@@ -5,7 +5,7 @@ import { hasCapability } from '@/lib/permissions';
 import { cn } from '@/lib/utils';
 import EntryLayout, { CHIP } from '@/features/context/components/EntryLayout';
 import { trainingApi } from '../api/trainingApi';
-import { input, label, primary, secondary } from '../format';
+import { ghost, input, label, primary, secondary } from '../format';
 import { useRequirements, useTrainingMutation } from '../hooks/useTraining';
 import { CATEGORY_LABELS, LEVEL_LABELS, type Category, type Level, type Requirement } from '../types';
 
@@ -22,6 +22,7 @@ export default function CompetencyPage() {
   const { data, isLoading } = useRequirements();
   const req = data?.requirements.find((r) => r.id === id);
   const [form, setForm] = useState<Form | null>(isNew ? blank : null);
+  const remove = useTrainingMutation(() => trainingApi.removeRequirement(id));
   const save = useTrainingMutation((f: Form) => trainingApi.saveRequirement(
     { ...f, validity_months: f.validity_months ? Number(f.validity_months) : null }, isNew ? undefined : id));
 
@@ -37,15 +38,26 @@ export default function CompetencyPage() {
         {isNew ? 'Add competency' : 'Save'}</button>
       <button type="button" className={secondary} onClick={() => (isNew ? navigate(-1) : setForm(null))}>Cancel</button>
     </>
+  ) : manager && req!.is_active ? (
+    <>
+      <button type="button" className={secondary} onClick={() => setForm({ ...req!, validity_months: req!.validity_months ? String(req!.validity_months) : '' })}>Edit</button>
+      <button type="button" className={cn(ghost, 'text-red-700 hover:bg-red-50')} disabled={remove.isPending}
+              onClick={() => {
+                if (window.confirm(`Delete "${req!.name}"? If training was ever recorded against it, it is retired instead: hidden from the matrix, records kept.`)) {
+                  remove.mutate(undefined, { onSuccess: () => navigate('/training?tab=competencies') });
+                }
+              }}>Delete</button>
+    </>
   ) : manager ? (
-    <button type="button" className={secondary} onClick={() => setForm({ ...req!, validity_months: req!.validity_months ? String(req!.validity_months) : '' })}>Edit</button>
+    <button type="button" className={secondary} disabled={save.isPending}
+            onClick={() => save.mutate({ ...req!, validity_months: req!.validity_months ? String(req!.validity_months) : '', is_active: true } as Form)}>Restore</button>
   ) : null;
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm({ ...form!, [k]: v });
   return (
     <EntryLayout
       back={['/training?tab=competencies', 'Competencies']}
-      eyebrow={isNew ? 'New competency · the next TR number' : req!.code}
+      eyebrow={isNew ? 'New competency' : req!.is_active ? 'Competency' : 'Retired competency'}
       title={isNew ? 'Add competency' : req!.name}
       chips={req && !editing && (
         <>
@@ -57,8 +69,7 @@ export default function CompetencyPage() {
       )}
       buttons={buttons}
       editing={editing}
-      hint={editing ? 'Codes are permanent. A competency is retired, never deleted.' : undefined}
-      errors={[save.error]}
+      errors={[save.error, remove.error]}
       main={(
         <>
           {editing ? (

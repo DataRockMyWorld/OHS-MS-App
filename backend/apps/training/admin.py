@@ -32,7 +32,7 @@ class CompetenceRecordAdmin(ReadOnlyAdmin):
 
 @admin.register(TaskAuthorization)
 class TaskAuthorizationAdmin(ReadOnlyAdmin):
-    list_display = ['employee', 'task', 'scope', 'decision', 'is_superseded']
+    list_display = ['employee', 'requirement', 'scope', 'decision', 'authorized_on', 'is_superseded']
 
 
 @admin.register(TrainingSession)

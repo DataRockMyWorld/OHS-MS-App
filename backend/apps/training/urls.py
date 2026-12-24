@@ -4,7 +4,6 @@ from rest_framework.routers import DefaultRouter
 from .views import (
     AttentionView, AuthorizationViewSet, EmployeeProfileView, EmployeeViewSet, EvidenceFileView, MatrixView,
     MyTrainingView, OverviewView, RecordView, RequirementViewSet, SessionViewSet, WorkbookExportView,
-    WorkbookImportView,
 )
 
 router = DefaultRouter()
@@ -24,7 +23,6 @@ urlpatterns = [
     path('training/employees/<uuid:employee_id>/requirements/<uuid:requirement_id>/<str:step>/', RecordView.as_view(),
          name='training-record-step'),
     path('training/evidence/<uuid:event_id>/', EvidenceFileView.as_view(), name='training-evidence'),
-    path('training/workbook/import/', WorkbookImportView.as_view(), name='training-workbook-import'),
     path('training/workbook/export/', WorkbookExportView.as_view(), name='training-workbook-export'),
     path('', include(router.urls)),
 ]

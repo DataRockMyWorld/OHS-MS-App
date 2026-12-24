@@ -7,8 +7,9 @@ Rules covered: requirements come from the employee's job role with the role matr
 Closed = verified, Gap, not assessed; verified without an evidence date is flagged;
 refreshers expire verified competence; attendance never verifies competence;
 assessments need assessor, method and date and no self-assessment; gaps need an
-action; supervised work needs limits and stays a Gap; the 720-009 decision rule;
-decided authorizations are superseded, never edited; sessions keep planned, held and
+action; supervised work needs limits and stays a Gap; independent work is authorized
+only on verified, in-date competence; decisions are superseded, never edited; delete
+removes only what has no history, otherwise retires; an existing login can be linked; sessions keep planned, held and
 effective apart; staff see only their own record.
 """
 from datetime import timedelta
@@ -23,11 +24,11 @@ from apps.core.testing import client_for, make_member, make_org
 from apps.monthly_reports.services import compute
 from apps.observations.services import month_start
 from apps.training.models import (
-    AuthorizationTask, CompetenceRecord, TaskAuthorization, TrainingSession, WorkerApplicability,
+    CompetenceEvent, CompetenceRecord, CompetenceRequirement, Employee, TaskAuthorization, TrainingSession, WorkerApplicability,
 )
 from apps.training.services import (
     AuthorizationService, EmployeeService, RecordService, RequirementService, SessionService, TrainingServiceError,
-    add_months, attention, authorization_status, ensure_tasks, gaps, matrix, summary, worker_profile,
+    add_months, attention, authorization_status, gaps, matrix, summary, worker_profile,
 )
 
 TODAY = timezone.localdate()
@@ -154,59 +155,128 @@ class MatrixRuleTests(TrainingTestCase):
 
 class AuthorizationTests(TrainingTestCase):
 
-    def setUp(self):
-        ensure_tasks(self.org.id)
-        self.task = AuthorizationTask.objects.get(organization=self.org, code='T06')
-
-    def full(self, **over):
-        data = {'scope': 'Gilbarco dispensers, forecourt isolation', 'assessment_ref': 'HRF-720-007/01',
-                'assessment_date': TODAY - timedelta(days=5), 'assessor': 'Synthetic Ops Manager', 'rating': '2',
-                'critical_result': 'Passed', 'hse_verification': 'Passed', 'hse_reviewer': 'Synthetic HSE',
-                'hse_date': TODAY - timedelta(days=3), 'decision': 'Authorized', 'approver': 'Synthetic Ops Manager',
-                'authorization_date': TODAY - timedelta(days=2), 'authorization_ref': 'AUTH-01',
-                'reassessment_due': TODAY + timedelta(days=180), 'annual_review_due': TODAY + timedelta(days=365),
-                'evidence_ref': 'File 7'}
-        data.update(over)
-        return data
-
     def record(self, **over):
-        return AuthorizationService.record(organization_id=self.org.id, employee=self.tom, task=self.task,
-                                           data=self.full(**over), by=self.officer)
+        data = {'scope': 'Gilbarco dispensers, forecourt isolation', 'decision': 'Authorized',
+                'approver': 'Synthetic Ops Manager', 'authorized_on': TODAY - timedelta(days=2),
+                'review_due': TODAY + timedelta(days=365)}
+        data.update(over)
+        return AuthorizationService.record(organization_id=self.org.id, employee=self.tom, requirement=self.loto,
+                                           data=data, by=self.officer)
 
-    def test_decision_rule(self):
-        with self.assertRaisesMessage(TrainingServiceError, 'a rating of 2 or 3'):
-            self.record(rating='1')
-        with self.assertRaisesMessage(TrainingServiceError, 'HSE verification passed'):
-            self.record(hse_verification='Pending')
-        with self.assertRaisesMessage(TrainingServiceError, 'own competence'):
-            self.record(assessor='Tom Synthetic')
-        with self.assertRaisesMessage(TrainingServiceError, 'supervision and restrictions'):
-            self.record(rating='1', decision='Supervised only')
+    def test_independent_work_needs_verified_competence(self):
+        with self.assertRaisesMessage(TrainingServiceError, 'verified first'):
+            self.record()
+        with self.assertRaisesMessage(TrainingServiceError, 'supervision or restrictions'):
+            self.record(decision='Supervised only')
+        supervised = self.record(decision='Supervised only', restrictions='With a senior technician present',
+                                 review_due=None)
+        self.assertEqual(authorization_status(supervised), 'Supervised only')
+        self.assess(self.tom, self.loto)
+        with self.assertRaisesMessage(TrainingServiceError, 'review'):
+            self.record(review_due=None)
+        with self.assertRaisesMessage(TrainingServiceError, 'own work'):
+            self.record(approver='Tom Synthetic')
         a = self.record()
         self.assertEqual(authorization_status(a), 'Authorized')
-        self.assertEqual(authorization_status(a, TODAY + timedelta(days=200)), 'Review overdue')
+        self.assertEqual(authorization_status(a, TODAY + timedelta(days=400)), 'Review overdue')
+        supervised.refresh_from_db()
+        self.assertTrue(supervised.is_superseded)
 
-    def test_pending_rows_fill_in_then_decided_rows_are_superseded(self):
-        a = AuthorizationService.record(organization_id=self.org.id, employee=self.tom, task=self.task, by=self.officer,
-                                        data={'scope': 'Gilbarco dispensers, forecourt isolation'})
-        self.assertEqual(authorization_status(a), 'Pending')
-        a = AuthorizationService.update(authorization=a, data=self.full(), by=self.officer)
-        self.assertEqual(authorization_status(a), 'Authorized')
-        with self.assertRaisesMessage(TrainingServiceError, 'record a new decision'):
-            AuthorizationService.update(authorization=a, data={'restrictions': 'x'}, by=self.officer)
+    def test_expired_competence_cannot_be_authorized(self):
+        self.complete(self.tom, self.loto, day=TODAY - timedelta(days=500))
+        self.assess(self.tom, self.loto, assessed_on=TODAY - timedelta(days=500))
+        with self.assertRaisesMessage(TrainingServiceError, 'expired'):
+            self.record()
+
+    def test_decisions_are_superseded_and_overdue_reviews_counted(self):
+        self.assess(self.tom, self.loto)
+        a = self.record(authorized_on=TODAY - timedelta(days=400), review_due=TODAY - timedelta(days=35))
+        self.assertEqual(attention(self.org.id)['authorizations_overdue'], 1)
         b = self.record(decision='Restricted', restrictions='No live work pending reassessment')
         a.refresh_from_db()
         self.assertEqual((a.is_superseded, a.superseded_by_id), (True, b.id))
-        self.assertEqual(authorization_status(a), 'Superseded')
         self.assertEqual(authorization_status(b), 'Restricted')
         self.assertEqual(TaskAuthorization.objects.filter(employee=self.tom).count(), 2)
         self.assertEqual(a.events.first().kind, 'superseded')
+        self.assertEqual(attention(self.org.id)['authorizations_overdue'], 0)
 
-    def test_hold_when_supervised_lacks_review_dates(self):
-        a = self.record(rating='1', decision='Supervised only', restrictions='With E002 present',
-                        reassessment_due=None)
-        self.assertEqual(authorization_status(a), 'Hold / verify')
-        self.assertEqual(attention(self.org.id)['authorizations_hold'], 1)
+    def test_api(self):
+        self.assess(self.tom, self.loto)
+        client = client_for(self.officer)
+        response = client.post(f'{API}/authorizations/', {
+            'employee': str(self.tom.id), 'requirement': str(self.loto.id), 'scope': 'Forecourt isolation',
+            'decision': 'Authorized', 'approver': 'Synthetic Ops Manager', 'authorized_on': TODAY.isoformat(),
+            'review_due': (TODAY + timedelta(days=365)).isoformat(),
+            'file': SimpleUploadedFile('auth.pdf', b'%PDF-1.4 synthetic', content_type='application/pdf'),
+        })
+        self.assertEqual(response.status_code, 201, response.content)
+        self.assertEqual(response.json()['status'], 'Authorized')
+        profile = client.get(f'{API}/employees/{self.tom.id}/').json()
+        self.assertEqual(profile['authorizations'][0]['requirement']['name'], self.loto.name)
+        self.assertEqual(client_for(self.staff_user).post(f'{API}/authorizations/', {}).status_code, 403)
+
+
+class DeleteAndOnboardingTests(TrainingTestCase):
+
+    def test_unused_competency_is_deleted_used_one_retired(self):
+        spare = RequirementService.save(organization_id=self.org.id, by=self.hse, data={'name': 'Spare course'})
+        self.assertEqual(RequirementService.remove(requirement=spare, by=self.hse), 'deleted')
+        self.assertFalse(CompetenceRequirement.objects.filter(pk=spare.pk).exists())
+        self.assess(self.tom, self.induction)
+        self.assertEqual(RequirementService.remove(requirement=self.induction, by=self.hse), 'retired')
+        self.induction.refresh_from_db()
+        self.assertFalse(self.induction.is_active)
+        self.assertTrue(CompetenceEvent.objects.filter(record__requirement=self.induction).exists())
+        self.assertNotIn(self.induction.id, {r.id for r in matrix(self.org.id)['requirements']})
+        with self.assertRaisesMessage(TrainingServiceError, 'HSE Manager'):
+            RequirementService.remove(requirement=self.loto, by=self.officer)
+
+    def test_unused_employee_is_deleted_used_one_retired(self):
+        new = EmployeeService.save(organization_id=self.org.id, by=self.officer, data={'name': 'New Starter'})
+        self.assertEqual(new.employee_id, 'E004')
+        self.assertEqual(EmployeeService.remove(employee=new, by=self.officer), 'deleted')
+        self.assertFalse(Employee.objects.filter(pk=new.pk).exists())
+        self.assertEqual(EmployeeService.remove(employee=self.tom, by=self.officer), 'retired')
+        self.tom.refresh_from_db()
+        self.assertEqual(self.tom.roster_status, 'inactive')
+        self.assertNotIn(self.tom.id, {e.id for e in matrix(self.org.id)['employees']})
+        again = EmployeeService.save(organization_id=self.org.id, by=self.officer, data={'name': 'Next Starter'})
+        self.assertEqual(again.employee_id, 'E004')
+
+    def test_link_existing_login(self):
+        member = make_member(self.org, 'staff', 'existing-login')
+        e = EmployeeService.save(organization_id=self.org.id, by=self.hse,
+                                 data={'name': 'Existing Member', 'job_role': self.technician, 'user': member})
+        self.assertEqual((e.user_id, e.email), (member.id, member.email))
+        self.assertEqual(member.job_role_assignments.get(effective_to__isnull=True).job_role, self.technician)
+        with self.assertRaisesMessage(TrainingServiceError, 'already linked'):
+            EmployeeService.save(organization_id=self.org.id, by=self.hse, employee=self.tia, data={'user': member})
+        logins = client_for(self.hse).get(f'{API}/employees/logins/').json()
+        self.assertNotIn(str(member.id), {u['id'] for u in logins})
+
+    def test_assign_training_outside_the_role(self):
+        self.assertNotIn(self.loto.id, {r['requirement'].id for r in worker_profile(self.sam)})
+        RecordService.set_applicability(organization_id=self.org.id, employee=self.sam, requirement=self.loto,
+                                        applies=WorkerApplicability.APPLIES, reason='Covers forecourt isolation', by=self.officer)
+        self.assertEqual((self.cell(self.sam, self.loto).status, self.cell(self.sam, self.loto).level), ('not_assessed', None))
+        RecordService.record_completion(organization_id=self.org.id, employee=self.sam, requirement=self.loto,
+                                        completed_on=TODAY, evidence_reference='Cert 12', by=self.officer,
+                                        file=SimpleUploadedFile('cert.pdf', b'%PDF-1.4 synthetic', content_type='application/pdf'))
+        self.assess(self.sam, self.loto)
+        self.assertEqual(self.cell(self.sam, self.loto).status, 'closed')
+
+    def test_held_session_is_kept(self):
+        session = SessionService.create(organization_id=self.org.id, by=self.officer,
+                                        data={'title': 'Toolbox talk', 'requirements': [self.induction], 'planned_date': TODAY,
+                                              'invitees': [self.tom]})
+        SessionService.mark_held(session=session, actual_date=TODAY, attendance={str(self.tom.id): 'attended'},
+                                 follow_up_date=TODAY + timedelta(days=30), by=self.officer)
+        with self.assertRaisesMessage(TrainingServiceError, 'cannot be deleted'):
+            SessionService.remove(session=session, by=self.officer)
+        planned = SessionService.create(organization_id=self.org.id, by=self.officer,
+                                        data={'title': 'Fire drill', 'requirements': [self.induction], 'planned_date': TODAY})
+        self.assertEqual(client_for(self.officer).delete(f'{API}/sessions/{planned.id}/').json(), {'result': 'deleted'})
+        self.assertFalse(TrainingSession.objects.filter(pk=planned.pk).exists())
 
 
 class SessionTests(TrainingTestCase):

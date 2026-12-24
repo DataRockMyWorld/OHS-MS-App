@@ -15,8 +15,7 @@ from apps.context.models import ContextIssue, ImportBatch, InterestedParty, Risk
 from apps.corrective_actions.models import CorrectiveAction
 from apps.corrective_actions.services import CorrectiveActionService
 from apps.documents.services import ChangeRequestService, DocumentService, RecordService
-from apps.training.models import AuthorizationTask
-from apps.training.services import AuthorizationService, EmployeeService, RequirementService, SessionService, ensure_tasks
+from apps.training.services import AuthorizationService, EmployeeService, RequirementService, SessionService
 from apps.core.testing import (
     client_for, incident_payload, make_department, make_org, make_site, make_user, result_ids,
 )
@@ -113,10 +112,10 @@ class TenantIsolationTests(TestCase):
         cls.session_a = SessionService.create(organization_id=cls.org_a.id, by=cls.admin_a, data={
             'title': 'A session', 'requirements': [cls.requirement_a], 'planned_date': today})
         cls.employee_a = EmployeeService.save(organization_id=cls.org_a.id, by=cls.admin_a, data={'name': 'Ama Employee'})
-        ensure_tasks(cls.org_a.id)
         cls.authorization_a = AuthorizationService.record(
-            organization_id=cls.org_a.id, employee=cls.employee_a, by=cls.admin_a,
-            task=AuthorizationTask.objects.get(organization=cls.org_a, code='T01'), data={'scope': 'A forecourts'})
+            organization_id=cls.org_a.id, employee=cls.employee_a, requirement=cls.requirement_a, by=cls.admin_a,
+            data={'scope': 'A forecourts', 'decision': 'Supervised only', 'approver': 'A Ops', 'authorized_on': today,
+                  'restrictions': 'With a senior technician'})
         cls.anon_a = AnonymousIncidentReport.objects.create(
             organization=cls.org_a, title='A anon', description='A only', date_of_incident=today,
         )

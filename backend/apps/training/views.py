@@ -13,17 +13,15 @@ from apps.accounts.capabilities import Capability
 from apps.accounts.models import JobRole
 from apps.core.permissions import CapabilityPermission, requires
 from apps.core.serializers import TenantScopedSerializerMixin
-from .constants import (
-    AssessmentMethod, CompetenceState, CriticalResult, Decision, Rating, RosterStatus, SessionStatus, Verification,
-)
+from .constants import AssessmentMethod, CompetenceState, Decision, RosterStatus, SessionStatus
 from .models import (
-    AuthorizationTask, CompetenceEvent, CompetenceRecord, CompetenceRequirement, Employee, RoleRequirement,
+    CompetenceEvent, CompetenceRecord, CompetenceRequirement, Employee, RoleRequirement,
     TaskAuthorization, TrainingSession, WorkerApplicability,
 )
 from .services import (
     AuthorizationService, EmployeeService, RecordService, RequirementService, SessionService, TrainingPermissionError,
-    TrainingServiceError, applicability, attention, authorization_missing, authorization_status, employee_for_user,
-    ensure_tasks, evaluate, login_state, matrix, plan_years, summary, worker_profile,
+    TrainingServiceError, applicability, attention, authorization_status, employee_for_user, evaluate, login_state,
+    matrix, plan_years, worker_profile,
 )
 from . import workbook
 
@@ -107,22 +105,14 @@ def record_detail(record: CompetenceRecord | None) -> dict | None:
 def authorization_data(a: TaskAuthorization, detail: bool = False) -> dict:
     data = {
         'id': str(a.id), 'employee': employee_stub(a.employee),
-        'task': {'id': str(a.task_id), 'code': a.task.code, 'task': a.task.task},
-        'scope': a.scope, 'assessment_ref': a.assessment_ref, 'assessment_date': a.assessment_date,
-        'assessor': a.assessor, 'rating': a.rating, 'critical_result': a.critical_result,
-        'hse_verification': a.hse_verification, 'hse_reviewer': a.hse_reviewer, 'hse_date': a.hse_date,
-        'decision': a.decision, 'approver': a.approver, 'authorization_date': a.authorization_date,
-        'authorization_ref': a.authorization_ref, 'reassessment_due': a.reassessment_due,
-        'annual_review_due': a.annual_review_due, 'credential_expiry': a.credential_expiry,
-        'evidence_ref': a.evidence_ref, 'has_file': bool(a.file), 'file_name': a.file_name,
-        'restrictions': a.restrictions, 'is_superseded': a.is_superseded,
-        'status': authorization_status(a), 'editable': not a.is_superseded and a.decision == Decision.PENDING,
-        'missing': authorization_missing(a),
+        'requirement': {'id': str(a.requirement_id), 'name': a.requirement.name},
+        'scope': a.scope, 'decision': a.decision, 'approver': a.approver, 'authorized_on': a.authorized_on,
+        'review_due': a.review_due, 'restrictions': a.restrictions, 'has_file': bool(a.file),
+        'file_name': a.file_name, 'is_superseded': a.is_superseded, 'status': authorization_status(a),
     }
     if detail:
         data['events'] = [{'id': str(e.id), 'kind': e.kind, 'summary': e.summary, 'actor': e.actor.full_name,
                            'created_at': e.created_at} for e in a.events.select_related('actor')]
-        data['task'].update(technical_criteria=a.task.technical_criteria, critical_criteria=a.task.critical_criteria)
     return data
 
 
@@ -168,14 +158,12 @@ class OverviewView(APIView):
         year = timezone.localdate().year
         control = RegisterControl.objects.filter(organization_id=org, register=Register.TRAINING) \
             .select_related('updated_by').first()
-        authorizations = TaskAuthorization.objects.filter(organization_id=org, is_superseded=False)
         return Response({
             'summary': attention(org),
             'counts': {
                 'employees': Employee.objects.filter(organization_id=org, roster_status=RosterStatus.ACTIVE).count(),
                 'competencies': CompetenceRequirement.objects.filter(organization_id=org, is_active=True).count(),
                 'plan': TrainingSession.objects.filter(organization_id=org, programme_year=year).count(),
-                'authorizations': authorizations.count(),
             },
             'year': year,
             'control': control_data(control, Register.TRAINING),
@@ -272,26 +260,32 @@ class RequirementViewSet(viewsets.GenericViewSet):
         ))
         return error or Response(requirement_data(result, all_levels(request.user.organization_id)))
 
+    def destroy(self, request, pk=None):
+        result, error = service_call(lambda: RequirementService.remove(requirement=self.get_object(), by=request.user))
+        return error or Response({'result': result})
+
 
 # ── Employees ───────────────────────────────────────────────────────────────────
 
 class EmployeeSerializer(TenantScopedSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = Employee
-        fields = ['employee_id', 'name', 'job_role', 'previous_role', 'roster_status', 'duties_location']
-        extra_kwargs = {'employee_id': {'required': False, 'allow_blank': True}}
+        fields = ['employee_id', 'name', 'job_role', 'previous_role', 'roster_status', 'duties_location', 'user']
+        extra_kwargs = {'employee_id': {'required': False, 'allow_blank': True},
+                        'user': {'required': False, 'allow_null': False}}
 
 
 def profile_data(e: Employee) -> dict:
     rows = worker_profile(e)
-    authorizations = TaskAuthorization.objects.filter(employee=e).select_related('task', 'employee', 'employee__job_role')
+    authorizations = TaskAuthorization.objects.filter(employee=e) \
+        .select_related('requirement', 'employee', 'employee__job_role').order_by('is_superseded', '-authorized_on')
     return {
         'employee': employee_data(e, sum(1 for r in rows if r['cell'].status in ('gap', 'expired'))),
         'requirements': [
             {'requirement': requirement_stub(row['requirement']), 'cell': row['cell'].as_dict(),
              'action_due': row['record'].action_due if row['record'] else None,
              'gap_action': row['record'].gap_action if row['record'] else ''}
-            for row in sorted(rows, key=lambda r: r['requirement'].code or r['requirement'].name)
+            for row in sorted(rows, key=lambda r: r['requirement'].name.lower())
         ],
         'authorizations': [authorization_data(a) for a in authorizations],
     }
@@ -339,6 +333,19 @@ class EmployeeViewSet(viewsets.GenericViewSet):
             organization_id=request.user.organization_id, data=serializer.validated_data, by=request.user,
             employee=employee))
         return error or Response(profile_data(result))
+
+    def destroy(self, request, pk=None):
+        result, error = service_call(lambda: EmployeeService.remove(employee=self.get_object(), by=request.user))
+        return error or Response({'result': result})
+
+    @action(detail=False, methods=['get'])
+    def logins(self, request):
+        """Members of the organization with a login that is not linked to an employee yet."""
+        from apps.accounts.models import User
+        linked = Employee.objects.exclude(user=None).values_list('user_id', flat=True)
+        users = User.objects.filter(organization_id=request.user.organization_id, is_active=True) \
+            .exclude(pk__in=linked).order_by('first_name', 'last_name')
+        return Response([{'id': str(u.id), 'name': u.full_name, 'email': u.email} for u in users])
 
     @action(detail=True, methods=['post'])
     def invite(self, request, pk=None):
@@ -490,50 +497,32 @@ class EvidenceFileView(APIView):
 # ── Task authorization ──────────────────────────────────────────────────────────
 
 class AuthorizationSerializer(serializers.Serializer):
-    employee = serializers.UUIDField(required=False)
-    task = serializers.UUIDField(required=False)
-    scope = serializers.CharField(required=False, allow_blank=True)
-    assessment_ref = serializers.CharField(required=False, allow_blank=True)
-    assessment_date = serializers.DateField(required=False, allow_null=True)
-    assessor = serializers.CharField(required=False, allow_blank=True)
-    rating = serializers.ChoiceField(choices=Rating.choices, required=False, allow_blank=True)
-    critical_result = serializers.ChoiceField(choices=CriticalResult.choices, required=False, allow_blank=True)
-    hse_verification = serializers.ChoiceField(choices=Verification.choices, required=False, allow_blank=True)
-    hse_reviewer = serializers.CharField(required=False, allow_blank=True)
-    hse_date = serializers.DateField(required=False, allow_null=True)
-    decision = serializers.ChoiceField(choices=Decision.choices, required=False)
-    approver = serializers.CharField(required=False, allow_blank=True)
-    authorization_date = serializers.DateField(required=False, allow_null=True)
-    authorization_ref = serializers.CharField(required=False, allow_blank=True)
-    reassessment_due = serializers.DateField(required=False, allow_null=True)
-    annual_review_due = serializers.DateField(required=False, allow_null=True)
-    credential_expiry = serializers.DateField(required=False, allow_null=True)
-    evidence_ref = serializers.CharField(required=False, allow_blank=True)
+    employee = serializers.UUIDField()
+    requirement = serializers.UUIDField()
+    scope = serializers.CharField(allow_blank=True)
+    decision = serializers.ChoiceField(choices=Decision.choices)
+    approver = serializers.CharField(allow_blank=True)
+    authorized_on = serializers.DateField()
+    review_due = serializers.DateField(required=False, allow_null=True)
     restrictions = serializers.CharField(required=False, allow_blank=True)
     file = serializers.FileField(required=False)
 
 
 class AuthorizationViewSet(viewsets.GenericViewSet):
-    """The Authorization Register (GPS-HRF-720-009)."""
+    """Operations' authorizations of independent work (HSP-720 §8), shown on the employee's profile."""
     permission_classes = [KeeperPermission]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
     pagination_class = None
 
     def get_queryset(self):
-        qs = TaskAuthorization.objects.filter(organization_id=self.request.user.organization_id) \
-            .select_related('employee', 'employee__job_role', 'task')
-        if self.request.query_params.get('employee'):
-            qs = qs.filter(employee_id=self.request.query_params['employee'])
-        return qs
+        return TaskAuthorization.objects.filter(organization_id=self.request.user.organization_id) \
+            .select_related('employee', 'employee__job_role', 'requirement')
 
     def list(self, request):
-        ensure_tasks(request.user.organization_id)
-        tasks = AuthorizationTask.objects.filter(organization_id=request.user.organization_id, is_active=True)
-        return Response({
-            'results': [authorization_data(a) for a in self.get_queryset()],
-            'tasks': [{'id': str(t.id), 'code': t.code, 'task': t.task, 'technical_criteria': t.technical_criteria,
-                       'critical_criteria': t.critical_criteria} for t in tasks],
-        })
+        qs = self.get_queryset()
+        if request.query_params.get('employee'):
+            qs = qs.filter(employee_id=request.query_params['employee'])
+        return Response([authorization_data(a) for a in qs])
 
     def retrieve(self, request, pk=None):
         return Response(authorization_data(self.get_object(), detail=True))
@@ -543,24 +532,12 @@ class AuthorizationViewSet(viewsets.GenericViewSet):
         s.is_valid(raise_exception=True)
         data = dict(s.validated_data)
         org = request.user.organization_id
-        employee = get_object_or_404(Employee, organization_id=org, pk=data.pop('employee', None))
-        task = get_object_or_404(AuthorizationTask, organization_id=org, pk=data.pop('task', None))
+        employee = get_object_or_404(Employee, organization_id=org, pk=data.pop('employee'))
+        requirement = get_object_or_404(CompetenceRequirement, organization_id=org, pk=data.pop('requirement'))
         file = data.pop('file', None)
         result, error = service_call(lambda: AuthorizationService.record(
-            organization_id=org, employee=employee, task=task, data=data, by=request.user, file=file))
+            organization_id=org, employee=employee, requirement=requirement, data=data, by=request.user, file=file))
         return error or Response(authorization_data(result, detail=True), status=status.HTTP_201_CREATED)
-
-    def partial_update(self, request, pk=None):
-        authorization = self.get_object()
-        s = AuthorizationSerializer(data=request.data, partial=True)
-        s.is_valid(raise_exception=True)
-        data = dict(s.validated_data)
-        data.pop('employee', None)
-        data.pop('task', None)
-        file = data.pop('file', None)
-        result, error = service_call(lambda: AuthorizationService.update(
-            authorization=authorization, data=data, by=request.user, file=file))
-        return error or Response(authorization_data(result, detail=True))
 
     @action(detail=True, methods=['get'])
     def file(self, request, pk=None):
@@ -631,6 +608,10 @@ class SessionViewSet(viewsets.GenericViewSet):
         result, error = service_call(lambda: SessionService.update(session=session, data=serializer.validated_data, by=request.user))
         return error or Response(session_data(result, detail=True))
 
+    def destroy(self, request, pk=None):
+        result, error = service_call(lambda: SessionService.remove(session=self.get_object(), by=request.user))
+        return error or Response({'result': result})
+
     @action(detail=True, methods=['post'])
     def held(self, request, pk=None):
         session = self.get_object()
@@ -665,34 +646,15 @@ class SessionViewSet(viewsets.GenericViewSet):
         return Response([employee_stub(e) for e in SessionService.gap_candidates(request.user.organization_id, requirement)])
 
 
-# ── Workbook import / export ─────────────────────────────────────────────────────
-
-class WorkbookImportView(APIView):
-    """POST /training/workbook/import/ (file, apply=0|1): preview, then apply, a GPS-HRF-720-004 / -009 workbook."""
-    permission_classes = [requires(read=Capability.OHS_MANAGE, write=Capability.OHS_MANAGE)]
-    parser_classes = [MultiPartParser, FormParser]
-
-    def post(self, request):
-        file = request.FILES.get('file')
-        if file is None:
-            return Response({'detail': 'Choose the workbook.'}, status=status.HTTP_400_BAD_REQUEST)
-        apply = str(request.data.get('apply', '')).lower() in ('1', 'true', 'yes')
-        result, error = service_call(lambda: workbook.import_workbook(
-            organization_id=request.user.organization_id, file=file, by=request.user, apply=apply))
-        return error or Response(result)
-
+# ── Workbook export ─────────────────────────────────────────────────────
 
 class WorkbookExportView(APIView):
-    """GET /training/workbook/export/?file=720-004|720-009"""
+    """GET /training/workbook/export/: GPS-HRF-720-004 from the app's records."""
     permission_classes = [MatrixPermission]
 
     def get(self, request):
-        which = request.query_params.get('file', '720-004')
-        org = request.user.organization_id
-        if which == '720-009':
-            content, name = workbook.export_720_009(org), 'GPS-HRF-720-009_Authorization_Register.xlsx'
-        else:
-            content, name = workbook.export_720_004(org), 'GPS-HRF-720-004_Competence_Training_Management.xlsx'
+        content = workbook.export_720_004(request.user.organization_id)
+        name = 'GPS-HRF-720-004_Competence_Training_Management.xlsx'
         response = HttpResponse(content, content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
         response['Content-Disposition'] = f'attachment; filename="{name}"'
         return response

@@ -56,10 +56,8 @@ const MonthlyReportPage = lazy(() => import('@/features/monthly_reports/pages/Mo
 const TrainingPage = lazy(() => import('@/features/training/pages/TrainingPage'));
 const TrainingEmployeePage = lazy(() => import('@/features/training/pages/EmployeePage'));
 const TrainingCompetencyPage = lazy(() => import('@/features/training/pages/CompetencyPage'));
-const TrainingAuthorizationPage = lazy(() => import('@/features/training/pages/AuthorizationPage'));
 const TrainingSessionPage = lazy(() => import('@/features/training/pages/SessionPage'));
 const TrainingNewSessionPage = lazy(() => import('@/features/training/pages/SessionPage').then((m) => ({ default: m.NewSessionPage })));
-const TrainingImportPage = lazy(() => import('@/features/training/pages/ImportPage'));
 const SetPasswordPage = lazy(() => import('@/features/auth/pages/SetPasswordPage'));
 const ForgotPasswordPage = lazy(() => import('@/features/auth/pages/ForgotPasswordPage'));
 
@@ -289,20 +287,12 @@ export const router = createBrowserRouter([
         element: <TrainingEmployeePage key="me" mine />,
       },
       {
-        path: 'training/import',
-        element: <RequireCapability capability="ohs.manage"><TrainingImportPage /></RequireCapability>,
-      },
-      {
         path: 'training/employees/:id',
         element: <RequireCapability capability={['team.view', 'training.maintain']}><TrainingEmployeePage /></RequireCapability>,
       },
       {
         path: 'training/competencies/:id',
         element: <RequireCapability capability={['team.view', 'training.maintain']}><TrainingCompetencyPage /></RequireCapability>,
-      },
-      {
-        path: 'training/authorizations/:id',
-        element: <RequireCapability capability={['team.view', 'training.maintain']}><TrainingAuthorizationPage /></RequireCapability>,
       },
       {
         path: 'training/sessions/new',

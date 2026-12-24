@@ -110,16 +110,18 @@ export default function SessionPage() {
   const { data: s, isLoading } = useSession(id);
   const [form, setForm] = useState<SessionFields | null>(null);
   const update = useTrainingMutation((v: SessionFields) => trainingApi.updateSession(id, sessionBody(v)));
+  const remove = useTrainingMutation(() => trainingApi.removeSession(id));
+  const navigate = useNavigate();
 
   if (isLoading || !s) return <p className="px-4 py-8 text-sm text-neutral-600 lg:px-8">Loading…</p>;
   const open = OPEN.includes(s.status);
+  const back = `/training?tab=plan${s.programme_year ? `&year=${s.programme_year}` : ''}`;
   const absent = s.attendees.filter((a) => a.attendance === 'absent');
   const row = (t: string, v: ReactNode) => (v ? <p><span className="text-neutral-500">{t}:</span> {v}</p> : null);
 
   if (form) {
     return (
       <div className="mx-auto max-w-4xl space-y-4 px-4 py-5 lg:px-8 lg:py-8">
-        <p className="font-mono text-[12px] font-semibold text-neutral-600">{s.plan_ref || s.reference_number}</p>
         <h1 className="font-heading text-[26px] font-medium text-ink">Edit: {s.title}</h1>
         <SessionForm value={form} onChange={setForm} busy={update.isPending} error={update.error} submitLabel="Save"
                      onCancel={() => setForm(null)} onSubmit={() => update.mutate(form, { onSuccess: () => setForm(null) })} />
@@ -128,22 +130,29 @@ export default function SessionPage() {
   }
   return (
     <EntryLayout
-      back={[`/training?tab=plan${s.programme_year ? `&year=${s.programme_year}` : ''}`, 'Plan']}
-      eyebrow={[s.plan_ref, s.reference_number].filter(Boolean).join(' · ')}
+      back={[back, 'Plan']}
+      eyebrow={s.programme_year ? `${s.programme_year} programme` : 'Training'}
       title={s.title}
       subtitle={`${s.status === 'held' ? 'Held' : 'Planned'} ${sessionDate(s)}${s.location ? ` · ${s.location}` : ''}`}
       chips={(
         <>
           <span className={cn(CHIP, s.status === 'held' && 'border-emerald-600 bg-emerald-50 text-emerald-900', s.status === 'deferred' && 'border-amber-500 bg-amber-50 text-amber-900')}>{s.status_display}</span>
-          {s.programme_year && <span className={CHIP}>{s.programme_year} programme</span>}
         </>
       )}
-      buttons={keeper && open ? <button type="button" className={secondary} onClick={() => setForm(sessionFields(s))}>Edit</button> : null}
+      buttons={keeper && open ? (
+        <>
+          <button type="button" className={secondary} onClick={() => setForm(sessionFields(s))}>Edit</button>
+          <button type="button" className={cn(ghost, 'text-red-700 hover:bg-red-50')} disabled={remove.isPending}
+                  onClick={() => { if (window.confirm(`Delete "${s.title}" from the plan?`)) remove.mutate(undefined, { onSuccess: () => navigate(back, { replace: true }) }); }}>
+            Delete</button>
+        </>
+      ) : null}
       editing={false}
+      errors={[remove.error]}
       main={(
         <>
           <section className="card space-y-1.5 p-4 text-sm sm:p-5">
-            {row('Competencies', s.requirements.length ? s.requirements.map((r) => `${r.code} ${r.name}`).join(', ') : 'Not linked to a competency')}
+            {row('Competencies', s.requirements.length ? s.requirements.map((r) => r.name).join(', ') : 'Not linked to a competency')}
             {row('Target group', s.target_group)}
             {row('Intended outcome', s.intended_outcome)}
             {row('Facilitator', s.trainer_name && `${s.trainer_name}${s.trainer_competence ? ` (${s.trainer_competence})` : ''}`)}

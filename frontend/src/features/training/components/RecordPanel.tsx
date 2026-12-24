@@ -94,6 +94,7 @@ function Assessment({ detail, run, busy }: { detail: RecordDetail; run: Step; bu
 function Applicability({ detail, run, busy }: { detail: RecordDetail; run: Step; busy: boolean }) {
   const [reason, setReason] = useState('');
   const conditional = detail.cell.level === 'C';
+  const outside = detail.cell.status === 'not_required';
   if (detail.override) {
     return (
       <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -105,14 +106,16 @@ function Applicability({ detail, run, busy }: { detail: RecordDetail; run: Step;
   return (
     <div className="flex flex-wrap gap-2">
       <input className={cn(input, 'w-auto flex-1')} aria-label="Reason"
-             placeholder={conditional ? 'Assigned activity, or why it does not apply' : 'Why it does not apply to this employee'}
+             placeholder={outside ? 'Why it is assigned, e.g. activity or customer requirement' : conditional ? 'Assigned activity, or why it does not apply' : 'Why it does not apply to this employee'}
              value={reason} onChange={(e) => setReason(e.target.value)} />
-      {conditional && (
+      {(conditional || outside) && (
         <button type="button" className={secondary} disabled={busy || !reason.trim()}
                 onClick={() => run('applicability', { applies: 'applies', reason })}>Assign</button>
       )}
-      <button type="button" className={ghost} disabled={busy || !reason.trim()}
-              onClick={() => run('applicability', { applies: 'not_applicable', reason })}>Mark N/A</button>
+      {!outside && (
+        <button type="button" className={ghost} disabled={busy || !reason.trim()}
+                onClick={() => run('applicability', { applies: 'not_applicable', reason })}>Mark N/A</button>
+      )}
     </div>
   );
 }
@@ -126,7 +129,7 @@ export default function RecordPanel({ employeeId, requirementId, onClose }: { em
     trainingApi.step(employeeId, requirementId, name, fields, file));
   const run: Step = (name, fields, file) => step.mutate({ name, fields, file });
 
-  const title = detail ? `${detail.employee.name} · ${detail.requirement.code} ${detail.requirement.name}` : 'Loading…';
+  const title = detail ? `${detail.employee.name} · ${detail.requirement.name}` : 'Loading…';
   const r = detail?.record;
   return (
     <Modal isOpen onClose={onClose} title={title} size="lg">
@@ -164,8 +167,8 @@ export default function RecordPanel({ employeeId, requirementId, onClose }: { em
                   <Box title="Competence assessment"><Assessment key={r?.updated_at} detail={detail} run={run} busy={step.isPending} /></Box>
                 </>
               )}
-              {detail.cell.status !== 'not_required' && (
-                <Box title={detail.cell.level === 'C' ? 'Assigned to this employee?' : 'Applies to this employee?'}>
+              {(detail.cell.status !== 'not_required' || !detail.record) && (
+                <Box title={detail.cell.status === 'not_required' ? 'Assign to this employee' : detail.cell.level === 'C' ? 'Assigned to this employee?' : 'Applies to this employee?'}>
                   <Applicability detail={detail} run={run} busy={step.isPending} />
                 </Box>
               )}

@@ -87,79 +87,21 @@ class CellStatus(models.TextChoices):
 
 # ── Task authorization (GPS-HRF-720-009, assessed on 720-007 against 720-008) ─────
 
-class Rating(models.TextChoices):
-    NOT_COMPETENT = '0',  '0 — not competent'
-    SUPERVISED    = '1',  '1 — supervised'
-    INDEPENDENT   = '2',  '2 — independent'
-    ADVANCED      = '3',  '3 — advanced'
-    NA            = 'NA', 'NA — not applicable'
-    NE            = 'NE', 'NE — not evaluated'
-
-
-class CriticalResult(models.TextChoices):
-    PASSED  = 'Passed',  'Passed'
-    FAILED  = 'Failed',  'Failed'
-    PENDING = 'Pending', 'Pending'
-    NA      = 'N/A',     'N/A'
-
-
-class Verification(models.TextChoices):
-    PASSED  = 'Passed',  'Passed'
-    FAILED  = 'Failed',  'Failed'
-    PENDING = 'Pending', 'Pending'
-
-
 class Decision(models.TextChoices):
+    """Operations' decision on independent work (HSP-720 §8)."""
     AUTHORIZED = 'Authorized',      'Authorized'
     SUPERVISED = 'Supervised only', 'Supervised only'
     RESTRICTED = 'Restricted',      'Restricted'
-    PENDING    = 'Pending',         'Pending'
 
 
 class AuthorizationStatus(models.TextChoices):
-    """The register's Current status column; computed, never stored."""
+    """Computed, never stored."""
     AUTHORIZED     = 'Authorized',      'Authorized'
     SUPERVISED     = 'Supervised only', 'Supervised only'
     RESTRICTED     = 'Restricted',      'Restricted'
-    HOLD           = 'Hold / verify',   'Hold / verify'
     REVIEW_OVERDUE = 'Review overdue',  'Review overdue'
-    PENDING        = 'Pending',         'Pending'
     SUPERSEDED     = 'Superseded',      'Superseded'
 
-
-# The 720-009 task catalogue (also in 720-008), used when no register has been imported.
-TASKS = [
-    ('T01', 'Pre-work preparation', 'Confirm scope, current instructions and site conditions; identify hazards and brief team',
-     'Verify applicable permit, controls, PPE and stop-work conditions'),
-    ('T02', 'Preventive maintenance', 'Perform applicable maintenance checks and record defects',
-     'Verify safe isolation where required and prevent uncontrolled release'),
-    ('T03', 'Corrective maintenance', 'Diagnose fault, select approved repair and verify results',
-     'Control energy and fuel exposure before intervention'),
-    ('T04', 'Mechanical component replacement', 'Identify compatible part; demonstrate approved replacement and inspection',
-     'Control stored energy, fuel release and ignition sources'),
-    ('T05', 'Electrical component replacement', 'Identify compatible component and demonstrate approved replacement',
-     'Verify electrical isolation and safe restoration; specialist scope where required'),
-    ('T06', 'Electrical isolation and LOTO', 'Identify energy sources and demonstrate approved isolation and verification',
-     'Prove isolation using approved method; prevent unauthorized re-energization'),
-    ('T07', 'Programming and configuration', 'Use approved settings and verify configuration against requirements',
-     'Prevent unintended operation; preserve safety functions'),
-    ('T08', 'Dispenser decommissioning', 'Demonstrate approved disconnection and preparation for removal',
-     'Verify energy and fuel isolation, safe handling and site controls'),
-    ('T09', 'Dispenser installation', 'Demonstrate approved positioning, connections and installation checks',
-     'Verify lifting, hazardous-area and energy controls before work'),
-    ('T10', 'Testing and commissioning', 'Perform applicable approved tests and record acceptance results',
-     'Confirm leak and electrical safety checks and controlled energization before release'),
-    ('T11', 'Weights and measurements', 'Demonstrate approved measurement method and record results',
-     'Control fuel handling; comply with applicable metrology authorization'),
-    ('T12', 'Tank-top and associated works', 'Demonstrate approved task sequence and inspect completed work',
-     'Control vapour, ignition, spills and access; no confined-space entry without separate authorization'),
-    ('T13', 'Permit-to-work implementation', 'Interpret permit scope, conditions, validity and closeout',
-     'Stop when permit or controls are invalid; verify required approvals'),
-    ('T14', 'Chief of worksite duties', 'Coordinate team, brief tasks, check competence and communicate changes',
-     'Stop unsafe work; verify controls and emergency arrangements'),
-    ('T15', 'Restoration and handover', 'Verify completion, records and customer handover',
-     'Confirm safe restoration, guards, leak checks where applicable and release approval'),
-]
 
 EXPIRING_SOON_DAYS = 60
 MAX_EVIDENCE_BYTES = 10 * 1024 * 1024

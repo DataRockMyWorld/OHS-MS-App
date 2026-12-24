@@ -1,7 +1,7 @@
 import apiClient from '@/lib/axios';
 import type {
-  Authorization, Employee, ImportResult, InviteResult, Matrix, Overview, Profile, RecordDetail, Requirement,
-  SessionDetail, SessionSummary, Task, EmployeeStub,
+  Authorization, Employee, EmployeeStub, InviteResult, Login, Matrix, Overview, Profile, RecordDetail, Requirement,
+  SessionDetail, SessionSummary,
 } from '../types';
 
 function form(fields: Record<string, string | Blob | null | undefined>): FormData {
@@ -22,10 +22,17 @@ export const trainingApi = {
   saveRequirement: (body: Partial<Requirement>, id?: string) =>
     (id ? apiClient.patch<Requirement>(`/training/requirements/${id}/`, body) : apiClient.post<Requirement>('/training/requirements/', body))
       .then((r) => r.data),
+  /** Deleted when nothing was recorded against it, otherwise retired. */
+  removeRequirement: (id: string) =>
+    apiClient.delete<{ result: 'deleted' | 'retired' }>(`/training/requirements/${id}/`).then((r) => r.data),
 
   employees: () => apiClient.get<Employee[]>('/training/employees/').then((r) => r.data),
   saveEmployee: (body: Record<string, unknown>, id?: string) =>
     (id ? apiClient.patch(`/training/employees/${id}/`, body) : apiClient.post(`/training/employees/`, body)).then((r) => r.data),
+  removeEmployee: (id: string) =>
+    apiClient.delete<{ result: 'deleted' | 'retired' }>(`/training/employees/${id}/`).then((r) => r.data),
+  /** Members with a login not yet linked to an employee. */
+  logins: () => apiClient.get<Login[]>('/training/employees/logins/').then((r) => r.data),
   profile: (id: string) => apiClient.get<Profile>(`/training/employees/${id}/profile/`).then((r) => r.data),
   me: () => apiClient.get<Profile>('/training/me/').then((r) => r.data),
   invite: (id: string, email: string) =>
@@ -40,13 +47,11 @@ export const trainingApi = {
   evidence: (eventId: string) =>
     apiClient.get<Blob>(`/training/evidence/${eventId}/`, { responseType: 'blob' }).then((r) => r.data),
 
-  authorizations: () =>
-    apiClient.get<{ results: Authorization[]; tasks: Task[] }>('/training/authorizations/').then((r) => r.data),
-  authorization: (id: string) => apiClient.get<Authorization>(`/training/authorizations/${id}/`).then((r) => r.data),
-  saveAuthorization: (body: Record<string, string | null>, file: File | null, id?: string) => {
-    const data = file ? form({ ...body, file }) : body;
-    return (id ? apiClient.patch<Authorization>(`/training/authorizations/${id}/`, data, file ? multipart : undefined)
-      : apiClient.post<Authorization>('/training/authorizations/', data, file ? multipart : undefined)).then((r) => r.data);
+  /** Blank optional fields (review date, restrictions) are left out rather than sent empty. */
+  authorize: (fields: Record<string, string>, file: File | null) => {
+    const body = Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== ''));
+    return apiClient.post<Authorization>('/training/authorizations/', file ? form({ ...body, file }) : body,
+      file ? multipart : undefined).then((r) => r.data);
   },
   authorizationFile: (id: string) =>
     apiClient.get<Blob>(`/training/authorizations/${id}/file/`, { responseType: 'blob' }).then((r) => r.data),
@@ -57,6 +62,7 @@ export const trainingApi = {
   createSession: (body: Record<string, unknown>) => apiClient.post<SessionDetail>('/training/sessions/', body).then((r) => r.data),
   updateSession: (id: string, body: Record<string, unknown>) =>
     apiClient.patch<SessionDetail>(`/training/sessions/${id}/`, body).then((r) => r.data),
+  removeSession: (id: string) => apiClient.delete(`/training/sessions/${id}/`).then((r) => r.data),
   markHeld: (id: string, body: { actual_date: string; follow_up_date: string; attendance: Record<string, string> }) =>
     apiClient.post<SessionDetail>(`/training/sessions/${id}/held/`, body).then((r) => r.data),
   cancelSession: (id: string, reason: string) =>
@@ -66,8 +72,5 @@ export const trainingApi = {
   gapCandidates: (requirement: string) =>
     apiClient.get<EmployeeStub[]>('/training/sessions/gap-candidates/', { params: { requirement } }).then((r) => r.data),
 
-  importWorkbook: (file: File, apply: boolean) =>
-    apiClient.post<ImportResult>('/training/workbook/import/', form({ file, apply: apply ? '1' : '0' }), multipart).then((r) => r.data),
-  exportWorkbook: (which: '720-004' | '720-009') =>
-    apiClient.get<Blob>('/training/workbook/export/', { params: { file: which }, responseType: 'blob' }).then((r) => r.data),
+  exportWorkbook: () => apiClient.get<Blob>('/training/workbook/export/', { responseType: 'blob' }).then((r) => r.data),
 };

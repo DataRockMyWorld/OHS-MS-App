@@ -4,8 +4,7 @@ from django.conf import settings
 from django.db import models
 
 from .constants import (
-    Attendance, Category, CompetenceState, CriticalResult, Decision, Effectiveness, EventKind, Level, Rating,
-    RosterStatus, SessionStatus, Verification,
+    Attendance, Category, CompetenceState, Decision, Effectiveness, EventKind, Level, RosterStatus, SessionStatus,
 )
 
 
@@ -244,56 +243,24 @@ class SessionAttendee(models.Model):
         ]
 
 
-class AuthorizationTask(models.Model):
-    """A task in the 720-009 catalogue (T01…), with the criteria from 720-008."""
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    organization = models.ForeignKey('core.Organization', on_delete=models.CASCADE, related_name='+')
-    code = models.CharField(max_length=10)
-    task = models.CharField(max_length=200)
-    technical_criteria = models.TextField(blank=True)
-    critical_criteria = models.TextField(blank=True)
-    is_active = models.BooleanField(default=True)
-
-    class Meta:
-        ordering = ['code']
-        constraints = [
-            models.UniqueConstraint(fields=['organization', 'code'], name='uniq_authorization_task_code'),
-        ]
-
-    def __str__(self):
-        return f'{self.code} {self.task}'
-
-
 class TaskAuthorization(models.Model):
     """
-    One row of the Authorization Register (GPS-HRF-720-009): an employee and a task scope,
-    the 720-007 assessment, HSE verification and the Operations decision. A decided row is
-    never edited; a new decision supersedes it and the old row is kept.
+    Operations' authorization of independent work in a competency's scope (HSP-720 §8):
+    who, what scope, the decision, who approved it and when, the review date and any
+    restrictions. A decision is never edited; a new one supersedes it and the old row is kept.
     """
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     organization = models.ForeignKey('core.Organization', on_delete=models.CASCADE, related_name='+')
     employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name='authorizations')
-    task = models.ForeignKey(AuthorizationTask, on_delete=models.PROTECT, related_name='authorizations')
-    scope = models.CharField(max_length=255, help_text='Scope / model / limits')
-    assessment_ref = models.CharField(max_length=60, blank=True)
-    assessment_date = models.DateField(null=True, blank=True)
-    assessor = models.CharField(max_length=150, blank=True)
-    rating = models.CharField(max_length=2, choices=Rating.choices, blank=True)
-    critical_result = models.CharField(max_length=10, choices=CriticalResult.choices, blank=True)
-    hse_verification = models.CharField(max_length=10, choices=Verification.choices, blank=True)
-    hse_reviewer = models.CharField(max_length=150, blank=True)
-    hse_date = models.DateField(null=True, blank=True)
-    decision = models.CharField(max_length=20, choices=Decision.choices, default=Decision.PENDING)
-    approver = models.CharField(max_length=150, blank=True, help_text='Operations approver')
-    authorization_date = models.DateField(null=True, blank=True)
-    authorization_ref = models.CharField(max_length=60, blank=True)
-    reassessment_due = models.DateField(null=True, blank=True, help_text='Risk-based reassessment due')
-    annual_review_due = models.DateField(null=True, blank=True)
-    credential_expiry = models.DateField(null=True, blank=True)
-    evidence_ref = models.CharField(max_length=255, blank=True)
+    requirement = models.ForeignKey(CompetenceRequirement, on_delete=models.PROTECT, related_name='authorizations')
+    scope = models.CharField(max_length=255, help_text='Tasks, equipment or sites covered')
+    decision = models.CharField(max_length=20, choices=Decision.choices)
+    approver = models.CharField(max_length=150, help_text='Operations approver')
+    authorized_on = models.DateField()
+    review_due = models.DateField(null=True, blank=True, help_text='Reassessment or review due')
+    restrictions = models.TextField(blank=True, help_text='Supervision / restrictions')
     file = models.FileField(upload_to=authorization_upload_path, max_length=255, blank=True)
     file_name = models.CharField(max_length=255, blank=True)
-    restrictions = models.TextField(blank=True, help_text='Supervision / restrictions')
     is_superseded = models.BooleanField(default=False)
     superseded_by = models.ForeignKey('self', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='+')
@@ -301,7 +268,7 @@ class TaskAuthorization(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ['employee__employee_id', 'task__code', '-created_at']
+        ordering = ['employee__employee_id', 'requirement__code', '-created_at']
 
 
 class AuthorizationEvent(models.Model):

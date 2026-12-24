@@ -23,7 +23,7 @@ export default function SessionForm({ value, onChange, onSubmit, onCancel, busy,
   const active = employees.filter((e) => e.roster_status === 'active' || v.invitees.includes(e.id));
   const competencies = (reqs?.requirements ?? []).filter((r) => r.is_active || v.requirements.includes(r.id));
   const shown = competencies.filter((r) => v.requirements.includes(r.id) || !reqQuery
-    || `${r.code} ${r.name}`.toLowerCase().includes(reqQuery.toLowerCase()));
+    || r.name.toLowerCase().includes(reqQuery.toLowerCase()));
 
   const addGaps = async () => {
     const found = new Set<string>();
@@ -67,7 +67,7 @@ export default function SessionForm({ value, onChange, onSubmit, onCancel, busy,
           {shown.map((r) => (
             <label key={r.id} className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-1" checked={v.requirements.includes(r.id)} onChange={() => set('requirements', toggle(v.requirements, r.id))} />
-              <span><span className="font-mono text-xs text-neutral-500">{r.code}</span> {r.name}</span>
+              <span>{r.name}</span>
             </label>
           ))}
         </div>

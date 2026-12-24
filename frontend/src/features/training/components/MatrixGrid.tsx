@@ -34,11 +34,11 @@ export default function MatrixGrid({ data, employees, requirements, onCell }: {
           </tr>
           <tr>
             {requirements.map((r) => (
-              <th key={r.id} scope="col" title={`${r.code} ${r.name}${r.critical ? ' (critical)' : ''}`}
+              <th key={r.id} scope="col" title={`${r.name}${r.critical ? ' (critical)' : ''}`}
                   className="h-36 w-10 min-w-[40px] border-b border-r border-divider bg-paper align-bottom font-normal">
                 <div className="mx-auto flex h-full w-6 items-end justify-center pb-1">
                   <span className="whitespace-nowrap text-left text-[11px] leading-none text-neutral-700 [writing-mode:vertical-rl] rotate-180">
-                    <b className={cn('font-semibold', r.critical ? 'text-red-800' : 'text-ink')}>{r.code}</b> {r.name.length > 22 ? `${r.name.slice(0, 21)}…` : r.name}
+                    <span className={cn(r.critical && 'font-semibold text-red-800')}>{r.name.length > 26 ? `${r.name.slice(0, 25)}…` : r.name}</span>
                   </span>
                 </div>
               </th>
@@ -50,7 +50,7 @@ export default function MatrixGrid({ data, employees, requirements, onCell }: {
             <tr key={e.id} className="group">
               <th scope="row" className="sticky left-0 z-10 border-b border-r border-divider bg-paper px-3 py-1.5 text-left font-normal group-hover:bg-accent-100">
                 <Link to={`/training/employees/${e.id}`} className="block hover:underline">
-                  <span className="font-mono text-[11px] text-neutral-500">{e.employee_id}</span> <span className="text-ink">{e.name}</span>
+                  <span className="text-ink">{e.name}</span>
                 </Link>
                 <span className="block truncate text-[11px] text-neutral-500">{e.job_role_name || 'No role'}</span>
               </th>
@@ -62,8 +62,8 @@ export default function MatrixGrid({ data, employees, requirements, onCell }: {
                 return (
                   <td key={r.id} className={cn('border-b border-r border-divider p-0 text-center', look.fill)}>
                     <button type="button" onClick={() => onCell(e, r)}
-                            aria-label={`${e.name}, ${r.code} ${r.name}: ${word}${c.l ? `, level ${c.l}` : ''}${notes ? `, ${notes}` : ''}`}
-                            title={`${r.code} ${r.name}\n${word}${c.l ? ` · level ${c.l}` : ''}${notes ? ` · ${notes}` : ''}`}
+                            aria-label={`${e.name}, ${r.name}: ${word}${c.l ? `, level ${c.l}` : ''}${notes ? `, ${notes}` : ''}`}
+                            title={`${r.name}\n${word}${c.l ? ` · level ${c.l}` : ''}${notes ? ` · ${notes}` : ''}`}
                             className={cn('relative flex h-9 w-full items-center justify-center text-sm font-semibold hover:ring-2 hover:ring-inset hover:ring-accent', look.tone)}>
                       {look.symbol}
                       {c.l && <span className="absolute right-0.5 top-0 text-[9px] font-normal text-neutral-500">{c.l}</span>}

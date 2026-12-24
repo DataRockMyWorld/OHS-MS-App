@@ -163,11 +163,11 @@ def _training(org_id, today) -> list[Item]:
         n = counts['assessments_pending']
         items.append(Item('assessments_pending', n, f"Competence {_plural(n, 'assessment')} pending",
                           'Required, not yet assessed', 'Matrix', '/training?status=not_assessed'))
-    if counts.get('authorizations_hold'):
-        n = counts['authorizations_hold']
-        items.append(Item('authorizations_hold', n, f"Task {_plural(n, 'authorization')} to verify",
-                          'Hold / verify or review overdue (GPS-HRF-720-009)', 'Authorizations',
-                          '/training?tab=authorizations'))
+    if counts.get('authorizations_overdue'):
+        n = counts['authorizations_overdue']
+        items.append(Item('authorizations_overdue', n, f"Task {_plural(n, 'authorization')} due for review",
+                          'Independent work authorized past its review date', 'Employees',
+                          '/training?tab=employees'))
     if counts['evaluations_due']:
         n = counts['evaluations_due']
         items.append(Item('training_evaluations', n, f"Training {_plural(n, 'evaluation')} due",
