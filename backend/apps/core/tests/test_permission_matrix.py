@@ -157,7 +157,24 @@ class PermissionMatrixTests(TestCase):
             with self.subTest(user=user.username):
                 self.assertEqual(client_for(user).get('/api/v1/training/attention/').status_code, code)
         # Everyone sees their own training record.
-        self.assertEqual(client_for(self.staff).get(f'/api/v1/training/workers/{self.staff.id}/').status_code, 200)
+        self.assertEqual(client_for(self.staff).get('/api/v1/training/me/').status_code, 200)
+        # The HSE Manager imports the workbooks and invites employees; record keepers do not.
+        from apps.training.services import EmployeeService
+        employee = EmployeeService.save(organization_id=self.org.id, by=keeper, data={'name': 'Pat Permission'})
+        for user, code in {keeper: 403, self.staff: 403}.items():
+            with self.subTest(user=user.username):
+                self.assertEqual(client_for(user).post('/api/v1/training/workbook/import/', {}).status_code, 403)
+                self.assertEqual(client_for(user).post(f'/api/v1/training/employees/{employee.id}/invite/',
+                                                       {'email': 'pat@example.test'}, format='json').status_code, 403)
+        self.assertEqual(client_for(self.hse).post(f'/api/v1/training/employees/{employee.id}/invite/',
+                                                   {'email': 'pat@example.test'}, format='json').status_code, 200)
+
+    def test_password_links_are_public(self):
+        from rest_framework.test import APIClient
+        anonymous = APIClient()
+        self.assertEqual(anonymous.post('/api/v1/auth/forgot-password/', {'email': 'nobody@example.test'},
+                                        format='json').status_code, 200)
+        self.assertEqual(anonymous.get('/api/v1/auth/set-password/xx/yy/').status_code, 400)
 
     # ── Documents ───────────────────────────────────────────────────────────
 

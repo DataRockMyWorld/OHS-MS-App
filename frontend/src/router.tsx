@@ -53,17 +53,29 @@ const RecordsPage = lazy(() => import('@/features/documents/pages/RecordsPage'))
 const RetentionPage = lazy(() => import('@/features/documents/pages/RetentionPage'));
 const MonthlyReportsPage = lazy(() => import('@/features/monthly_reports/pages/MonthlyReportsPage'));
 const MonthlyReportPage = lazy(() => import('@/features/monthly_reports/pages/MonthlyReportPage'));
-const TrainingMatrixPage = lazy(() => import('@/features/training/pages/MatrixPage'));
-const TrainingWorkerPage = lazy(() => import('@/features/training/pages/WorkerPage'));
-const TrainingSessionsPage = lazy(() => import('@/features/training/pages/SessionsPage'));
+const TrainingPage = lazy(() => import('@/features/training/pages/TrainingPage'));
+const TrainingEmployeePage = lazy(() => import('@/features/training/pages/EmployeePage'));
+const TrainingCompetencyPage = lazy(() => import('@/features/training/pages/CompetencyPage'));
+const TrainingAuthorizationPage = lazy(() => import('@/features/training/pages/AuthorizationPage'));
 const TrainingSessionPage = lazy(() => import('@/features/training/pages/SessionPage'));
-const TrainingRequirementsPage = lazy(() => import('@/features/training/pages/RequirementsPage'));
+const TrainingNewSessionPage = lazy(() => import('@/features/training/pages/SessionPage').then((m) => ({ default: m.NewSessionPage })));
+const TrainingImportPage = lazy(() => import('@/features/training/pages/ImportPage'));
+const SetPasswordPage = lazy(() => import('@/features/auth/pages/SetPasswordPage'));
+const ForgotPasswordPage = lazy(() => import('@/features/auth/pages/ForgotPasswordPage'));
 
 export const router = createBrowserRouter([
   // ── Public routes ────────────────────────────────────────────────────────
   {
     path: '/login',
     element: <LoginPage />,
+  },
+  {
+    path: '/set-password/:uid/:token',
+    element: <Suspense fallback={null}><SetPasswordPage /></Suspense>,
+  },
+  {
+    path: '/forgot-password',
+    element: <Suspense fallback={null}><ForgotPasswordPage /></Suspense>,
   },
   {
     path: '/report/:orgSlug',
@@ -270,27 +282,35 @@ export const router = createBrowserRouter([
       },
       {
         path: 'training',
-        element: <TrainingMatrixPage />,
+        element: <TrainingPage />,
       },
       {
         path: 'training/me',
-        element: <TrainingWorkerPage />,
+        element: <TrainingEmployeePage key="me" mine />,
       },
       {
-        path: 'training/workers/:userId',
-        element: <RequireCapability capability={['team.view', 'training.maintain']}><TrainingWorkerPage /></RequireCapability>,
+        path: 'training/import',
+        element: <RequireCapability capability="ohs.manage"><TrainingImportPage /></RequireCapability>,
       },
       {
-        path: 'training/sessions',
-        element: <RequireCapability capability={['team.view', 'training.maintain']}><TrainingSessionsPage /></RequireCapability>,
+        path: 'training/employees/:id',
+        element: <RequireCapability capability={['team.view', 'training.maintain']}><TrainingEmployeePage /></RequireCapability>,
+      },
+      {
+        path: 'training/competencies/:id',
+        element: <RequireCapability capability={['team.view', 'training.maintain']}><TrainingCompetencyPage /></RequireCapability>,
+      },
+      {
+        path: 'training/authorizations/:id',
+        element: <RequireCapability capability={['team.view', 'training.maintain']}><TrainingAuthorizationPage /></RequireCapability>,
+      },
+      {
+        path: 'training/sessions/new',
+        element: <RequireCapability capability="training.maintain"><TrainingNewSessionPage /></RequireCapability>,
       },
       {
         path: 'training/sessions/:id',
         element: <RequireCapability capability={['team.view', 'training.maintain']}><TrainingSessionPage /></RequireCapability>,
-      },
-      {
-        path: 'training/requirements',
-        element: <RequireCapability capability={['team.view', 'training.maintain']}><TrainingRequirementsPage /></RequireCapability>,
       },
       {
         path: 'monthly-reports',

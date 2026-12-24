@@ -16,6 +16,7 @@ class Register(models.TextChoices):
     HIRA = 'hira', 'Hazard identification and risk assessment (GPS HIRA)'
     LEGAL = 'legal', 'Legal and other requirements (GPS-HSF-615-01)'
     OBJECTIVES = 'objectives', 'Objectives, targets and programmes (GPS-HSF-620)'
+    TRAINING = 'training', 'Competence and training management (GPS-HRF-720-004)'
 
 
 REGISTER_DOCUMENT_NUMBERS = {
@@ -25,6 +26,7 @@ REGISTER_DOCUMENT_NUMBERS = {
     Register.HIRA: 'GPS-HSF-612-001',
     Register.LEGAL: 'GPS-HSF-615-01',
     Register.OBJECTIVES: 'GPS-HSF-620',
+    Register.TRAINING: 'GPS-HRF-720-004',
 }
 
 

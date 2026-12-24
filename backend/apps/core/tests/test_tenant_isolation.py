@@ -15,7 +15,8 @@ from apps.context.models import ContextIssue, ImportBatch, InterestedParty, Risk
 from apps.corrective_actions.models import CorrectiveAction
 from apps.corrective_actions.services import CorrectiveActionService
 from apps.documents.services import ChangeRequestService, DocumentService, RecordService
-from apps.training.services import RequirementService, SessionService
+from apps.training.models import AuthorizationTask
+from apps.training.services import AuthorizationService, EmployeeService, RequirementService, SessionService, ensure_tasks
 from apps.core.testing import (
     client_for, incident_payload, make_department, make_org, make_site, make_user, result_ids,
 )
@@ -108,9 +109,14 @@ class TenantIsolationTests(TestCase):
             'responsible_name': 'Alice',
         }, file=SimpleUploadedFile('a.pdf', b'%PDF-1.4 synthetic', content_type='application/pdf'))
         cls.requirement_a = RequirementService.save(organization_id=cls.org_a.id, by=cls.admin_a, data={
-            'name': 'A induction', 'kind': 'induction'})
+            'name': 'A induction'})
         cls.session_a = SessionService.create(organization_id=cls.org_a.id, by=cls.admin_a, data={
             'title': 'A session', 'requirements': [cls.requirement_a], 'planned_date': today})
+        cls.employee_a = EmployeeService.save(organization_id=cls.org_a.id, by=cls.admin_a, data={'name': 'Ama Employee'})
+        ensure_tasks(cls.org_a.id)
+        cls.authorization_a = AuthorizationService.record(
+            organization_id=cls.org_a.id, employee=cls.employee_a, by=cls.admin_a,
+            task=AuthorizationTask.objects.get(organization=cls.org_a, code='T01'), data={'scope': 'A forecourts'})
         cls.anon_a = AnonymousIncidentReport.objects.create(
             organization=cls.org_a, title='A anon', description='A only', date_of_incident=today,
         )
@@ -149,6 +155,9 @@ class TenantIsolationTests(TestCase):
             ('record class', '/api/v1/record-classes/', f'/api/v1/record-classes/{self.record_class_a.id}/'),
             ('record', '/api/v1/records/', f'/api/v1/records/{self.record_a.id}/'),
             ('training session', '/api/v1/training/sessions/', f'/api/v1/training/sessions/{self.session_a.id}/'),
+            ('employee', '/api/v1/training/employees/', f'/api/v1/training/employees/{self.employee_a.id}/'),
+            ('task authorization', '/api/v1/training/authorizations/',
+             f'/api/v1/training/authorizations/{self.authorization_a.id}/'),
         ]
 
     def test_owner_organization_can_see_each_resource(self):

@@ -94,7 +94,7 @@ the same list (`moduleStatus`).
 `risk_assessments`, `audits`, `legal`, `objectives`, `dashboard`, `observations` (potential
 incidents, issues, PI targets and league), `documents` (controlled documents, external documents,
 change requests, records retention — GPS-HSP-750), `monthly_reports` (monthly OHS report, inputs,
-approved snapshots and PDFs), `training` (competence requirements, matrix, sessions — GPS-HSP-720). All API routes are mounted under
+approved snapshots and PDFs), `training` (employees, competencies, matrix, plan, task authorization — GPS-HSP-720). All API routes are mounted under
 `/api/v1/` in `config/urls.py`, each app owning its own `urls.py` included there.
 
 `frontend/` mirrors this with a feature-folder layout: `src/features/<domain>/{api,hooks,pages,types,components}`.
@@ -164,6 +164,11 @@ a non-auth endpoint, clears tokens and dispatches a `auth:token-expired` `window
 state and let `RequireAuth` redirect to `/login`. The current-user profile is fetched from
 `/api/v1/auth/me/` (`apps/accounts/views.py: MeView`).
 
+Access is by invitation only (`apps/accounts/invites.py`): an invite creates the user with an unusable password and emails
+a one-time set-password link (Django reset token, `PASSWORD_RESET_TIMEOUT`, `FRONTEND_URL`); the public
+`auth/set-password/<uid>/<token>/` and `auth/forgot-password/` views never reveal whether an email has an account. Never show
+or email a password. Dev sends email to the console (backend log).
+
 ### Public/anonymous surface
 
 `apps/incidents/public_urls.py` + `public_views.py` expose an unauthenticated incident-reporting
@@ -218,10 +223,15 @@ restart the `celery` container. See `docs/gps-remodel/07-milestone-5.md`.
 
 ### Competence and training (GPS-HSP-720)
 
-`apps/training`: training/evidence, competence assessment and authorization are separate parts of a
-`CompetenceRecord` — attendance never verifies competence. Matrix cells, gaps and attention are
-computed by `services.evaluate()`/`gaps()`, never stored. Every record change writes a
-`CompetenceEvent`. See `docs/gps-remodel/08-milestone-6.md`.
+`apps/training`: the GPS-HRF-720-004 workbook (HSP-720 Rev 01). People are `Employee` rows (permanent E-numbers, a
+login linked only once invited); records, applicability and attendance hang off the employee. Codes: Closed = verified,
+Gap = unmet (supervised stays a Gap), N/A needs a reason, blank = not assessed; role levels M/C/A, and C applies only once
+assigned to the employee. Training evidence and competence assessment are separate — attendance never verifies competence.
+Matrix cells, gaps and attention are computed by `services.evaluate()`/`gaps()`, never stored. Task authorization is the
+720-009 register (`TaskAuthorization`): status by the workbook's formula (`authorization_status()`), never stored; a decided
+row is superseded, never edited. `workbook.py` imports/exports 720-004 and 720-009 (dry-run preview, match on permanent IDs,
+blank cells never erase). Every record change writes a `CompetenceEvent`. See `docs/gps-remodel/08-milestone-6.md` and
+`19-milestone-17.md`.
 
 ### Context, interested parties, risks and opportunities (GPS-HSP-400, HSP-610)
 

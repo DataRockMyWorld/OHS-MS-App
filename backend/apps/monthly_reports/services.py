@@ -283,11 +283,15 @@ def compute(organization_id, first: date) -> dict:
     attendance = SessionAttendee.objects.filter(session__in=held).aggregate(
         invited=Count('id'), attended=Count('id', filter=Q(attendance='attended')),
     )
+    # Sessions recorded by head count only (the workbook's delivery record).
+    for s in held.filter(attendees__isnull=True, expected_attendance__isnull=False):
+        attendance['invited'] += s.expected_attendance
+        attendance['attended'] += s.actual_attendance or 0
     found = training_gaps(organization_id, as_of)
     figures += [
         _figure('training_sessions_held', 'training', 'Training sessions held', held.count()),
         _figure('training_attendance_pct', 'training', 'Attendance', round(100 * attendance['attended'] / attendance['invited'])
-                if attendance['invited'] else None, 'percent', 'Attended ÷ invited, sessions held in the month'),
+                if attendance['invited'] else None, 'percent', 'Attended ÷ invited (or expected), sessions held in the month'),
         _figure('training_gaps', 'training', 'Competence gaps', len(found), 'count',
                 'Required and not met, as recorded when the report is prepared'),
         _figure('training_critical_gaps', 'training', 'Critical competence gaps', sum(1 for _, r, _ in found if r.critical)),

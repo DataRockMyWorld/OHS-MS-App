@@ -157,11 +157,11 @@ function MemberModal({ mode, member, onClose }: MemberModalProps) {
         <CheckCircleIcon className="w-12 h-12 text-emerald-500 mx-auto" />
         <h3 className="font-semibold text-slate-800">Member invited!</h3>
         <p className="text-sm text-slate-600">
-          Share this temporary password with <strong>{createdMember.email}</strong>. They should change it on first login.
+          {createdMember.email_sent ? 'An email' : 'The email could not be sent, so no message'} went to <strong>{createdMember.email}</strong> with a link to set a password.
+          If it doesn&rsquo;t arrive, share this one-time link (valid 3 days):
         </p>
-        <div className="bg-slate-100 rounded-xl px-4 py-3 font-mono text-lg tracking-widest text-slate-800 select-all">
-          {createdMember.temp_password}
-        </div>
+        <input readOnly aria-label="Set-password link" value={createdMember.invite_link} onFocus={(e) => e.target.select()}
+               className="w-full rounded-md border border-divider bg-slate-100 px-3 py-2 font-mono text-xs text-slate-800" />
         <button
           onClick={onClose}
           className="w-full mt-2 py-2 bg-primary-600 text-white rounded-xl text-sm font-medium hover:bg-primary-700"

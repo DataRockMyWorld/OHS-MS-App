@@ -160,6 +160,7 @@ REST_FRAMEWORK = {
     'DEFAULT_THROTTLE_RATES': {
         'public_report': config('THROTTLE_PUBLIC_REPORT', default='10/hour'),
         'uploads': config('THROTTLE_UPLOADS', default='120/hour'),
+        'password_link': config('THROTTLE_PASSWORD_LINK', default='10/hour'),
     },
 }
 
@@ -255,3 +256,18 @@ LOGGING = {
 # suggestions are proposals that HSE accepts one by one.
 ANTHROPIC_API_KEY = config('ANTHROPIC_API_KEY', default='')
 LEGAL_AI_MODEL = config('LEGAL_AI_MODEL', default='claude-opus-5-5')
+
+# Email: invitations and password links. The console backend prints messages in the
+# backend log (dev); set EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+# and EMAIL_HOST/PORT/HOST_USER/HOST_PASSWORD/USE_TLS to send them.
+EMAIL_BACKEND = config('EMAIL_BACKEND', default='django.core.mail.backends.console.EmailBackend')
+EMAIL_HOST = config('EMAIL_HOST', default='localhost')
+EMAIL_PORT = config('EMAIL_PORT', default=587, cast=int)
+EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
+EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
+EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
+DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='OHS Management <no-reply@localhost>')
+# Where links in emails point (the frontend).
+FRONTEND_URL = config('FRONTEND_URL', default='http://localhost:5173')
+# Set-password links last three days and stop working once used.
+PASSWORD_RESET_TIMEOUT = 3 * 24 * 60 * 60

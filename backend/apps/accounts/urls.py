@@ -2,6 +2,8 @@ from django.urls import path
 from .views import (
     MeView,
     ChangePasswordView,
+    ForgotPasswordView,
+    SetPasswordView,
     OrgUsersView,
     TeamMembersView,
     UserInviteView,
@@ -19,6 +21,8 @@ urlpatterns = [
     # Auth / current user
     path('auth/me/', MeView.as_view(), name='auth-me'),
     path('auth/me/change-password/', ChangePasswordView.as_view(), name='auth-change-password'),
+    path('auth/set-password/<str:uidb64>/<str:token>/', SetPasswordView.as_view(), name='auth-set-password'),
+    path('auth/forgot-password/', ForgotPasswordView.as_view(), name='auth-forgot-password'),
 
     # Org user picker (lightweight, all active users)
     path('users/', OrgUsersView.as_view(), name='org-users'),

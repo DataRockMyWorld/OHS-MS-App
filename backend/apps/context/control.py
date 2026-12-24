@@ -16,7 +16,7 @@ from .constants import ControlStatus, EventKind, REGISTER_DOCUMENT_NUMBERS, Regi
 from .models import ContextEvent, RegisterControl
 from .services import ContextServiceError, require_manager
 
-CONTROLLED = (Register.ISSUES, Register.PARTIES, Register.RISKS, Register.HIRA)
+CONTROLLED = (Register.ISSUES, Register.PARTIES, Register.RISKS, Register.HIRA, Register.TRAINING)
 FIELDS = ['document_number', 'revision', 'revision_date', 'revision_reason', 'status', 'prepared_by',
           'prepared_function', 'checked_by', 'checked_function', 'approved_by_name', 'approver_function',
           'approved_on', 'approval_note']
@@ -117,7 +117,7 @@ def save_control(*, organization_id, register: str, data: dict, by, batch=None, 
     """Create or update a register's document control; returns (control, {field: [before, after]})."""
     require_manager(by)
     if register not in CONTROLLED:
-        raise ContextServiceError('Document control is kept for the issues, interested parties, risks and HIRA registers.')
+        raise ContextServiceError('Document control is kept for the issues, interested parties, risks, HIRA and training registers.')
     control = RegisterControl.objects.select_for_update().filter(organization_id=organization_id,
                                                                   register=register).first()
     creating = control is None

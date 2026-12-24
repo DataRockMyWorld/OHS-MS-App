@@ -165,7 +165,7 @@ export interface ScopeStatement {
 }
 
 /** Registers with document control from their cover page (GPS-HSF-410/420/610/612). */
-export type ControlledRegister = ContextRegister | 'hira';
+export type ControlledRegister = ContextRegister | 'hira' | 'training';
 
 /** Document control of a register, from its cover page. */
 export interface RegisterControl {

@@ -8,7 +8,7 @@ import OverviewPage from './OverviewPage';
 import ComplianceRing from '@/features/observations/components/ComplianceRing';
 import OutboxList from '@/features/observations/components/OutboxList';
 import { useLeague } from '@/features/observations/hooks/useObservations';
-import { useWorkerProfile } from '@/features/training/hooks/useTraining';
+import { useMyTraining } from '@/features/training/hooks/useTraining';
 
 function currentMonth(): string {
   const d = new Date();
@@ -42,18 +42,20 @@ function PICompliance() {
 
 /** The member's own training: gaps, expiring items and restrictions to know before work. */
 function MyTraining() {
-  const { user } = useAuth();
-  const { data } = useWorkerProfile(user?.id);
-  if (!data || data.requirements.length === 0) return null;
-  const notMet = data.requirements.filter((r) => r.cell.compliant === false);
-  const expiring = data.requirements.filter((r) => r.cell.expiring);
-  const restricted = data.requirements.filter((r) => r.cell.restrictions);
+  const { data } = useMyTraining();
+  const required = (data?.requirements ?? []).filter((r) => !['not_required', 'not_applicable', 'conditional'].includes(r.cell.status));
+  if (!data?.employee || required.length === 0) return null;
+  const notMet = required.filter((r) => r.cell.status === 'gap' || r.cell.status === 'expired');
+  const pending = required.filter((r) => r.cell.status === 'not_assessed');
+  const expiring = required.filter((r) => r.cell.expiring);
+  const restricted = required.filter((r) => r.cell.restrictions);
   return (
     <Card>
       <p className="kicker mb-3">My training</p>
       <p className="text-sm">
-        {notMet.length ? <b>{notMet.length} of {data.requirements.length} requirements not yet met</b> : 'All training requirements met.'}
-        {expiring.length > 0 && <span className="text-neutral-600"> · {expiring.length} expiring soon</span>}
+        {notMet.length ? <b>{notMet.length} of {required.length} competencies with a gap</b> : `No competence gaps (${required.length} required).`}
+        {pending.length > 0 && <span className="text-neutral-600"> · {pending.length} not assessed</span>}
+        {expiring.length > 0 && <span className="text-neutral-600"> · {expiring.length} refresher due soon</span>}
       </p>
       {restricted.map((r) => (
         <p key={r.requirement.id} className="mt-1 text-xs text-amber-800">{r.requirement.name}: {r.cell.restrictions}</p>

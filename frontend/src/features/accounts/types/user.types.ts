@@ -81,5 +81,7 @@ export interface UpdateMemberPayload extends AccessPayload {
 }
 
 export interface InviteResponse extends TeamMember {
-  temp_password: string;
+  /** One-time set-password link, for the inviter to share if the email doesn't arrive. */
+  invite_link: string;
+  email_sent: boolean;
 }

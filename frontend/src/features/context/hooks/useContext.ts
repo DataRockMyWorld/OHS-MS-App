@@ -65,9 +65,9 @@ export function useSaveControl(reg: ControlledRegister) {
   const save = useContextMutation((data: Record<string, unknown>) => contextApi.saveControl(reg, data));
   return {
     ...save,
-    // The HIRA page reads its document control from the HIRA summary.
+    // The HIRA and training pages read their document control from their own summaries.
     mutate: (data: Record<string, unknown>, opts?: Parameters<typeof save.mutate>[1]) => save.mutate(data, {
-      ...opts, onSuccess: (...args) => { qc.invalidateQueries({ queryKey: ['hira'] }); opts?.onSuccess?.(...args); },
+      ...opts, onSuccess: (...args) => { qc.invalidateQueries({ queryKey: ['hira'] }); qc.invalidateQueries({ queryKey: ['training'] }); opts?.onSuccess?.(...args); },
     }),
   };
 }

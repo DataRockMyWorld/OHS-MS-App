@@ -1,16 +1,16 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import Modal from '@/components/ui/Modal';
 import { useAuth } from '@/contexts/AuthContext';
 import { can } from '@/lib/permissions';
 import { cn, formatDate, formatDateTime } from '@/lib/utils';
 import { trainingApi } from '../api/trainingApi';
-import { apiError, cellText, cellTone, ghost, input, label, openBlob, primary, secondary, today } from '../format';
+import { apiError, CELL, cellNotes, ghost, input, label, openBlob, primary, secondary, today } from '../format';
 import { useRecord, useTrainingMutation } from '../hooks/useTraining';
-import { COMPETENCE_LABELS, METHOD_LABELS, type CompetenceState, type RecordDetail } from '../types';
+import { COMPETENCE_LABELS, LEVEL_LABELS, METHOD_LABELS, type CompetenceState, type RecordDetail } from '../types';
 
 type Step = (step: string, fields: Record<string, string | null>, file?: File | null) => void;
 
-function Box({ title, children }: { title: string; children: React.ReactNode }) {
+function Box({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-2 border-t border-divider pt-3">
       <p className="kicker">{title}</p>
@@ -25,29 +25,24 @@ function FileInput({ onChange }: { onChange: (f: File | null) => void }) {
 }
 
 function Completion({ detail, run, busy }: { detail: RecordDetail; run: Step; busy: boolean }) {
-  const licence = detail.requirement.kind === 'licence';
   const [v, setV] = useState({ completed_on: today(), evidence_reference: '', valid_until: '' });
   const [file, setFile] = useState<File | null>(null);
   return (
     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-      <label><span className={label}>{licence ? 'Checked on' : 'Completed on'}</span>
+      <label><span className={label}>Completed on</span>
         <input className={input} type="date" max={today()} value={v.completed_on} onChange={(e) => setV({ ...v, completed_on: e.target.value })} /></label>
-      <label><span className={label}>Evidence reference</span>
-        <input className={input} placeholder="Certificate no., register page…" value={v.evidence_reference}
+      <label><span className={label}>Certificate / evidence</span>
+        <input className={input} placeholder="Certificate no., attendance register…" value={v.evidence_reference}
                onChange={(e) => setV({ ...v, evidence_reference: e.target.value })} /></label>
-      <label><span className={label}>{licence ? 'Expires on' : 'Valid until (optional)'}</span>
+      <label><span className={label}>Expiry (optional)</span>
         <input className={input} type="date" value={v.valid_until} onChange={(e) => setV({ ...v, valid_until: e.target.value })} />
-        {!licence && detail.requirement.validity_months && (
-          <span className="mt-1 block text-xs text-neutral-600">Default: {detail.requirement.validity_months} months from completion</span>
+        {!!detail.requirement.validity_months && (
+          <span className="mt-1 block text-xs text-neutral-600">Blank: refresher {detail.requirement.validity_months} months after the evidence</span>
         )}</label>
       <label><span className={label}>File (optional)</span><FileInput onChange={setFile} /></label>
       <button type="button" className={cn(secondary, 'sm:col-span-2 sm:justify-self-start')} disabled={busy}
-              onClick={() => run('completion', { ...v, valid_until: v.valid_until || null }, file)}>
-        Record {licence ? 'evidence' : 'completion'}
-      </button>
-      {detail.requirement.requires_assessment && (
-        <p className="text-xs text-neutral-600 sm:col-span-2">Completion is not competence: this requirement also needs an assessment.</p>
-      )}
+              onClick={() => run('completion', { ...v, valid_until: v.valid_until || null }, file)}>Record training</button>
+      <p className="text-xs text-neutral-600 sm:col-span-2">Attendance does not close a gap: competence is verified against the criteria.</p>
     </div>
   );
 }
@@ -56,7 +51,7 @@ function Assessment({ detail, run, busy }: { detail: RecordDetail; run: Step; bu
   const r = detail.record;
   const [state, setState] = useState<CompetenceState>('verified');
   const [v, setV] = useState({
-    assessed_on: today(), assessor_name: '', method: detail.requirement.kind === 'practical' ? 'practical' : 'written',
+    assessed_on: today(), assessor_name: '', method: 'practical',
     assessment_notes: '', gap_action: '', action_owner: '', action_due: '', restrictions: r?.restrictions ?? '',
   });
   const [file, setFile] = useState<File | null>(null);
@@ -65,7 +60,7 @@ function Assessment({ detail, run, busy }: { detail: RecordDetail; run: Step; bu
     <div className="space-y-2">
       <label className="block"><span className={label}>Result</span>
         <select className={input} value={state} onChange={(e) => setState(e.target.value as CompetenceState)}>
-          {(['verified', 'gap', 'supervised', 'not_assessed'] as CompetenceState[]).map((s) => <option key={s} value={s}>{COMPETENCE_LABELS[s]}</option>)}
+          {(['verified', 'gap', 'supervised'] as CompetenceState[]).map((s) => <option key={s} value={s}>{COMPETENCE_LABELS[s]}</option>)}
         </select></label>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <input className={input} type="date" max={today()} aria-label="Assessed on" value={v.assessed_on} onChange={(e) => set('assessed_on', e.target.value)} />
@@ -74,7 +69,7 @@ function Assessment({ detail, run, busy }: { detail: RecordDetail; run: Step; bu
           {Object.entries(METHOD_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>
       </div>
-      <textarea className={cn(input, 'min-h-[56px]')} placeholder="Observed performance, conditions, critical steps checked"
+      <textarea className={cn(input, 'min-h-[56px]')} placeholder="Observed performance against the criteria"
                 aria-label="Assessment notes" value={v.assessment_notes} onChange={(e) => set('assessment_notes', e.target.value)} />
       {state === 'gap' && (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -89,9 +84,6 @@ function Assessment({ detail, run, busy }: { detail: RecordDetail; run: Step; bu
                aria-label="Restrictions" value={v.restrictions} onChange={(e) => set('restrictions', e.target.value)} />
       )}
       <FileInput onChange={setFile} />
-      <p className="text-xs text-neutral-600">
-        Every safety-critical step must be met; an overall score can’t offset a failed critical step (HSP-720 §8).
-      </p>
       <button type="button" className={secondary} disabled={busy} onClick={() => run('assessment', {
         state, ...v, assessed_on: v.assessed_on || null, action_due: v.action_due || null,
       }, file)}>Record assessment</button>
@@ -99,111 +91,90 @@ function Assessment({ detail, run, busy }: { detail: RecordDetail; run: Step; bu
   );
 }
 
-function Authorization({ detail, run, busy }: { detail: RecordDetail; run: Step; busy: boolean }) {
-  const r = detail.record;
-  const [v, setV] = useState({ authorized_by_name: '', authorized_on: today(), scope: '' });
-  const [reason, setReason] = useState('');
-  const [file, setFile] = useState<File | null>(null);
-  if (r?.authorized_on) {
-    return (
-      <div className="space-y-2 text-sm">
-        <p>Authorized by {r.authorized_by_name} on {formatDate(r.authorized_on)}: {r.authorization_scope}</p>
-        <div className="flex flex-wrap gap-2">
-          <input className={cn(input, 'w-auto flex-1')} placeholder="Reason to withdraw" aria-label="Withdrawal reason"
-                 value={reason} onChange={(e) => setReason(e.target.value)} />
-          <button type="button" className={ghost} disabled={busy || !reason.trim()} onClick={() => run('revoke', { reason })}>Withdraw</button>
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="space-y-2">
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <input className={input} placeholder="Authorized by (Operations)" aria-label="Authorized by" value={v.authorized_by_name}
-               onChange={(e) => setV({ ...v, authorized_by_name: e.target.value })} />
-        <input className={input} type="date" max={today()} aria-label="Authorized on" value={v.authorized_on}
-               onChange={(e) => setV({ ...v, authorized_on: e.target.value })} />
-      </div>
-      <input className={input} placeholder="Tasks and limits covered" aria-label="Authorization scope" value={v.scope}
-             onChange={(e) => setV({ ...v, scope: e.target.value })} />
-      <FileInput onChange={setFile} />
-      <button type="button" className={secondary} disabled={busy} onClick={() => run('authorize', v, file)}>Record authorization</button>
-      {detail.requirement.requires_assessment && detail.record?.competence_state !== 'verified' && (
-        <p className="text-xs text-neutral-600">Needs verified competence first.</p>
-      )}
-    </div>
-  );
-}
-
 function Applicability({ detail, run, busy }: { detail: RecordDetail; run: Step; busy: boolean }) {
   const [reason, setReason] = useState('');
+  const conditional = detail.cell.level === 'C';
   if (detail.override) {
     return (
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="min-w-0 flex-1">{detail.override.applies === 'not_applicable' ? 'Not applicable' : 'Added for this worker'}: {detail.override.reason}</span>
-        <button type="button" className={ghost} disabled={busy} onClick={() => run('applicability', { applies: null, reason: '' })}>Back to role default</button>
+        <span className="min-w-0 flex-1">{detail.override.applies === 'not_applicable' ? 'N/A' : 'Required (assigned)'}: {detail.override.reason}</span>
+        <button type="button" className={ghost} disabled={busy} onClick={() => run('applicability', { applies: null, reason: '' })}>Back to role matrix</button>
       </div>
     );
   }
   return (
     <div className="flex flex-wrap gap-2">
-      <input className={cn(input, 'w-auto flex-1')} placeholder="Why it doesn't apply to this worker" aria-label="Not applicable reason"
+      <input className={cn(input, 'w-auto flex-1')} aria-label="Reason"
+             placeholder={conditional ? 'Assigned activity, or why it does not apply' : 'Why it does not apply to this employee'}
              value={reason} onChange={(e) => setReason(e.target.value)} />
+      {conditional && (
+        <button type="button" className={secondary} disabled={busy || !reason.trim()}
+                onClick={() => run('applicability', { applies: 'applies', reason })}>Assign</button>
+      )}
       <button type="button" className={ghost} disabled={busy || !reason.trim()}
-              onClick={() => run('applicability', { applies: 'not_applicable', reason })}>Mark not applicable</button>
+              onClick={() => run('applicability', { applies: 'not_applicable', reason })}>Mark N/A</button>
     </div>
   );
 }
 
-/** One worker × one requirement: training, competence and authorization kept apart. */
-export default function RecordPanel({ userId, requirementId, onClose }: { userId: string; requirementId: string; onClose: () => void }) {
+/** One employee × one competency: training evidence and verified competence kept apart. */
+export default function RecordPanel({ employeeId, requirementId, onClose }: { employeeId: string; requirementId: string; onClose: () => void }) {
   const { user } = useAuth();
   const keeper = can.maintainTraining(user);
-  const { data: detail, isLoading } = useRecord(userId, requirementId);
+  const { data: detail, isLoading } = useRecord(employeeId, requirementId);
   const step = useTrainingMutation(({ name, fields, file }: { name: string; fields: Record<string, string | null>; file?: File | null }) =>
-    trainingApi.step(userId, requirementId, name, fields, file));
+    trainingApi.step(employeeId, requirementId, name, fields, file));
   const run: Step = (name, fields, file) => step.mutate({ name, fields, file });
 
-  const title = detail ? `${detail.worker.full_name} · ${detail.requirement.name}` : 'Loading…';
+  const title = detail ? `${detail.employee.name} · ${detail.requirement.code} ${detail.requirement.name}` : 'Loading…';
+  const r = detail?.record;
   return (
     <Modal isOpen onClose={onClose} title={title} size="lg">
       {isLoading || !detail ? <p className="text-sm text-neutral-600">Loading…</p> : (
         <div className="space-y-3 text-sm">
           <p className="text-xs text-neutral-600">
-            {detail.requirement.kind_display}{detail.requirement.critical && ' · critical'}
-            {detail.requirement.source && ` · ${detail.requirement.source}`}
+            {detail.requirement.category_display}{detail.requirement.critical && ' · critical'}
+            {detail.cell.level ? ` · ${LEVEL_LABELS[detail.cell.level]} for ${detail.employee.job_role_name}` : ' · not in the role matrix for this role'}
+            {detail.requirement.validity_months ? ` · refresher ${detail.requirement.validity_months} months` : ''}
           </p>
-          {detail.requirement.criteria && <p className="whitespace-pre-wrap text-neutral-700">{detail.requirement.criteria}</p>}
-          {(() => {
-            const t = cellText(detail.cell);
-            return (
-              <p className={cn('font-medium', cellTone(detail.cell))}>
-                {t.symbol} {t.text}{t.detail.length > 0 && ` · ${t.detail.join(' · ')}`}
-              </p>
-            );
-          })()}
-          {detail.record?.restrictions && <p className="rounded border border-amber-400 bg-amber-50 px-2 py-1.5 text-amber-900">Restrictions: {detail.record.restrictions}</p>}
-          {detail.record?.gap_action && detail.record.competence_state === 'gap' && (
-            <p>Development: {detail.record.gap_action}{detail.record.action_owner && ` · ${detail.record.action_owner}`} · due {formatDate(detail.record.action_due)}</p>
+          {detail.requirement.criteria && <p className="text-neutral-700"><span className="text-neutral-500">Verification criteria:</span> {detail.requirement.criteria}</p>}
+          <p className={cn('font-medium', CELL[detail.cell.status].tone)}>
+            {CELL[detail.cell.status].symbol} {CELL[detail.cell.status].word || 'Not required'}
+            {cellNotes(detail.cell).length > 0 && <span className="font-normal"> · {cellNotes(detail.cell).join(' · ')}</span>}
+          </p>
+          {r && (
+            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs text-neutral-700">
+              {r.completed_on && <><dt className="text-neutral-500">Training</dt><dd>{formatDate(r.completed_on)}{r.provider && ` · ${r.provider}`}{r.evidence_reference && ` · ${r.evidence_reference}`}</dd></>}
+              {r.assessed_on && <><dt className="text-neutral-500">Assessed</dt><dd>{formatDate(r.assessed_on)}{r.assessor_name && ` by ${r.assessor_name}`}{r.assessment_method_display && ` · ${r.assessment_method_display}`}</dd></>}
+              {r.valid_until && <><dt className="text-neutral-500">Refresher due</dt><dd>{formatDate(r.valid_until)}</dd></>}
+              {r.source && <><dt className="text-neutral-500">Source</dt><dd>{r.source}</dd></>}
+            </dl>
+          )}
+          {r?.restrictions && <p className="rounded border border-amber-400 bg-amber-50 px-2 py-1.5 text-amber-900">Restrictions: {r.restrictions}</p>}
+          {r?.gap_action && r.competence_state === 'gap' && (
+            <p>Development: {r.gap_action}{r.action_owner && ` · ${r.action_owner}`}{r.action_due && ` · due ${formatDate(r.action_due)}`}</p>
           )}
           {step.error && <p role="alert" className="text-red-700">{apiError(step.error)}</p>}
 
-          {keeper && detail.cell.status !== 'not_required' && (
+          {keeper && (
             <>
-              {detail.cell.status !== 'not_applicable' && (
+              {!['not_applicable', 'not_required', 'conditional'].includes(detail.cell.status) && (
                 <>
-                  <Box title={detail.requirement.kind === 'licence' ? 'Evidence' : 'Training completed'}><Completion detail={detail} run={run} busy={step.isPending} /></Box>
-                  {detail.requirement.requires_assessment && <Box title="Competence assessment"><Assessment key={detail.record?.updated_at} detail={detail} run={run} busy={step.isPending} /></Box>}
-                  {detail.requirement.requires_authorization && <Box title="Authorization for independent work"><Authorization detail={detail} run={run} busy={step.isPending} /></Box>}
+                  <Box title="Training or evidence"><Completion detail={detail} run={run} busy={step.isPending} /></Box>
+                  <Box title="Competence assessment"><Assessment key={r?.updated_at} detail={detail} run={run} busy={step.isPending} /></Box>
                 </>
               )}
-              <Box title="Applies to this worker?"><Applicability detail={detail} run={run} busy={step.isPending} /></Box>
+              {detail.cell.status !== 'not_required' && (
+                <Box title={detail.cell.level === 'C' ? 'Assigned to this employee?' : 'Applies to this employee?'}>
+                  <Applicability detail={detail} run={run} busy={step.isPending} />
+                </Box>
+              )}
             </>
           )}
 
-          <Box title={`History (${detail.record?.events.length ?? 0})`}>
+          <Box title={`History (${r?.events.length ?? 0})`}>
             <ol className="space-y-1.5">
-              {(detail.record?.events ?? []).map((e) => (
+              {(r?.events ?? []).map((e) => (
                 <li key={e.id} className="text-xs text-neutral-700">
                   <b className="text-ink">{e.kind_display}</b> · {e.actor} · {formatDateTime(e.created_at)} — {e.summary}
                   {e.has_file && (

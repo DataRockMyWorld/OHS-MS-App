@@ -1,11 +1,9 @@
-import secrets
-import string
-
 from django.shortcuts import get_object_or_404
 from rest_framework.views import APIView
 from rest_framework.generics import ListAPIView
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework import status
 from django.db import transaction
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -14,6 +12,7 @@ from apps.core.models import Department
 from apps.core.permissions import HasCapability
 from .capabilities import Capability, LEGACY_ROLE_ACCESS
 from .models import JobRole, User, Notification
+from .invites import InviteError, create_invited_user, forgot_password, send_link, set_password_from_link, user_for_link
 from .services import AccessService, AccessServiceError
 from .serializers import (
     JobRoleSerializer,
@@ -68,6 +67,47 @@ class ChangePasswordView(APIView):
         request.user.set_password(new_password)
         request.user.save(update_fields=['password'])
         return Response({'detail': 'Password changed successfully.'})
+
+
+class SetPasswordView(APIView):
+    """
+    GET  /auth/set-password/<uid>/<token>/   is the link still valid?
+    POST /auth/set-password/<uid>/<token>/   {password}: set it (invitation or forgotten password)
+    """
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'password_link'
+
+    def get_throttles(self):
+        # Only setting a password is limited: the link check runs on every page load and reveals nothing.
+        return super().get_throttles() if self.request.method == 'POST' else []
+
+    def get(self, request, uidb64, token):
+        user = user_for_link(uidb64, token)
+        if user is None:
+            return Response({'detail': 'This link has expired or has already been used. Ask for a new one.'},
+                            status=status.HTTP_400_BAD_REQUEST)
+        return Response({'email': user.email, 'first_name': user.first_name, 'first_login': user.last_login is None})
+
+    def post(self, request, uidb64, token):
+        try:
+            user = set_password_from_link(uidb64, token, str(request.data.get('password', '')))
+        except InviteError as exc:
+            return Response({'detail': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({'detail': 'Password set. Sign in with your email and new password.', 'email': user.email})
+
+
+class ForgotPasswordView(APIView):
+    """POST /auth/forgot-password/ {email}: always the same answer, so it never reveals who has an account."""
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'password_link'
+
+    def post(self, request):
+        forgot_password(str(request.data.get('email', '')))
+        return Response({'detail': 'If that email has an account, a link to set a new password is on its way.'})
 
 
 # ── Org user management ───────────────────────────────────────────────────────
@@ -163,31 +203,21 @@ class UserInviteView(APIView):
             except Department.DoesNotExist:
                 pass
 
-        # Generate a temporary password
-        alphabet = string.ascii_letters + string.digits + '!@#$'
-        temp_password = ''.join(secrets.choice(alphabet) for _ in range(12))
-
         access = {k: data[k] for k in ACCESS_KEYS if k in data}
-        new_user = User.objects.create_user(
-            username=data['email'],
-            email=data['email'],
-            first_name=data['first_name'],
-            last_name=data['last_name'],
-            password=temp_password,
-            role=data['role'],
-            job_title=data.get('job_title', ''),
-            phone=data.get('phone', ''),
-            organization_id=org_id,
-            department=dept,
-        )
         try:
+            new_user = create_invited_user(
+                organization_id=org_id, email=data['email'], first_name=data['first_name'],
+                last_name=data['last_name'], role=data['role'], job_title=data.get('job_title', ''),
+                phone=data.get('phone', ''), department=dept,
+            )
             apply_access_changes(new_user, access, request.user)
-        except AccessServiceError as exc:
+        except (AccessServiceError, InviteError) as exc:
             raise ValidationError({'detail': str(exc)})
         new_user.refresh_capabilities()
+        link, sent = send_link(new_user, invited_by=request.user)
 
         return Response(
-            {**UserDetailSerializer(new_user).data, 'temp_password': temp_password},
+            {**UserDetailSerializer(new_user).data, 'invite_link': link, 'email_sent': sent},
             status=status.HTTP_201_CREATED,
         )
 

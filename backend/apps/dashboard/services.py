@@ -158,19 +158,24 @@ def _training(org_id, today) -> list[Item]:
         if counts['expired']:
             parts.append(f"{counts['expired']} expired")
         items.append(Item('training_gaps', n, f"Competence {_plural(n, 'gap')}",
-                          ' · '.join(parts) or 'Required and not met', 'Matrix', '/training'))
+                          ' · '.join(parts) or 'Required and not met', 'Matrix', '/training?status=gap'))
     if counts['assessments_pending']:
         n = counts['assessments_pending']
         items.append(Item('assessments_pending', n, f"Competence {_plural(n, 'assessment')} pending",
-                          'Trained, competence not yet assessed', 'Matrix', '/training'))
+                          'Required, not yet assessed', 'Matrix', '/training?status=not_assessed'))
+    if counts.get('authorizations_hold'):
+        n = counts['authorizations_hold']
+        items.append(Item('authorizations_hold', n, f"Task {_plural(n, 'authorization')} to verify",
+                          'Hold / verify or review overdue (GPS-HRF-720-009)', 'Authorizations',
+                          '/training?tab=authorizations'))
     if counts['evaluations_due']:
         n = counts['evaluations_due']
         items.append(Item('training_evaluations', n, f"Training {_plural(n, 'evaluation')} due",
-                          'Effectiveness at work, after the follow-up date', 'Sessions', '/training/sessions'))
+                          'Effectiveness at work, after the follow-up date', 'Plan', '/training?tab=plan'))
     if counts['sessions_overdue']:
         n = counts['sessions_overdue']
         items.append(Item('sessions_overdue', n, f"Planned {_plural(n, 'session')} past {_plural(n, 'its', 'their')} date",
-                          'Mark held, or reschedule', 'Sessions', '/training/sessions'))
+                          'Mark completed, or reschedule', 'Plan', '/training?tab=plan'))
     return items
 
 
